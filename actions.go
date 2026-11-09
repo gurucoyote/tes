@@ -207,12 +207,20 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 		return
 	}
 	fgVorher := foregroundWindow()
+	zustandVorher := musterZustand(elem, patternID)
+	fensterVorher, titelVorher := fensterStand(root, walker)
 	err := withFocusGuard(func() error { _, e := patternMethod(elem, patternID, methode); return e })
 	if err != nil {
 		fmt.Println("Fehler:", err)
 		return
 	}
 	fmt.Printf("Ausgeführt. Vordergrund war 0x%x, jetzt 0x%x\n", fgVorher, foregroundWindow())
+	bestaetigt, befund := bestaetigeAktion(root, walker, elem, patternID, zustandVorher, fensterVorher, titelVorher)
+	if bestaetigt {
+		fmt.Println("Kontrolle: bestätigt -", befund)
+		return
+	}
+	fmt.Println("Kontrolle: unbestätigt -", befund)
 }
 
 // modePress drückt einen Knopf, der so heißt wie angegeben.
@@ -270,6 +278,8 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		return
 	}
 	fgVorher := foregroundWindow()
+	fensterVorher, titelVorher := fensterStand(root, walker)
+	zustand := musterZustand(ziel, UIA_WindowPatternId)
 	err := withFocusGuard(func() error { _, e := patternMethod(ziel, UIA_WindowPatternId, 0); return e })
 	ziel.Release()
 	if err != nil {
@@ -277,6 +287,12 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		return
 	}
 	fmt.Printf("Schließen ausgelöst. Vordergrund war 0x%x, jetzt 0x%x\n", fgVorher, foregroundWindow())
+	bestaetigt, befund := bestaetigeAktion(root, walker, nil, UIA_WindowPatternId, zustand, fensterVorher, titelVorher)
+	if bestaetigt {
+		fmt.Println("Kontrolle: bestätigt -", befund)
+		return
+	}
+	fmt.Println("Kontrolle: unbestätigt - Fenster noch da. Nachfragedialog prüfen.")
 }
 
 // musterTabelle ordnet die Kennungen den Namen zu, wie sie in der IDL stehen.

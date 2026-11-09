@@ -216,3 +216,7 @@ Vier Dinge, die man dafür wissen muss:
   Vtable-Zeiger auf.
 - Keine Stale-Ref-Prüfung: ein Knoten, den ich halte, kann veralten, während ich den
   Baum abarbeite.
+
+Nach jeder Aktion folgt eine Kontrolle: chen liest den Zustand nach (Haken,
+auf/zu, Auswahl) und vergleicht die Fensterlage. Ausgabe "Kontrolle:
+bestätigt ..." oder "Kontrolle: unbestätigt ...".

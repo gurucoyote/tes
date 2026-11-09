@@ -26,7 +26,18 @@ Erledigt am 09.11.2026
 
 Offen
   ValuePattern (Text schreiben) - zurückgestellt, siehe unten
-  Erledigt: --patterns nennt die Muster eines Elements, --default ruft die
+  Erledigt am 09.11.2026: Erfolgskontrolle nach jeder Aktion. chen liest den
+Musterzustand vorher und nachher (Haken an/aus, auf/zu, ausgewaehlt) und
+vergleicht die Fensterlage (Anzahl und Titel). Gemeldet wird
+"Kontrolle: bestätigt - aus -> an" oder "Kontrolle: unbestätigt - ...".
+Belegt an drei Faellen: Messagebox-Knopf (Fenster weg), Haken einer
+WinForms-Probe (aus -> an, und zurueck), Knopf mit Wirkung nur im Fenster
+(unbestätigt, weil aussen nichts sichtbar wird).
+Grenze: eine Aenderung, die nur im Fensterinneren sichtbar ist (Text eines
+Labels, Zaehler), erkennt die Kontrolle nicht - sie sagt dann ehrlich
+"unbestätigt" statt Erfolg zu behaupten.
+
+Erledigt: --patterns nennt die Muster eines Elements, --default ruft die
   Vordergrundaktion der alten Schicht (LegacyIAccessible) auf. Damit ist auch
   der Fall erklärt, der zuerst wie eine Lücke aussah: Excels Ansichts-Knöpfe
   bieten Toggle und LegacyIAccessible, kein Invoke.
