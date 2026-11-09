@@ -220,3 +220,7 @@ Vier Dinge, die man dafür wissen muss:
 Nach jeder Aktion folgt eine Kontrolle: chen liest den Zustand nach (Haken,
 auf/zu, Auswahl) und vergleicht die Fensterlage. Ausgabe "Kontrolle:
 bestätigt ..." oder "Kontrolle: unbestätigt ...".
+
+Makro: dialog_druecken("OK", "Titel") gibt { gedrueckt, bestaetigt, befund }
+zurueck, damit das Makro den Erfolg pruefen kann statt ihn anzunehmen.
+Beispiel: scripts/dialog-bestaetigen.js

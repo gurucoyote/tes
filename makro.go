@@ -206,13 +206,26 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 		}
 		defer elem.Release()
 		k.log("drücke " + name + " bei " + pfad)
+		// Vorher den Zustand merken, damit danach nachgesehen werden kann, ob
+		// die Aktion gewirkt hat - dieselbe Kontrolle wie in der Kommandozeile.
+		zustandVorher := musterZustand(elem, UIA_InvokePatternId)
+		fensterVorher, titelVorher := fensterStand(k.root, k.walker)
 		if err := withFocusGuard(func() error {
 			_, e := patternMethod(elem, UIA_InvokePatternId, 0)
 			return e
 		}); err != nil {
 			panic(vm.NewGoError(fmt.Errorf("dialog_druecken: %w", err)))
 		}
-		return vm.ToValue(true)
+		bestaetigt, befund := bestaetigeAktion(k.root, k.walker, elem, UIA_InvokePatternId,
+			zustandVorher, fensterVorher, titelVorher)
+		k.log("Kontrolle: " + befund)
+		// Ein Makro soll den Erfolg pruefen koennen, statt ihn anzunehmen:
+		// var r = dialog_druecken("OK"); assert(r.bestaetigt, r.befund);
+		return vm.ToValue(map[string]interface{}{
+			"gedrueckt":  true,
+			"bestaetigt": bestaetigt,
+			"befund":     befund,
+		})
 	})
 
 	// retry und assert als Helfer im Makro, wie in roderik.

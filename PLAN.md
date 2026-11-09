@@ -240,6 +240,13 @@ Belegt an einem Testdialog (MessageBox "Fokusprobe"):
   druecke OK bei [8] Dialog Fokusprobe pid=3292 {#32770} /Button
   gedrueckt, Dialoge danach: 0
 
+Nachgezogen am 09.11.2026: dialog_druecken liefert ein Objekt
+{ gedrueckt, bestaetigt, befund } statt true. Damit ist die Erfolgskontrolle im
+Makro, also die Zusicherung: var r = dialog_druecken("OK"); assert(r.bestaetigt,
+r.befund). Belegt an einer MessageBox (bestätigt, Fenster weg) und an einem
+Knopf mit Wirkung nur im Fenster (bestaetigt false, assert wirft).
+Beispiel: scripts/dialog-bestaetigen.js.
+
 Nachgezogen am 09.11.2026: --json neben der Textausgabe.
   --word --json       Dokument, Absatz, Schrift als ein Objekt
   --makro X --json    { "makro": ..., "logs": [...], "fehler": ... }
