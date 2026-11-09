@@ -30,6 +30,8 @@ geprüft.
     ./chen32.exe --select NAME        # Eintrag auswählen
     ./chen32.exe --expand NAME        # aufklappen (--collapse für zu)
     ./chen32.exe --close "Notepad"    # Fenster schließen, Fokus bleibt wo er war
+    ./chen32.exe --report             # offene Dialoge: Text, Knöpfe, Vorgabeknopf
+    ./chen32.exe --report --json      # dasselbe als JSON für den Agenten
     ./chen32.exe --patterns NAME      # welche Muster ein Element anbietet
     ./chen32.exe --default NAME       # Vordergrundaktion der alten Schicht
 

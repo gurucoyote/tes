@@ -47,6 +47,10 @@ Testfälle
 Ziel: ein Bericht je offenem Dialog, den ein Mensch oder ein Agent in zwei
 Sätzen versteht. Das ist der größte praktische Gewinn für den Screenreader.
 
+Stand: gebaut am 09.11.2026 (--report und --report --json), getestet an einer
+MessageBox mit zwei Knöpfen: Text, Knöpfe, Vorgabe erkannt, dann per --press
+Abbrechen geschlossen, Fokus blieb.
+
 Befehl
   chen32.exe --report [--json]
 
@@ -58,9 +62,13 @@ Inhalt je Dialog
   ob er eingebettet ist (Office) oder ein eigenes Fenster
 
 Offen
-  Vorgabeknopf erkennen (IsDefault-Attribut, Rückfall: Name OK/Ja)
+  Vorgabeknopf: derzeit über den Namen (OK, Ja, Übernehmen). Die Eigenschaft
+  dafür fehlt in der gespiegelten IDL; geraten wird nicht, nachdem die
+  Vermutung 30099 still falsch war.
   Lesereihenfolge statt Baumreihenfolge
-  JSON-Ausgabe für den Agenten, Klartext für Martin
+  eingebettete Office-Dialoge im Bericht: Weg gebaut, noch nicht an einem
+  echten Office-Dialog geprüft
+  Kette: Bericht lesen, dann in einem Schritt handeln (report --press)
 
 Querschnitt dazu: Ereignisstrom in eine Datei (--watch --sink PFAD), damit
 Dialoge nicht gesucht, sondern gemeldet werden. Das ist die Grundlage für die

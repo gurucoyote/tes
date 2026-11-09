@@ -154,6 +154,7 @@ func usage() {
   chen32.exe --select NAME          Eintrag auswählen
   chen32.exe --expand|--collapse NAME   auf- oder zuklappen
   chen32.exe --close TITEL [--pick N]  Fenster schließen
+  chen32.exe --report [--json]     offene Dialoge: Text, Knöpfe, Vorgabeknopf
   chen32.exe --patterns NAME       welche Muster ein Element anbietet
   chen32.exe --default NAME        Vordergrundaktion der alten Schicht
   chen32.exe --pick 3               Baum des Fensters Nr. 3
@@ -319,6 +320,16 @@ func main() {
 			}
 		}
 		modeDefault(root, walker, args[1], dry, 14, nurIn)
+		return
+	case "--report":
+		tiefe, sekunden := intArg(args, 1, 8), intArg(args, 2, 20)
+		jsonAus := false
+		for _, a := range args[1:] {
+			if a == "--json" {
+				jsonAus = true
+			}
+		}
+		modeReport(root, walker, tiefe, sekunden, jsonAus)
 		return
 	case "--find":
 		if len(args) < 2 {
