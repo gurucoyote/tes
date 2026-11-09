@@ -33,8 +33,11 @@ const (
 )
 
 var (
-	procSetForeground = user32.NewProc("SetForegroundWindow")
-	procIsWindow      = user32.NewProc("IsWindow")
+	procSetForeground     = user32.NewProc("SetForegroundWindow")
+	procIsWindow          = user32.NewProc("IsWindow")
+	procAttachThreadInput = user32.NewProc("AttachThreadInput")
+	procSwitchToWindow    = user32.NewProc("SwitchToThisWindow")
+	procGetCurrentThread  = kernel32.NewProc("GetCurrentThreadId")
 )
 
 // patternMethod ruft eine Methode eines UIA-Musters über den Vtable auf. Die
@@ -63,6 +66,41 @@ func patternMethod(e *wa.IUIAutomationElement, patternID int32, methode int) (ui
 	return 0, nil
 }
 
+// fokusZurueck setzt das Fenster wieder nach vorn. SetForegroundWindow allein
+// reicht oft nicht: Windows erlaubt es nur dem Prozess, der den Vordergrund
+// besitzt oder gerade Eingaben bekommen hat. Belegt am 09.11.2026 an einem
+// Office-Dialog, der den Vordergrund an sich zog und ihn nicht hergab.
+// Deshalb zwei Stufen: erst die Eingabewarteschlangen verbinden (das gibt die
+// Berechtigung), dann SwitchToThisWindow als letzter Weg.
+func fokusZurueck(ziel uintptr) bool {
+	if ziel == 0 {
+		return false
+	}
+	if foregroundWindow() == ziel {
+		return true
+	}
+	procSetForeground.Call(ziel)
+	time.Sleep(80 * time.Millisecond)
+	if foregroundWindow() == ziel {
+		return true
+	}
+	var pid uint32
+	zielTid, _, _ := procGetWindowThread.Call(ziel, uintptr(unsafe.Pointer(&pid)))
+	eigeneTid, _, _ := procGetCurrentThread.Call()
+	if zielTid != 0 {
+		procAttachThreadInput.Call(eigeneTid, zielTid, 1)
+		procSetForeground.Call(ziel)
+		procAttachThreadInput.Call(eigeneTid, zielTid, 0)
+		time.Sleep(80 * time.Millisecond)
+		if foregroundWindow() == ziel {
+			return true
+		}
+	}
+	procSwitchToWindow.Call(ziel, 1)
+	time.Sleep(80 * time.Millisecond)
+	return foregroundWindow() == ziel
+}
+
 // withFocusGuard führt die Aktion aus und gibt danach den Fokus zurück.
 func withFocusGuard(tun func() error) error {
 	vorher := foregroundWindow()
@@ -75,12 +113,10 @@ func withFocusGuard(tun func() error) error {
 	if jetzt == vorher {
 		return err
 	}
-	procSetForeground.Call(vorher)
-	time.Sleep(120 * time.Millisecond)
-	if foregroundWindow() == vorher {
+	if fokusZurueck(vorher) {
 		fmt.Println("Fokus zurückgegeben.")
 	} else {
-		fmt.Println("Achtung: Fokus blieb beim Ziel, Windows hat das Zurückholen abgelehnt.")
+		fmt.Println("Achtung: Fokus blieb beim Ziel, das Zurückholen ist gescheitert.")
 	}
 	return err
 }

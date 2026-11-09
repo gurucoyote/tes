@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 	"time"
 
@@ -72,7 +73,34 @@ func musternenne(e *wa.IUIAutomationElement) string {
 	return ""
 }
 
-// beschreibe liest einen Dialog aus.
+// posten ist ein Element mit seiner Lage auf dem Schirm. Die Lage wird
+// gebraucht, weil die Baumreihenfolge nicht die Lesereihenfolge ist: Formulare
+// stehen im Baum oft anders, als sie aussehen.
+type posten struct {
+	art   string // "text", "knopf", "feld"
+	text  string
+	k     knopf
+	top   uint32
+	links uint32
+}
+
+// nachLesefluss sortiert von oben nach unten und innerhalb einer Zeile von
+// links nach rechts. Zeilen werden über die Oberkante gruppiert, mit Toleranz,
+// weil Texte einer Zeile selten pixelgenau beginnen.
+func nachLesefluss(p []posten) {
+	sort.SliceStable(p, func(i, j int) bool {
+		const toleranz = uint32(8)
+		if p[i].top+toleranz < p[j].top {
+			return true
+		}
+		if p[j].top+toleranz < p[i].top {
+			return false
+		}
+		return p[i].links < p[j].links
+	})
+}
+
+// dialogBeschreiben liest einen Dialog aus.
 func dialogBeschreiben(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, eingebettet bool) *dialog {
 	nd, _ := cachedNode(e)
@@ -83,6 +111,7 @@ func dialogBeschreiben(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 		PID:         nd.pid,
 		Eingebettet: eingebettet,
 	}
+	var liste []posten
 	var walk func(x *wa.IUIAutomationElement, depth int) bool
 	walk = func(x *wa.IUIAutomationElement, depth int) bool {
 		if depth > maxDepth {
@@ -94,25 +123,30 @@ func dialogBeschreiben(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 		}
 		for {
 			cnd, _ := cachedNode(child)
+			r, _ := child.Get_CurrentBoundingRectangle()
 			switch cnd.kind {
 			case "Text":
 				t := strings.TrimSpace(cnd.name)
-				if t != "" && len(d.Texte) < 40 {
-					d.Texte = append(d.Texte, t)
+				if t != "" && len(liste) < 60 {
+					liste = append(liste, posten{art: "text", text: t, top: r.Top, links: r.Left})
 				}
 			case "Button":
-				d.Knoepfe = append(d.Knoepfe, knopf{
-					Name:    strings.TrimSpace(cnd.name),
-					Art:     cnd.class,
-					Vorgabe: istVorgabe(child, cnd.name),
-					Muster:  musternenne(child),
+				liste = append(liste, posten{
+					art: "knopf",
+					k: knopf{
+						Name:    strings.TrimSpace(cnd.name),
+						Art:     cnd.class,
+						Vorgabe: istVorgabe(child, cnd.name),
+						Muster:  musternenne(child),
+					},
+					top: r.Top, links: r.Left,
 				})
 			case "Edit":
 				f := strings.TrimSpace(cnd.name)
 				if f == "" {
 					f = "(Feld ohne Namen)"
 				}
-				d.Felder = append(d.Felder, f)
+				liste = append(liste, posten{art: "feld", text: f, top: r.Top, links: r.Left})
 			}
 			if !walk(child, depth+1) {
 				child.Release()
@@ -127,6 +161,17 @@ func dialogBeschreiben(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 		}
 	}
 	walk(e, 1)
+	nachLesefluss(liste)
+	for _, p := range liste {
+		switch p.art {
+		case "text":
+			d.Texte = append(d.Texte, p.text)
+		case "knopf":
+			d.Knoepfe = append(d.Knoepfe, p.k)
+		case "feld":
+			d.Felder = append(d.Felder, p.text)
+		}
+	}
 	return d
 }
 
