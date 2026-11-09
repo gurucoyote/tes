@@ -26,6 +26,10 @@ geprüft.
     ./chen32.exe --excel              # laufende Excel-Mappe: aktive Zelle und Format
     ./chen32.exe --press OK           # Knopf mit genau diesem Namen drücken
     ./chen32.exe --press OK --dry-run # nur zeigen, was getroffen würde
+    ./chen32.exe --toggle NAME        # Haken oder Umschalter betätigen
+    ./chen32.exe --select NAME        # Eintrag auswählen
+    ./chen32.exe --expand NAME        # aufklappen (--collapse für zu)
+    ./chen32.exe --close "Notepad"    # Fenster schließen, Fokus bleibt wo er war
 
 Wichtig: die 64-Bit-Fassung (GOARCH=amd64) wird auf diesem Rechner vom Virenschutz
 (Securepoint Antivirus Pro) blockiert - sie startet nicht, WSL meldet "Invalid argument",

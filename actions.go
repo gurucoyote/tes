@@ -2,14 +2,17 @@
 
 package main
 
-// Aktionen: bislang bewusst nicht vorhanden. Der Einstieg ist der kleinste
-// sinnvolle Schritt, ein Knopf. Zwei Regeln gelten ab hier fest:
+// Aktionen. Der Einstieg ist bewusst klein und ohne Tippen: drücken, Haken
+// setzen, Eintrag wählen, auf- und zuklappen, Fenster schließen.
+//
+// Drei Regeln gelten ab hier fest:
 //
 //  1. Vor jeder Aktion wird das Vordergrundfenster gemerkt und danach
-//     zurückgegeben, denn UIA-Invoke auf einen Dialogknopf holt dessen Fenster
-//     nach vorn. Belegt am 09.11.2026 an einem Office-Dialog (NetUIButton).
-//  2. Ohne --dry-run wird nur gedrückt, was namentlich genau passt; die
-//     Trockenübung zeigt vorher, was getroffen würde.
+//     zurückgegeben, denn UIA-Aktionen holen das Zielfenster nach vorn.
+//     Belegt am 09.11.2026 an einem Office-Dialog (NetUIButton).
+//  2. Es wird nur getroffen, was namentlich genau passt. Keine Teiltreffer:
+//     "OK" soll OK drücken und nicht Outlook.
+//  3. --dry-run zeigt vorher, was getroffen würde, und tut nichts.
 
 import (
 	"fmt"
@@ -18,33 +21,44 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/go-ole/go-ole"
 	wa "github.com/hnakamur/w32uiautomation"
 )
 
-const UIA_InvokePatternId = 10000
-
-// IID_InvokePattern aus uiautomationclient.idl, IUIAutomationInvokePattern.
-var IID_InvokePattern = &ole.GUID{0xfb377fbe, 0x8ea6, 0x46d5,
-	[8]byte{0x9c, 0x73, 0x64, 0x99, 0x64, 0x2d, 0x30, 0x59}}
+const (
+	UIA_InvokePatternId         = 10000
+	UIA_ExpandCollapsePatternId = 10005
+	UIA_WindowPatternId         = 10009
+	UIA_SelectionItemPatternId  = 10010
+	UIA_TogglePatternId         = 10015
+)
 
 var (
 	procSetForeground = user32.NewProc("SetForegroundWindow")
 	procIsWindow      = user32.NewProc("IsWindow")
 )
 
-// invokeElement drückt ein Element über das Invoke-Muster. Der Aufruf geht über
-// den Vtable-Zeiger, weil das Muster nur diese eine Methode hat.
-func invokeElement(e *wa.IUIAutomationElement) (uintptr, error) {
-	p, hr := currentPattern(e, wa.PATTERNID(UIA_InvokePatternId))
+// patternMethod ruft eine Methode eines UIA-Musters über den Vtable auf. Die
+// Methodennummer zählt ab der ersten Mustermethode; die drei IUnknown-Methoden
+// davor werden addiert. Reihenfolge aus uiautomationclient.idl:
+//
+//	Invoke           0 = Invoke
+//	Toggle           0 = Toggle
+//	SelectionItem    0 = Select, 1 = AddToSelection, 2 = RemoveFromSelection
+//	ExpandCollapse   0 = Expand, 1 = Collapse
+//	Window           0 = Close, 1 = WaitForInputIdle, 2 = SetWindowVisualState
+func patternMethod(e *wa.IUIAutomationElement, patternID int32, methode int) (uintptr, error) {
+	p, hr := currentPattern(e, wa.PATTERNID(patternID))
 	if p == nil {
-		return hr, fmt.Errorf("kein Invoke-Muster (HRESULT 0x%08x)", uint32(hr))
+		if hr == 0 {
+			return 0, fmt.Errorf("Muster %d nicht vorhanden (S_OK ohne Zeiger)", patternID)
+		}
+		return hr, fmt.Errorf("Muster %d nicht verfügbar (HRESULT 0x%08x)", patternID, uint32(hr))
 	}
 	vtbl := *(*uintptr)(unsafe.Pointer(p))
-	invoke := *(*uintptr)(unsafe.Pointer(vtbl + 3*unsafe.Sizeof(uintptr(0))))
-	hr, _, _ = syscall.Syscall(invoke, 1, uintptr(unsafe.Pointer(p)), 0, 0)
+	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+methode)*unsafe.Sizeof(uintptr(0))))
+	hr, _, _ = syscall.Syscall(fn, 1, uintptr(unsafe.Pointer(p)), 0, 0)
 	if hr != 0 {
-		return hr, fmt.Errorf("Invoke gescheitert (HRESULT 0x%08x)", uint32(hr))
+		return hr, fmt.Errorf("Aufruf gescheitert (HRESULT 0x%08x)", uint32(hr))
 	}
 	return 0, nil
 }
@@ -71,11 +85,10 @@ func withFocusGuard(tun func() error) error {
 	return err
 }
 
-// findButtonByName sucht einen Knopf mit genau diesem Namen. Es gibt keine
-// Teiltreffer: "OK" soll OK drücken und nicht Outlook. Wird nichts gefunden,
-// kommen die ähnlichen Namen als Hinweis zurück.
-func findButtonByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	name string, maxDepth int, nurIn string) (*wa.IUIAutomationElement, string, []string) {
+// findElementByName sucht ein Element mit genau diesem Namen. kind leer heißt:
+// jede Art. Wird nichts gefunden, kommen ähnliche Namen als Hinweis zurück.
+func findElementByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	name string, maxDepth int, nurIn string, kind string) (*wa.IUIAutomationElement, string, []string) {
 	want := strings.ToLower(strings.TrimSpace(name))
 	nurIn = strings.ToLower(strings.TrimSpace(nurIn))
 	var treffer *wa.IUIAutomationElement
@@ -101,7 +114,7 @@ func findButtonByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTre
 			for {
 				nd, _ := cachedNode(child)
 				weg := pfad + "/" + nd.kind
-				if nd.kind == "Button" {
+				if kind == "" || nd.kind == kind {
 					kand := strings.ToLower(strings.TrimSpace(nd.name))
 					if kand == want {
 						child.AddRef()
@@ -110,7 +123,7 @@ func findButtonByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTre
 						return false
 					}
 					if kand != "" && strings.Contains(kand, want) && len(aehnlich) < 5 {
-						aehnlich = append(aehnlich, nd.name)
+						aehnlich = append(aehnlich, nd.kind+" "+nd.name)
 					}
 				}
 				if !walk(child, depth+1, weg) {
@@ -131,19 +144,20 @@ func findButtonByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTre
 	return treffer, pfadText, aehnlich
 }
 
-// modePress drückt einen Knopf, der so heißt wie angegeben.
-func modePress(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	name string, dryRun bool, maxDepth int, nurIn string) {
+// handleAction ist der gemeinsame Ablauf für alle Element-Aktionen.
+func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	wort string, name string, dryRun bool, maxDepth int, nurIn string, kind string,
+	patternID int32, methode int) {
 	if strings.TrimSpace(name) == "" {
-		fmt.Println("Bitte einen Knopfnamen angeben, etwa: --press OK")
+		fmt.Printf("Bitte einen Namen angeben, etwa: --%s OK\n", wort)
 		return
 	}
-	elem, pfad, aehnlich := findButtonByName(root, walker, name, maxDepth, nurIn)
+	elem, pfad, aehnlich := findElementByName(root, walker, name, maxDepth, nurIn, kind)
 	if elem == nil {
 		if nurIn != "" {
-			fmt.Printf("Kein Knopf mit %q in Fenstern, die %q enthalten.\n", name, nurIn)
+			fmt.Printf("Kein %s mit %q in Fenstern, die %q enthalten.\n", wort, name, nurIn)
 		} else {
-			fmt.Printf("Kein Knopf mit %q gefunden.\n", name)
+			fmt.Printf("Kein %s mit %q gefunden.\n", wort, name)
 		}
 		for _, a := range aehnlich {
 			fmt.Printf("  ähnlich: %q\n", a)
@@ -151,16 +165,80 @@ func modePress(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		return
 	}
 	nd, _ := cachedNode(elem)
-	fmt.Printf("Gefunden: Button %q\n  bei: %s\n", nd.name, pfad)
+	fmt.Printf("Gefunden: %s %q\n  bei: %s\n", nd.kind, nd.name, pfad)
 	if dryRun {
-		fmt.Println("Trockenübung: nichts gedrückt.")
+		fmt.Println("Trockenübung: nichts getan.")
 		return
 	}
 	fgVorher := foregroundWindow()
-	err := withFocusGuard(func() error { _, err := invokeElement(elem); return err })
+	err := withFocusGuard(func() error { _, e := patternMethod(elem, patternID, methode); return e })
 	if err != nil {
 		fmt.Println("Fehler:", err)
 		return
 	}
-	fmt.Printf("Gedrückt. Vordergrund war 0x%x, jetzt 0x%x\n", fgVorher, foregroundWindow())
+	fmt.Printf("Ausgeführt. Vordergrund war 0x%x, jetzt 0x%x\n", fgVorher, foregroundWindow())
+}
+
+// modePress drückt einen Knopf, der so heißt wie angegeben.
+func modePress(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	name string, dryRun bool, maxDepth int, nurIn string) {
+	handleAction(root, walker, "press", name, dryRun, maxDepth, nurIn, "Button",
+		UIA_InvokePatternId, 0)
+}
+
+// modeAction deckt die Muster ab, die ohne Tippen auskommen.
+func modeAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	wort string, name string, dryRun bool, maxDepth int, nurIn string) {
+	switch wort {
+	case "toggle":
+		handleAction(root, walker, wort, name, dryRun, maxDepth, nurIn, "", UIA_TogglePatternId, 0)
+	case "select":
+		handleAction(root, walker, wort, name, dryRun, maxDepth, nurIn, "", UIA_SelectionItemPatternId, 0)
+	case "expand":
+		handleAction(root, walker, wort, name, dryRun, maxDepth, nurIn, "", UIA_ExpandCollapsePatternId, 0)
+	case "collapse":
+		handleAction(root, walker, wort, name, dryRun, maxDepth, nurIn, "", UIA_ExpandCollapsePatternId, 1)
+	}
+}
+
+// modeClose schließt ein Fenster über das WindowPattern.
+func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	titel string, index int, dryRun bool) {
+	var ziel *wa.IUIAutomationElement
+	var kopf string
+	scanWindows(root, walker, func(w winRef) bool {
+		if ziel != nil {
+			return true
+		}
+		passt := false
+		if index > 0 {
+			passt = w.index == index
+		} else if titel != "" {
+			passt = strings.Contains(strings.ToLower(w.node.name), strings.ToLower(titel))
+		}
+		if passt {
+			w.elem.AddRef()
+			ziel = w.elem
+			kopf = w.header()
+			return false
+		}
+		return true
+	})
+	if ziel == nil {
+		fmt.Println("Kein passendes Fenster gefunden.")
+		return
+	}
+	fmt.Printf("Fenster: %s\n", kopf)
+	if dryRun {
+		fmt.Println("Trockenübung: nichts geschlossen.")
+		return
+	}
+	fgVorher := foregroundWindow()
+	err := withFocusGuard(func() error { _, e := patternMethod(ziel, UIA_WindowPatternId, 0); return e })
+	ziel.Release()
+	if err != nil {
+		fmt.Println("Fehler:", err)
+		return
+	}
+	fmt.Printf("Schließen ausgelöst. Vordergrund war 0x%x, jetzt 0x%x\n", fgVorher, foregroundWindow())
 }

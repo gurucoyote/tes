@@ -16,15 +16,20 @@ Ziel: der kleinste Satz von Handlungen, der die Fälle aus dem Alltag abdeckt.
 
 Erledigt am 09.11.2026
   --press NAME    Knopf drücken, nur bei genau passendem Namen
+  --toggle, --select, --expand, --collapse   ohne Tippen
+  --close TITEL   Fenster schließen, Fokus bleibt
   --dry-run       zeigt vorher, was getroffen würde
+  --in TITEL      Wirkung auf ein genanntes Fenster begrenzen
   Fokuswächter    merkt das Vordergrundfenster und gibt es zurück; belegt am
-                  eigenen Testdialog (Vordergrund blieb Terminal)
+                  eigenen Testdialog und beim Schließen von Notepad
   Eingebettete Dialoge werden in --notifications erkannt (NUIDialog)
 
 Offen
-  Mehr Muster: ValuePattern (Text schreiben), TogglePattern (Haken),
-  SelectionItemPattern (Eintrag wählen), ExpandCollapsePattern (aufklappen),
-  WindowPattern.Close (Fenster schließen)
+  ValuePattern (Text schreiben) - zurückgestellt, siehe unten
+  LegacyIAccessible als Rückfall: Excels Ansichts-Knöpfe (Normal,
+  Seitenlayout) haben weder Invoke noch SelectionItem, melden beides sauber
+  als "Muster nicht vorhanden". Ob sie über LegacyIAccessible erreichbar sind,
+  ist offen.
   Zielbindung: --press nur innerhalb eines genannten Fensters oder Dialogs,
   damit ein gleichnamiger Knopf anderswo nicht getroffen wird
   Bestätigungspolitik: welche Muster dürfen ohne Rückfrage, welche nicht

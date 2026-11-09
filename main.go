@@ -150,6 +150,10 @@ func usage() {
   chen32.exe --excel                aktive Zelle aus dem laufenden Excel lesen
   chen32.exe --press OK [--in TITEL] Knopf drücken; --in beschränkt auf ein Fenster
   chen32.exe --press OK --dry-run   zeigt, was getroffen würde
+  chen32.exe --toggle NAME          Haken oder Umschalter betätigen
+  chen32.exe --select NAME          Eintrag auswählen
+  chen32.exe --expand|--collapse NAME   auf- oder zuklappen
+  chen32.exe --close TITEL [--pick N]  Fenster schließen
   chen32.exe --pick 3               Baum des Fensters Nr. 3
   chen32.exe --text --pick 3        Text des Fensters Nr. 3
   chen32.exe --watch --pick 3       Änderungen am Baum, 2s Takt, 10 Runden
@@ -248,7 +252,43 @@ func main() {
 				i++
 			}
 		}
-		modePress(root, walker, args[1], dry, 8, nurIn)
+		modePress(root, walker, args[1], dry, 14, nurIn)
+		return
+	case "--toggle", "--select", "--expand", "--collapse":
+		if len(args) < 2 {
+			usage()
+			os.Exit(2)
+		}
+		dry, nurIn := false, ""
+		for i := 2; i < len(args); i++ {
+			switch {
+			case args[i] == "--dry-run":
+				dry = true
+			case args[i] == "--in" && i+1 < len(args):
+				nurIn = args[i+1]
+				i++
+			}
+		}
+		modeAction(root, walker, strings.TrimPrefix(args[0], "--"), args[1], dry, 14, nurIn)
+		return
+	case "--close":
+		if len(args) < 2 {
+			usage()
+			os.Exit(2)
+		}
+		titel, index, dry := "", 0, false
+		for i := 1; i < len(args); i++ {
+			switch {
+			case args[i] == "--dry-run":
+				dry = true
+			case args[i] == "--pick" && i+1 < len(args):
+				index = intArg(args, i+1, 0)
+				i++
+			case !strings.HasPrefix(args[i], "--"):
+				titel = args[i]
+			}
+		}
+		modeClose(root, walker, titel, index, dry)
 		return
 	case "--find":
 		if len(args) < 2 {
