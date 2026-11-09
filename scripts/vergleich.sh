@@ -2,9 +2,10 @@
 # vergleich.sh BEREICH [DATEI]
 #
 # Zwei Wege auf dieselbe Wahrheit: chen liest, was gerade auf dem Schirm steht
-# (über das laufende Excel), ebenezer liest die gespeicherte Datei. Stimmt
-# beides nicht überein, ist entweder noch nicht gespeichert oder jemand hat
-# von außen in die Datei geschrieben.
+# (über das laufende Excel), ebenezer liest die gespeicherte Datei. Verglichen
+# werden Rohwert, Zahlenformat, Füllfarbe, Schriftfarbe und fett. Stimmt beides
+# nicht überein, ist entweder noch nicht gespeichert oder jemand hat von außen
+# in die Datei geschrieben.
 #
 # Voraussetzung: Excel ist offen, ebenezer liegt unter /root/ebenezer.
 
@@ -33,15 +34,20 @@ if [ ! -f "$DATEIPFAD" ]; then
 fi
 
 ADRESSEN=$(jq -r '[.zellen[].adresse] | map("\"" + . + "\"") | join(",")' "$SCHIRM")
-MAKRO="var a=[$ADRESSEN], out=[]; for (var i=0;i<a.length;i++){ goto(a[i]); out.push({adresse:a[i], text:String(value())}); } log(JSON.stringify(out));"
+MAKRO="var a=[$ADRESSEN], out=[]; for (var i=0;i<a.length;i++){ var s=cellStyle(a[i]); out.push([a[i], String(cellValue(a[i])), (s.numberFormat||''), (s.fillColor||''), (s.fontColor||''), (s.bold?'fett':'')].join('\t')); } log('@@'+out.join('\n'));"
 
 "$EBENEZER" --workbook "$DATEIPFAD" -q macro --json "$MAKRO" 2>/dev/null | sed -n '/^{/,$p' > "$DATEI" || {
 	echo "ebenezer konnte die Datei nicht lesen: $DATEIPFAD" >&2
 	exit 1
 }
 
-jq -r '.zellen[] | "\(.adresse)\t\(.text)"' "$SCHIRM" | sort > "$LINKS"
-jq -r '.log[0] | fromjson | .[] | "\(.adresse)\t\(.text)"' "$DATEI" | sort > "$RECHTS"
+# Schirmseite: Anzeige weglassen und den Rohwert nehmen, Farben ohne Raute,
+# leere Füllung, "Standard" und "automatisch" als leeres Feld - so schreibt
+# ebenezer es auch.
+jq -r '.zellen[] | [.adresse, .wert, .zahlenformat, .fuellung, .schriftfarbe, (if .fett then "fett" else "" end)] | @tsv' "$SCHIRM" |
+	sed 's/#//g; s/\tkeine\t/\t\t/; s/\tStandard\t/\t\t/; s/\tautomatisch/\t/g' | sort > "$LINKS"
+
+jq -r '.log[0] | sub("^@@";"") | split("\n")[]' "$DATEI" | sort > "$RECHTS"
 
 ANZAHL=$(wc -l < "$LINKS" | tr -d ' ')
 echo "Bereich $BEREICH, $ANZAHL Zellen"
@@ -50,20 +56,23 @@ echo "Datei:   $DATEIPFAD"
 echo
 
 if diff -q "$LINKS" "$RECHTS" > /dev/null; then
-	echo "Anzeige und Datei stimmen überein."
+	echo "Anzeige und Datei stimmen überein, auch in den Formaten."
 	exit 0
 fi
 
 echo "Unterschiede (Schirm gegen Datei):"
 awk -F'\t' '
-		NR==FNR { schirm[$1]=$2; reihenfolge[$1]=1; next }
-		{ datei[$1]=$2; reihenfolge[$1]=1 }
-		END {
-			for (k in reihenfolge) {
-				links = (k in schirm) ? schirm[k] : "(fehlt)"
-				rechts = (k in datei) ? datei[k] : "(fehlt)"
-				if (links != rechts)
-					printf "  %-6s Schirm: %-30s Datei: %s\n", k, links, rechts
+	NR==FNR { schirm[$1]=$0; reihenfolge[$1]=1; next }
+	{ datei[$1]=$0; reihenfolge[$1]=1 }
+	END {
+		for (k in reihenfolge) {
+			if (!(k in schirm)) { printf "  %-6s nur in der Datei\n", k; continue }
+			if (!(k in datei)) { printf "  %-6s nur auf dem Schirm\n", k; continue }
+			if (schirm[k] != datei[k]) {
+				split(schirm[k], a, "\t"); split(datei[k], b, "\t")
+				printf "  %-6s Schirm: %-22s Format %-8s Füllung %-8s Schrift %-8s %s\n", k, "\""a[2]"\"", a[3], a[4], a[5], a[6]
+				printf "  %-6s Datei:  %-22s Format %-8s Füllung %-8s Schrift %-8s %s\n", "", "\""b[2]"\"", b[3], b[4], b[5], b[6]
 			}
-		}' "$LINKS" "$RECHTS" | sort
+		}
+	}' "$LINKS" "$RECHTS" | sort
 exit 2

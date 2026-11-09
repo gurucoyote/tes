@@ -146,6 +146,20 @@ Nebenbefund: ebenezer row-yank kopiert nur die erste Zelle der Zeile. Zelle
 für Zelle (yank/paste je Adresse) trägt Text und Zahlenformat, aber nicht die
 Füllfarbe.
 
+Erledigt am 09.11.2026: --excel --mappe NAME aktiviert eine genannte Mappe.
+Ohne das las chen bei mehreren offenen Dateien immer die zuletzt aktive
+(beobachtet: zwei Testdateien offen, gelesen wurde die aeltere).
+
+Erledigt: scripts/vergleich.sh prueft jetzt auch Zahlenformat, Fuellfarbe,
+Schriftfarbe und fett; dafuer liefert chen neben der Anzeige den Rohwert.
+Neu: scripts/zeilen-vergleich.sh BEREICH1 BEREICH2 vergleicht Original gegen
+eingefuegte Zeile in derselben Mappe.
+
+Fund beim Zeilenvergleich: chen sieht auf H1 die graue Fuellung, ebenezer
+nicht. Ursache ist kein Lesefehler, sondern das Zeilenformat: in der Datei
+steht die Fuellung am Zeilenkopf (<row r="1" s="3" customFormat="1">), nicht
+an H1. Ticket ebenezer-9dj.
+
 Offen
   benannte Bereiche (Namen statt A1:D4)
   Formate im Vergleichsskript mitvergleichen (Zahlenformat, fett, Farbe)

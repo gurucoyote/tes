@@ -140,6 +140,7 @@ func sub(disp *ole.IDispatch, name string) *ole.IDispatch {
 type zellWert struct {
 	Adresse  string `json:"adresse"`
 	Text     string `json:"text"`
+	Wert     string `json:"wert"`
 	Format   string `json:"zahlenformat"`
 	Fett     bool   `json:"fett"`
 	Fuellung string `json:"fuellung"`
@@ -192,6 +193,9 @@ func zellenBereichLeise(sheet *ole.IDispatch, bereich string, maxZellen int, sam
 				continue
 			}
 			text := prop(c, "Text")
+			// Rohwert neben der Anzeige: fuer den Abgleich mit der Datei,
+			// die ebenfalls den Rohwert kennt (Anzeige waere formatiert).
+			rohwert := prop(c, "Value")
 			format := prop(c, "NumberFormat")
 			istFett := false
 			if f := sub(c, "Font"); f != nil {
@@ -216,6 +220,7 @@ func zellenBereichLeise(sheet *ole.IDispatch, bereich string, maxZellen int, sam
 			sammeln = append(sammeln, zellWert{
 				Adresse:  adresse,
 				Text:     text,
+				Wert:     rohwert,
 				Format:   format,
 				Fett:     istFett,
 				Fuellung: fuellung,
@@ -224,6 +229,39 @@ func zellenBereichLeise(sheet *ole.IDispatch, bereich string, maxZellen int, sam
 		}
 	}
 	return sammeln
+}
+
+// mappeAktivieren holt eine genannte Mappe nach vorn. Ohne das liest chen
+// immer die zuletzt aktive Mappe, auch wenn eine andere gemeint ist
+// (beobachtet am 09.11.2026: zwei Testdateien offen, chen las die aeltere).
+func mappeAktivieren(app *ole.IDispatch, name string) error {
+	liste := sub(app, "Workbooks")
+	if liste == nil {
+		return fmt.Errorf("keine Mappenliste")
+	}
+	v, err := oleutil.GetProperty(liste, "Count")
+	if err != nil || v == nil {
+		return fmt.Errorf("keine Mappenliste")
+	}
+	n, _ := v.Value().(int32)
+	for i := 1; i <= int(n); i++ {
+		eintrag, err := oleutil.GetProperty(liste, "Item", i)
+		if err != nil || eintrag == nil {
+			continue
+		}
+		wb := eintrag.ToIDispatch()
+		if wb == nil {
+			continue
+		}
+		if strings.Contains(strings.ToLower(prop(wb, "Name")), strings.ToLower(name)) {
+			_, err := oleutil.CallMethod(wb, "Activate")
+			if err != nil {
+				return err
+			}
+			return nil
+		}
+	}
+	return fmt.Errorf("keine Mappe gefunden mit %q", name)
 }
 
 // farbeHex liest die Farbe eines Unterobjekts (Interior oder Font) und dreht
@@ -343,7 +381,7 @@ func blaetterListe(app *ole.IDispatch) {
 // modeExcel liest die laufende Excel-Anwendung: aktive Zelle, Blätter oder
 // einen genannten Bereich.
 func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	bereich string, blaetter bool, jsonAus bool) {
+	bereich string, blaetter bool, jsonAus bool, mappeWahl string) {
 	hwnd := findWindowByClass(root, walker, "XLMAIN")
 	if hwnd == 0 {
 		fmt.Fprintln(os.Stderr, "Kein Excel-Fenster offen (Klasse XLMAIN nicht gefunden).")
@@ -354,6 +392,15 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	}
 
 	app, weg := appDispatch(hwnd, "Excel.Application")
+	if app != nil && mappeWahl != "" {
+		// Ohne Wechsel liest chen immer die zuletzt aktive Mappe, auch wenn
+		// eine andere gemeint ist (beobachtet am 09.11.2026: zwei Testdateien
+		// offen, gelesen wurde die aeltere).
+		if err := mappeAktivieren(app, mappeWahl); err != nil {
+			fmt.Println("Mappe nicht gewechselt:", err)
+			return
+		}
+	}
 	if app == nil {
 		fmt.Println("Keine Verbindung zur laufenden Anwendung:", weg)
 		return
@@ -362,6 +409,12 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		fmt.Println("Anwendung erreicht über:", weg)
 	}
 
+	if mappeWahl != "" {
+		if err := mappeAktivieren(app, mappeWahl); err != nil {
+			fmt.Println("Mappe nicht gewechselt:", err)
+			return
+		}
+	}
 	mappe := sub(app, "ActiveWorkbook")
 	if mappe != nil && !jsonAus {
 		fmt.Printf("Mappe:    %s\n", prop(mappe, "Name"))

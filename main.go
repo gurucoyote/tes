@@ -236,7 +236,7 @@ func main() {
 		modeFocused(auto, root, walker)
 		return
 	case "--excel":
-		bereich, blaetter, jsonAus := "", false, false
+		bereich, blaetter, jsonAus, mappeWahl := "", false, false, ""
 		for i := 1; i < len(args); i++ {
 			switch {
 			case args[i] == "--sheets":
@@ -246,9 +246,12 @@ func main() {
 			case args[i] == "--range" && i+1 < len(args):
 				bereich = args[i+1]
 				i++
+			case (args[i] == "--mappe" || args[i] == "--in") && i+1 < len(args):
+				mappeWahl = args[i+1]
+				i++
 			}
 		}
-		modeExcel(root, walker, bereich, blaetter, jsonAus)
+		modeExcel(root, walker, bereich, blaetter, jsonAus, mappeWahl)
 		return
 	case "--notifications":
 		depth, seconds := intArg(args, 1, 10), intArg(args, 2, 20)
