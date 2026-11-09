@@ -160,8 +160,19 @@ nicht. Ursache ist kein Lesefehler, sondern das Zeilenformat: in der Datei
 steht die Fuellung am Zeilenkopf (<row r="1" s="3" customFormat="1">), nicht
 an H1. Ticket ebenezer-9dj.
 
+Erledigt am 09.11.2026: benannte Bereiche. --excel --range "TestBereich" liest
+einen definierten Namen (Excel loest ihn selbst auf); --excel --names nennt die
+Anzahl. Die einzelne Namensliste ist ueber spaete Bindung nicht erreichbar
+("Mitglied nicht gefunden"), das steht als Grenze im Code.
+
+Word-Weg, Stand 09.11.2026: --word erreicht die laufende Anwendung ueber das
+Dokumentfenster (_WwG) und liest Dokumentname, Pfad und Gespeichert-Zustand.
+Absatz und Schrift bleiben leer: Range und Selection liefern ueber diesen Weg
+noch nichts. Der Weg ueber die laufende Objekttabelle stuerzt aus der
+32-Bit-Binary ab (0xc0000005 in getIDsOfName), deshalb der Fensterweg.
+
 Offen
-  benannte Bereiche (Namen statt A1:D4)
+  Word: Absatztext und Schriftformat (Range/Selection liefern nichts)
   Formate im Vergleichsskript mitvergleichen (Zahlenformat, fett, Farbe)
   --find findet keine Zellinhalte: Excel legt Zellen nicht als benannte
   Elemente in den Baum. Für Zellen gilt --excel.

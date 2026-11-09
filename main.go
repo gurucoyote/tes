@@ -149,6 +149,8 @@ func usage() {
   chen32.exe --focused              Element mit Tastaturfokus und sein Fenster
   chen32.exe --excel                aktive Zelle aus dem laufenden Excel lesen
   chen32.exe --excel --sheets       Blätter der Mappe mit benutztem Bereich
+  chen32.exe --excel --names        benannte Bereiche der Mappe
+  chen32.exe --word                 Word: Dokument, Absatz am Cursor, Schrift
   chen32.exe --excel --range A1:D4  Bereich lesen: Anzeige, Zahlenformat, fett
   chen32.exe --press OK [--in TITEL] Knopf drücken; --in beschränkt auf ein Fenster
   chen32.exe --press OK --dry-run   zeigt, was getroffen würde
@@ -236,11 +238,13 @@ func main() {
 		modeFocused(auto, root, walker)
 		return
 	case "--excel":
-		bereich, blaetter, jsonAus, mappeWahl := "", false, false, ""
+		bereich, blaetter, namen, jsonAus, mappeWahl := "", false, false, false, ""
 		for i := 1; i < len(args); i++ {
 			switch {
 			case args[i] == "--sheets":
 				blaetter = true
+			case args[i] == "--names":
+				namen = true
 			case args[i] == "--json":
 				jsonAus = true
 			case args[i] == "--range" && i+1 < len(args):
@@ -251,7 +255,7 @@ func main() {
 				i++
 			}
 		}
-		modeExcel(root, walker, bereich, blaetter, jsonAus, mappeWahl)
+		modeExcel(root, walker, bereich, blaetter, namen, jsonAus, mappeWahl)
 		return
 	case "--notifications":
 		depth, seconds := intArg(args, 1, 10), intArg(args, 2, 20)
@@ -338,6 +342,9 @@ func main() {
 			}
 		}
 		modeDefault(root, walker, args[1], dry, 14, nurIn)
+		return
+	case "--word":
+		modeWord(root, walker)
 		return
 	case "--attrs":
 		titel, index := "", 0

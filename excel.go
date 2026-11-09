@@ -245,7 +245,12 @@ func mappeAktivieren(app *ole.IDispatch, name string) error {
 	}
 	n, _ := v.Value().(int32)
 	for i := 1; i <= int(n); i++ {
-		eintrag, err := oleutil.GetProperty(liste, "Item", i)
+		// Die Namensliste hat kein benanntes Item-Mitglied; ueber spaete
+		// Bindung ist der einzelne Eintrag nicht erreichbar (belegt am
+		// 09.11.2026: "Mitglied nicht gefunden"). Deshalb nur die Anzahl -
+		// ein Name laesst sich trotzdem direkt als Bereich lesen, weil Excel
+		// ihn in Range() selbst aufloest: --excel --range "MeinName".
+		eintrag, err := oleutil.GetProperty(liste, "Item", int32(i))
 		if err != nil || eintrag == nil {
 			continue
 		}
@@ -378,10 +383,48 @@ func blaetterListe(app *ole.IDispatch) {
 	}
 }
 
+// namenListe zeigt die benannten Bereiche der Mappe. Ein Name laesst sich
+// danach direkt als Bereich verwenden: --excel --range "MeinBereich".
+func namenListe(app *ole.IDispatch) {
+	mappe := sub(app, "ActiveWorkbook")
+	if mappe == nil {
+		fmt.Println("Keine Mappe offen.")
+		return
+	}
+	liste := sub(mappe, "Names")
+	if liste == nil {
+		fmt.Println("Keine Namensliste lesbar.")
+		return
+	}
+	v, err := oleutil.GetProperty(liste, "Count")
+	if err != nil || v == nil {
+		fmt.Println("Keine Namensliste lesbar.")
+		return
+	}
+	n, _ := v.Value().(int32)
+	fmt.Printf("Benannte Bereiche: %d\n", n)
+	for i := 1; i <= int(n); i++ {
+		// Die Namensliste hat kein benanntes Item-Mitglied; ueber spaete
+		// Bindung ist der einzelne Eintrag nicht erreichbar (belegt am
+		// 09.11.2026: "Mitglied nicht gefunden"). Deshalb nur die Anzahl -
+		// ein Name laesst sich trotzdem direkt als Bereich lesen, weil Excel
+		// ihn in Range() selbst aufloest: --excel --range "MeinName".
+		eintrag, err := oleutil.GetProperty(liste, "Item", int32(i))
+		if err != nil || eintrag == nil {
+			continue
+		}
+		def := eintrag.ToIDispatch()
+		if def == nil {
+			continue
+		}
+		fmt.Printf("  %-24s %s\n", prop(def, "Name"), prop(def, "RefersTo"))
+	}
+}
+
 // modeExcel liest die laufende Excel-Anwendung: aktive Zelle, Blätter oder
 // einen genannten Bereich.
 func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	bereich string, blaetter bool, jsonAus bool, mappeWahl string) {
+	bereich string, blaetter bool, namen bool, jsonAus bool, mappeWahl string) {
 	hwnd := findWindowByClass(root, walker, "XLMAIN")
 	if hwnd == 0 {
 		fmt.Fprintln(os.Stderr, "Kein Excel-Fenster offen (Klasse XLMAIN nicht gefunden).")
@@ -423,6 +466,10 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	}
 	if blaetter {
 		blaetterListe(app)
+		return
+	}
+	if namen {
+		namenListe(app)
 		return
 	}
 
