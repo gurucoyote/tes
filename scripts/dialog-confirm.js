@@ -1,0 +1,60 @@
+// dialog-confirm.js - press a harmless dialog button and check that it worked.
+//
+// Usage: chen32.exe --makro scripts/dialog-confirm.js
+//
+// dialogPress returns:
+//   { pressed: true, confirmed: true|false, finding: "window gone: ..." }
+// confirmed false does NOT mean the call failed - the button was pressed, but
+// nothing outside the window changed (the effect stayed inside). A macro must
+// not sell that as success.
+
+var harmless = ["ok", "continue", "close", "cancel", "no"];
+var result = { pressed: [], unclear: [] };
+
+var dialogs = dialogList();
+log("dialogs open: " + dialogs.length);
+
+for (var i = 0; i < dialogs.length; i++) {
+  var d = dialogs[i];
+  var title = d.title || "(no title)";
+  var buttons = d.buttons || [];
+
+  var target = "";
+  for (var j = 0; j < buttons.length && target === ""; j++) {
+    var small = String(buttons[j].name).toLowerCase();
+    for (var h = 0; h < harmless.length; h++) {
+      if (small.indexOf(harmless[h]) === 0) {
+        target = buttons[j].name;
+      }
+    }
+  }
+
+  if (target === "") {
+    log("- " + title + ": no harmless button, left alone");
+    result.unclear.push(title);
+    continue;
+  }
+
+  var r;
+  try {
+    r = dialogPress(target, title);
+  } catch (e) {
+    log("- " + title + ": " + target + " not pressed: " + e);
+    result.unclear.push(title);
+    continue;
+  }
+
+  if (r.confirmed) {
+    log("- " + title + ": " + target + " confirmed (" + r.finding + ")");
+    result.pressed.push(title);
+  } else {
+    log("- " + title + ": " + target + " not confirmed (" + r.finding + ")");
+    result.unclear.push(title);
+  }
+}
+
+log("");
+log("confirmed: " + result.pressed.length + ", unclear: " + result.unclear.length);
+if (result.unclear.length > 0) {
+  log("unclear: " + result.unclear.join(", "));
+}

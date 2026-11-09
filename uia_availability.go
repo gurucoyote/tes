@@ -30,9 +30,9 @@ func patternAvailability(e *wa.IUIAutomationElement, id wa.PROPERTYID) int {
 func availabilityText(v int) string {
 	switch v {
 	case 1:
-		return "ja"
+		return "yes"
 	case 0:
-		return "nein"
+		return "no"
 	}
 	return "unbekannt"
 }

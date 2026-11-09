@@ -97,32 +97,32 @@ func diffSnapshots(old, neu []snapNode, stamp string) int {
 		jetzt[n.path] = n
 	}
 
-	var hinzu, weg, geaendert []string
+	var hinzu, via, geaendert []string
 	for p, n := range jetzt {
 		if a, ok := alt[p]; !ok {
-			hinzu = append(hinzu, p+": "+beschreibe(n))
+			hinzu = append(hinzu, p+": "+describe(n))
 		} else if a.signature() != n.signature() {
-			geaendert = append(geaendert, p+": "+beschreibe(a)+" -> "+beschreibe(n))
+			geaendert = append(geaendert, p+": "+describe(a)+" -> "+describe(n))
 		}
 	}
 	for p, a := range alt {
 		if _, ok := jetzt[p]; !ok {
-			weg = append(weg, p+": "+beschreibe(a))
+			via = append(via, p+": "+describe(a))
 		}
 	}
 	sort.Strings(hinzu)
-	sort.Strings(weg)
+	sort.Strings(via)
 	sort.Strings(geaendert)
 
-	gesamt := len(hinzu) + len(weg) + len(geaendert)
+	gesamt := len(hinzu) + len(via) + len(geaendert)
 	if gesamt == 0 {
 		return 0
 	}
-	fmt.Printf("[%s] %d Änderungen\n", stamp, gesamt)
+	fmt.Printf("[%s] %d changes\n", stamp, gesamt)
 	for _, s := range hinzu {
 		fmt.Println("  + " + s)
 	}
-	for _, s := range weg {
+	for _, s := range via {
 		fmt.Println("  - " + s)
 	}
 	for _, s := range geaendert {
@@ -131,7 +131,7 @@ func diffSnapshots(old, neu []snapNode, stamp string) int {
 	return gesamt
 }
 
-func beschreibe(n snapNode) string {
+func describe(n snapNode) string {
 	s := n.kind
 	if n.name != "" {
 		s += " " + strconv.Quote(n.name)
@@ -147,7 +147,7 @@ func modeWatch(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	maxDepth, interval, rounds int) {
 	deadline := func() bool { return false }
 	vorher := snapshot(target, walker, maxDepth, deadline)
-	fmt.Printf("Ausgangsstand: %d Knoten, danach alle %ds nur Änderungen\n\n", len(vorher), interval)
+	fmt.Printf("baseline: %d nodes, then only changes every %ds\n\n", len(vorher), interval)
 	gesamt := 0
 	for r := 1; r <= rounds; r++ {
 		time.Sleep(time.Duration(interval) * time.Second)
@@ -160,7 +160,7 @@ func modeWatch(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		gesamt += n
 		vorher = jetzt
 	}
-	fmt.Printf("%d Runden, %d Änderungen insgesamt\n", rounds, gesamt)
+	fmt.Printf("%d rounds, %d changes in total\n", rounds, gesamt)
 }
 
 // guiThreadInfo ist der Ausschnitt von GUITHREADINFO, den wir brauchen.
@@ -201,32 +201,32 @@ func modeFocused(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 	walker *wa.IUIAutomationTreeWalker) {
 	fg := foregroundWindow()
 	if fg == 0 {
-		fmt.Println("kein Vordergrundfenster")
+		fmt.Println("no foreground window")
 		return
 	}
 
 	// Das passende Top-Level-Element suchen.
-	var treffer *wa.IUIAutomationElement
+	var matches *wa.IUIAutomationElement
 	scanWindows(root, walker, func(w winRef) bool {
 		hwnd, _ := w.elem.Get_CurrentNativeWindowHandle()
 		if uintptr(hwnd) == fg {
 			w.elem.AddRef()
-			treffer = w.elem
+			matches = w.elem
 			return false
 		}
 		return true
 	})
 
-	if treffer != nil {
-		defer treffer.Release()
-		nd, _ := cachedNode(treffer)
+	if matches != nil {
+		defer matches.Release()
+		nd, _ := cachedNode(matches)
 		kind, _ := kindLabel(nd.class)
 		if kind == "" {
-			kind = "Fenster"
+			kind = "Window"
 		}
-		fmt.Printf("Vordergrund: %s %q pid=%d %s\n", kind, nd.name, nd.pid, processName(nd.pid))
+		fmt.Printf("foreground: %s %q pid=%d %s\n", kind, nd.name, nd.pid, processName(nd.pid))
 	} else {
-		fmt.Printf("Vordergrund: Fenster 0x%x (nicht im Baum gefunden)\n", fg)
+		fmt.Printf("foreground: window 0x%x (not found in the tree)\n", fg)
 	}
 
 	// Fokussiertes Kind und Fensterklasse direkt von Windows.
@@ -236,11 +236,11 @@ func modeFocused(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 	if ok != 0 && gti.hwndFocus != 0 {
 		cls := className(gti.hwndFocus)
 		if cls == "" {
-			cls = "ohne Klasse"
+			cls = "no class"
 		}
-		fmt.Printf("Fokus darin: Klasse %q, Fenster 0x%x\n", cls, gti.hwndFocus)
+		fmt.Printf("focus inside: class %q, window 0x%x\n", cls, gti.hwndFocus)
 	}
-	fmt.Printf("Fensterhandle: 0x%x\n", fg)
+	fmt.Printf("window handle: 0x%x\n", fg)
 }
 
 // focusedElement ruft GetFocusedElement direkt über den Vtable auf.

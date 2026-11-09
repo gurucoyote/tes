@@ -54,15 +54,15 @@ func patternMethod(e *wa.IUIAutomationElement, patternID int32, methode int) (ui
 	p, hr := currentPattern(e, wa.PATTERNID(patternID))
 	if p == nil {
 		if hr == 0 {
-			return 0, fmt.Errorf("Muster %d nicht vorhanden (S_OK ohne Zeiger)", patternID)
+			return 0, fmt.Errorf("pattern %d absent (S_OK without pointer)", patternID)
 		}
-		return hr, fmt.Errorf("Muster %d nicht verfügbar (HRESULT 0x%08x)", patternID, uint32(hr))
+		return hr, fmt.Errorf("pattern %d not available (HRESULT 0x%08x)", patternID, uint32(hr))
 	}
 	vtbl := *(*uintptr)(unsafe.Pointer(p))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+methode)*unsafe.Sizeof(uintptr(0))))
 	hr, _, _ = syscall.Syscall(fn, 1, uintptr(unsafe.Pointer(p)), 0, 0)
 	if hr != 0 {
-		return hr, fmt.Errorf("Aufruf gescheitert (HRESULT 0x%08x)", uint32(hr))
+		return hr, fmt.Errorf("call failed (HRESULT 0x%08x)", uint32(hr))
 	}
 	return 0, nil
 }
@@ -115,9 +115,9 @@ func withFocusGuard(tun func() error) error {
 		return err
 	}
 	if fokusZurueck(vorher) {
-		fmt.Println("Fokus zurückgegeben.")
+		fmt.Println("focus restored.")
 	} else {
-		fmt.Println("Achtung: Fokus blieb beim Ziel, das Zurückholen ist gescheitert.")
+		fmt.Println("warning: focus stayed with the target, restoring it failed.")
 	}
 	return err
 }
@@ -126,8 +126,8 @@ func withFocusGuard(tun func() error) error {
 // jede Art. Wird nichts gefunden, kommen ähnliche Namen als Hinweis zurück.
 func findElementByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, maxDepth int, nurIn string, kind string) (*wa.IUIAutomationElement, string, []string) {
-	elem, pfad, aehnlich, _, _ := findElementByNameFull(root, walker, name, maxDepth, nurIn, kind)
-	return elem, pfad, aehnlich
+	elem, path, similar, _, _ := findElementByNameFull(root, walker, name, maxDepth, nurIn, kind)
+	return elem, path, similar
 }
 
 // findElementByNameFull liefert zusaetzlich das Fensterhandles des Fundorts.
@@ -137,22 +137,22 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 	name string, maxDepth int, nurIn string, kind string) (*wa.IUIAutomationElement, string, []string, string, int32) {
 	want := strings.ToLower(strings.TrimSpace(name))
 	nurIn = strings.ToLower(strings.TrimSpace(nurIn))
-	var treffer *wa.IUIAutomationElement
-	var pfadText string
-	var aehnlich []string
-	var fensterTitel string
-	var fensterPID int32
+	var matches *wa.IUIAutomationElement
+	var pathText string
+	var similar []string
+	var windowTitle string
+	var windowPID int32
 
 	scanWindows(root, walker, func(w winRef) bool {
-		if treffer != nil {
+		if matches != nil {
 			return true
 		}
 		if nurIn != "" && !strings.Contains(strings.ToLower(w.header()), nurIn) {
 			return true
 		}
-		var walk func(x *wa.IUIAutomationElement, depth int, pfad string) bool
-		walk = func(x *wa.IUIAutomationElement, depth int, pfad string) bool {
-			if depth > maxDepth || treffer != nil {
+		var walk func(x *wa.IUIAutomationElement, depth int, path string) bool
+		walk = func(x *wa.IUIAutomationElement, depth int, path string) bool {
+			if depth > maxDepth || matches != nil {
 				return false
 			}
 			child, err := walker.GetFirstChildElement(x)
@@ -161,21 +161,21 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 			}
 			for {
 				nd, _ := cachedNode(child)
-				weg := pfad + "/" + nd.kind
+				via := path + "/" + nd.kind
 				if kind == "" || nd.kind == kind {
 					kand := strings.ToLower(strings.TrimSpace(nd.name))
 					if kand == want {
 						child.AddRef()
-						treffer = child
-						pfadText = w.header() + " " + weg
-						fensterTitel, fensterPID = w.node.name, w.node.pid
+						matches = child
+						pathText = w.header() + " " + via
+						windowTitle, windowPID = w.node.name, w.node.pid
 						return false
 					}
-					if kand != "" && strings.Contains(kand, want) && len(aehnlich) < 5 {
-						aehnlich = append(aehnlich, nd.kind+" "+nd.name)
+					if kand != "" && strings.Contains(kand, want) && len(similar) < 5 {
+						similar = append(similar, nd.kind+" "+nd.name)
 					}
 				}
-				if !walk(child, depth+1, weg) {
+				if !walk(child, depth+1, via) {
 					child.Release()
 					return false
 				}
@@ -190,7 +190,7 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 		walk(w.elem, 1, "")
 		return true
 	})
-	return treffer, pfadText, aehnlich, fensterTitel, fensterPID
+	return matches, pathText, similar, windowTitle, windowPID
 }
 
 // handleAction ist der gemeinsame Ablauf für alle Element-Aktionen.
@@ -198,25 +198,25 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	wort string, name string, dryRun bool, maxDepth int, nurIn string, kind string,
 	patternID int32, methode int, yes bool) {
 	if strings.TrimSpace(name) == "" {
-		fmt.Printf("Bitte einen Namen angeben, etwa: --%s OK\n", wort)
+		fmt.Printf("name required, for example: --%s OK\n", wort)
 		return
 	}
-	elem, pfad, aehnlich, fensterTitel, fensterPID := findElementByNameFull(root, walker, name, maxDepth, nurIn, kind)
+	elem, path, similar, windowTitle, windowPID := findElementByNameFull(root, walker, name, maxDepth, nurIn, kind)
 	if elem == nil {
 		if nurIn != "" {
-			fmt.Printf("Kein %s mit %q in Fenstern, die %q enthalten.\n", wort, name, nurIn)
+			fmt.Printf("no %s %q in windows containing %q.\n", wort, name, nurIn)
 		} else {
-			fmt.Printf("Kein %s mit %q gefunden.\n", wort, name)
+			fmt.Printf("no %s %q found.\n", wort, name)
 		}
-		for _, a := range aehnlich {
-			fmt.Printf("  ähnlich: %q\n", a)
+		for _, a := range similar {
+			fmt.Printf("  similar: %q\n", a)
 		}
 		return
 	}
 	nd, _ := cachedNode(elem)
-	fmt.Printf("Gefunden: %s %q\n  bei: %s\n", nd.kind, nd.name, pfad)
-	inFront := sameAsForeground(root, walker, fensterTitel, fensterPID)
-	allowed, stufe, grund := permission(patternID, nd.name, nurIn, targetInDialog(root, walker, pfad), inFront, yes)
+	fmt.Printf("found: %s %q\n  at: %s\n", nd.kind, nd.name, path)
+	inFront := sameAsForeground(root, walker, windowTitle, windowPID)
+	allowed, stufe, grund := permission(patternID, nd.name, nurIn, targetInDialog(root, walker, path), inFront, yes)
 	if !allowed {
 		fmt.Println(grund)
 		elem.Release()
@@ -224,24 +224,24 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	}
 	fmt.Printf("policy: stage %s\n", stufe)
 	if dryRun {
-		fmt.Println("Trockenübung: nichts getan.")
+		fmt.Println("dry run: nothing done.")
 		return
 	}
 	fgVorher := foregroundWindow()
-	zustandVorher := musterZustand(elem, patternID)
-	fensterVorher, titelVorher := fensterStand(root, walker)
+	stateBefore := patternState(elem, patternID)
+	windowsBefore, titelVorher := windowSet(root, walker)
 	err := withFocusGuard(func() error { _, e := patternMethod(elem, patternID, methode); return e })
 	if err != nil {
-		fmt.Println("Fehler:", err)
+		fmt.Println("error:", err)
 		return
 	}
-	fmt.Printf("Ausgeführt. Vordergrund war 0x%x, jetzt 0x%x\n", fgVorher, foregroundWindow())
-	bestaetigt, befund := bestaetigeAktion(root, walker, elem, patternID, zustandVorher, fensterVorher, titelVorher)
-	if bestaetigt {
-		fmt.Println("Kontrolle: bestätigt -", befund)
+	fmt.Printf("done. foreground was 0x%x, now 0x%x\n", fgVorher, foregroundWindow())
+	confirmed, befund := confirmAction(root, walker, elem, patternID, stateBefore, windowsBefore, titelVorher)
+	if confirmed {
+		fmt.Println("check: confirmed -", befund)
 		return
 	}
-	fmt.Println("Kontrolle: unbestätigt -", befund)
+	fmt.Println("check: not confirmed -", befund)
 }
 
 // modePress drückt einen Knopf, der so heißt wie angegeben.
@@ -270,7 +270,7 @@ func modeAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	titel string, index int, dryRun bool) {
 	var ziel *wa.IUIAutomationElement
-	var kopf string
+	var header string
 	scanWindows(root, walker, func(w winRef) bool {
 		if ziel != nil {
 			return true
@@ -284,55 +284,55 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		if passt {
 			w.elem.AddRef()
 			ziel = w.elem
-			kopf = w.header()
+			header = w.header()
 			return false
 		}
 		return true
 	})
 	if ziel == nil {
-		fmt.Println("Kein passendes Fenster gefunden.")
+		fmt.Println("no matching window found.")
 		return
 	}
-	fmt.Printf("Fenster: %s\n", kopf)
+	fmt.Printf("window: %s\n", header)
 	if dryRun {
-		fmt.Println("Trockenübung: nichts geschlossen.")
+		fmt.Println("dry run: nothing closed.")
 		return
 	}
 	fgVorher := foregroundWindow()
-	fensterVorher, titelVorher := fensterStand(root, walker)
-	zustand := musterZustand(ziel, UIA_WindowPatternId)
+	windowsBefore, titelVorher := windowSet(root, walker)
+	state := patternState(ziel, UIA_WindowPatternId)
 	err := withFocusGuard(func() error { _, e := patternMethod(ziel, UIA_WindowPatternId, 0); return e })
 	ziel.Release()
 	if err != nil {
-		fmt.Println("Fehler:", err)
+		fmt.Println("error:", err)
 		return
 	}
-	fmt.Printf("Schließen ausgelöst. Vordergrund war 0x%x, jetzt 0x%x\n", fgVorher, foregroundWindow())
-	bestaetigt, befund := bestaetigeAktion(root, walker, nil, UIA_WindowPatternId, zustand, fensterVorher, titelVorher)
-	if bestaetigt {
-		fmt.Println("Kontrolle: bestätigt -", befund)
+	fmt.Printf("close triggered. foreground was 0x%x, now 0x%x\n", fgVorher, foregroundWindow())
+	confirmed, befund := confirmAction(root, walker, nil, UIA_WindowPatternId, state, windowsBefore, titelVorher)
+	if confirmed {
+		fmt.Println("check: confirmed -", befund)
 		return
 	}
-	fmt.Println("Kontrolle: unbestätigt - Fenster noch da. Nachfragedialog prüfen.")
+	fmt.Println("check: not confirmed - window still there. Check for a follow-up dialog.")
 }
 
 // modeCheck sagt vorher, was die Politik zu einer Aktion sagen wuerde -
 // ohne zu handeln. Ausgabe englisch wie die uebrige Politik.
 func modeCheck(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, maxDepth int, nurIn string, yes bool) {
-	elem, pfad, _, fensterTitel, fensterPID := findElementByNameFull(root, walker, name, maxDepth, nurIn, "Button")
+	elem, path, _, windowTitle, windowPID := findElementByNameFull(root, walker, name, maxDepth, nurIn, "Button")
 	if elem == nil {
 		fmt.Printf("not found: %q\n", name)
 		os.Exit(1)
 	}
 	defer elem.Release()
 	nd, _ := cachedNode(elem)
-	inFront := sameAsForeground(root, walker, fensterTitel, fensterPID)
+	inFront := sameAsForeground(root, walker, windowTitle, windowPID)
 	allowed, stufe, grund := permission(UIA_InvokePatternId, nd.name, nurIn,
-		targetInDialog(root, walker, pfad), inFront, yes)
-	fmt.Printf("found: %s %q\n  at: %s\n", nd.kind, nd.name, pfad)
+		targetInDialog(root, walker, path), inFront, yes)
+	fmt.Printf("found: %s %q\n  at: %s\n", nd.kind, nd.name, path)
 	fgTitel, fgPID := foregroundIdentity(root, walker)
-	fmt.Printf("window in front: %v (target %q pid=%d, foreground %q pid=%d)\n", inFront, fensterTitel, fensterPID, fgTitel, fgPID)
+	fmt.Printf("window in front: %v (target %q pid=%d, foreground %q pid=%d)\n", inFront, windowTitle, windowPID, fgTitel, fgPID)
 	fmt.Printf("policy: stage %s\n", stufe)
 	if allowed {
 		fmt.Println("decision: allowed")
@@ -345,7 +345,7 @@ func modeCheck(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 // musterTabelle ordnet die Kennungen den Namen zu, wie sie in der IDL stehen.
 // Wird für --patterns gebraucht: statt zu raten, welches Muster ein Element
 // anbietet, fragt chen alle bekannten ab und nennt die vorhandenen.
-var musterTabelle = []struct {
+var patternTable = []struct {
 	ID   int32
 	Name string
 }{
@@ -356,12 +356,12 @@ var musterTabelle = []struct {
 	{10004, "Scroll"},
 	{10005, "ExpandCollapse (auf/zuklappen)"},
 	{10006, "Grid"},
-	{10007, "GridItem (Zelle im Raster)"},
+	{10007, "GridItem (cell in a grid)"},
 	{10008, "Table"},
 	{10009, "Window (schließen, Zustand)"},
 	{10010, "SelectionItem (Eintrag wählen)"},
 	{10011, "Dock"},
-	{10012, "Transform (verschieben, Größe)"},
+	{10012, "Transform (move, resize)"},
 	{10013, "Element (Eltern, Geschwister)"},
 	{10014, "Text (TextPattern)"},
 	{10015, "Toggle (Haken, Umschalter)"},
@@ -383,21 +383,21 @@ var musterTabelle = []struct {
 // modePatterns nennt die Muster, die ein Element anbietet.
 func modePatterns(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, maxDepth int, nurIn string) {
-	elem, pfad, aehnlich := findElementByName(root, walker, name, maxDepth, nurIn, "")
+	elem, path, similar := findElementByName(root, walker, name, maxDepth, nurIn, "")
 	if elem == nil {
-		fmt.Printf("Kein Element mit %q gefunden.\n", name)
-		for _, a := range aehnlich {
-			fmt.Printf("  ähnlich: %q\n", a)
+		fmt.Printf("no element %q found.\n", name)
+		for _, a := range similar {
+			fmt.Printf("  similar: %q\n", a)
 		}
 		return
 	}
 	nd, _ := cachedNode(elem)
-	fmt.Printf("Element: %s %q\n  bei: %s\n", nd.kind, nd.name, pfad)
-	fmt.Println("Muster:")
-	for _, m := range musterTabelle {
+	fmt.Printf("element: %s %q\n  at: %s\n", nd.kind, nd.name, path)
+	fmt.Println("patterns:")
+	for _, m := range patternTable {
 		p, _ := currentPattern(elem, wa.PATTERNID(m.ID))
 		if p != nil {
-			fmt.Printf("  vorhanden: %s  (%d)\n", m.Name, m.ID)
+			fmt.Printf("  available: %s  (%d)\n", m.Name, m.ID)
 		}
 	}
 }

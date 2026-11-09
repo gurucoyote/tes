@@ -50,18 +50,18 @@ func nativeDispatch(hwnd uintptr) (*ole.IDispatch, uintptr) {
 // childWindowOfClass sucht das erste Kindfenster dieser Klasse. Excel gibt das
 // native Objektmodell nicht am Hauptfenster heraus, sondern am Gitterfenster.
 func childWindowOfClass(parent uintptr, class string) uintptr {
-	var treffer uintptr
+	var matches uintptr
 	cb := syscall.NewCallback(func(hwnd uintptr, lparam uintptr) uintptr {
 		var buf [256]uint16
 		n, _, _ := procGetClassNameW.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), 256)
 		if n > 0 && strings.EqualFold(syscall.UTF16ToString(buf[:n]), class) {
-			treffer = hwnd
+			matches = hwnd
 			return 0
 		}
 		return 1
 	})
 	procEnumChildWindows.Call(parent, cb, 0)
-	return treffer
+	return matches
 }
 
 // appDispatch holt die laufende Anwendung auf zwei Wegen: zuerst über das
@@ -72,17 +72,17 @@ func appDispatch(hwnd uintptr, progID string) (*ole.IDispatch, string) {
 	if g := childWindowOfClass(hwnd, "EXCEL7"); g != 0 {
 		if d, _ := nativeDispatch(g); d != nil {
 			if app := sub(d, "Application"); app != nil {
-				return app, "Gitterfenster EXCEL7"
+				return app, "grid window EXCEL7"
 			}
-			return d, "Gitterfenster EXCEL7 (ohne Application)"
+			return d, "grid window EXCEL7 (without Application)"
 		}
 	}
 	if d, _ := nativeDispatch(hwnd); d != nil {
-		return d, "Fensterobjekt am Hauptfenster"
+		return d, "window object at the main window"
 	}
 	clsid, err := ole.CLSIDFromProgID(progID)
 	if err != nil {
-		return nil, "ProgID nicht gefunden: " + err.Error()
+		return nil, "ProgID not found: " + err.Error()
 	}
 	unk, err := ole.GetActiveObject(clsid, ole.IID_IDispatch)
 	if err != nil {
@@ -93,16 +93,16 @@ func appDispatch(hwnd uintptr, progID string) (*ole.IDispatch, string) {
 
 // findWindowByClass sucht ein Top-Level-Fenster mit dieser Fensterklasse.
 func findWindowByClass(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, class string) uintptr {
-	var treffer uintptr
+	var matches uintptr
 	scanWindows(root, walker, func(w winRef) bool {
 		if strings.EqualFold(w.node.class, class) {
 			hwnd, _ := w.elem.Get_CurrentNativeWindowHandle()
-			treffer = uintptr(hwnd)
+			matches = uintptr(hwnd)
 			return false
 		}
 		return true
 	})
-	return treffer
+	return matches
 }
 
 // prop liest eine Eigenschaft und gibt sie als Text zurück.
@@ -116,11 +116,11 @@ func prop(disp *ole.IDispatch, name string, params ...interface{}) string {
 		return v.ToString()
 	case ole.VT_BOOL:
 		if b, ok := v.Value().(bool); ok && b {
-			return "ja"
+			return "yes"
 		}
-		return "nein"
+		return "no"
 	case ole.VT_EMPTY, ole.VT_NULL:
-		return "(nicht gesetzt)"
+		return "(not set)"
 	}
 	return fmt.Sprint(v.Value())
 }
@@ -138,52 +138,52 @@ func sub(disp *ole.IDispatch, name string) *ole.IDispatch {
 // das Objektmodell schneller, aber Zelle für Zelle bleibt bei kleinen Bereichen
 // berechenbar und liefert je Zelle Anzeige und Format.
 type zellWert struct {
-	Adresse  string `json:"adresse"`
+	Adresse  string `json:"address"`
 	Text     string `json:"text"`
-	Wert     string `json:"wert"`
-	Format   string `json:"zahlenformat"`
-	Fett     bool   `json:"fett"`
-	Fuellung string `json:"fuellung"`
-	Schrift  string `json:"schriftfarbe"`
+	Wert     string `json:"value"`
+	Format   string `json:"numberFormat"`
+	Fett     bool   `json:"bold"`
+	Fuellung string `json:"fill"`
+	Schrift  string `json:"fontColor"`
 }
 
-type bereichDaten struct {
-	Mappe       string     `json:"mappe"`
-	Pfad        string     `json:"pfad"`
-	Blatt       string     `json:"blatt"`
-	Gespeichert bool       `json:"gespeichert"`
-	Bereich     string     `json:"bereich"`
-	Zellen      []zellWert `json:"zellen"`
+type areaData struct {
+	Mappe       string     `json:"workbook"`
+	Pfad        string     `json:"path"`
+	Blatt       string     `json:"sheet"`
+	Gespeichert bool       `json:"saved"`
+	Bereich     string     `json:"range"`
+	Zellen      []zellWert `json:"cells"`
 }
 
-func zellenBereich(sheet *ole.IDispatch, bereich string, maxZellen int, sammeln []zellWert) []zellWert {
-	return zellenBereichLeise(sheet, bereich, maxZellen, sammeln, false)
+func cellRange(sheet *ole.IDispatch, area string, maxZellen int, collect []zellWert) []zellWert {
+	return cellRangeQuiet(sheet, area, maxZellen, collect, false)
 }
 
 // zellenBereichLeise sammelt die Zellen; bei json=true ohne Ausgabe je Zelle,
 // damit stdout reines JSON bleibt.
-func zellenBereichLeise(sheet *ole.IDispatch, bereich string, maxZellen int, sammeln []zellWert, jsonAus bool) []zellWert {
-	v, err := oleutil.GetProperty(sheet, "Range", bereich)
+func cellRangeQuiet(sheet *ole.IDispatch, area string, maxZellen int, collect []zellWert, jsonAus bool) []zellWert {
+	v, err := oleutil.GetProperty(sheet, "Range", area)
 	if err != nil || v == nil {
-		fmt.Println("Bereich nicht lesbar:", bereich)
-		return sammeln
+		fmt.Println("range not readable:", area)
+		return collect
 	}
 	r := v.ToIDispatch()
 	if r == nil {
-		fmt.Println("Bereich nicht lesbar:", bereich)
-		return sammeln
+		fmt.Println("range not readable:", area)
+		return collect
 	}
-	zeilen := propZahl(r, "Rows", "Count")
-	spalten := propZahl(r, "Columns", "Count")
+	rows := propZahl(r, "Rows", "Count")
+	columns := propZahl(r, "Columns", "Count")
 	if !jsonAus {
-		fmt.Printf("Bereich %s: %d Zeilen, %d Spalten\n", bereich, zeilen, spalten)
+		fmt.Printf("range %s: %d rows, %d columns\n", area, rows, columns)
 	}
-	if zeilen*spalten > maxZellen {
-		fmt.Printf("Zu groß (%d Zellen), Grenze ist %d. Bitte kleiner wählen.\n", zeilen*spalten, maxZellen)
-		return sammeln
+	if rows*columns > maxZellen {
+		fmt.Printf("too large (%d cells), limit is %d. Choose a smaller range.\n", rows*columns, maxZellen)
+		return collect
 	}
-	for i := 1; i <= zeilen; i++ {
-		for j := 1; j <= spalten; j++ {
+	for i := 1; i <= rows; i++ {
+		for j := 1; j <= columns; j++ {
 			cv, err := oleutil.GetProperty(r, "Item", i, j)
 			if err != nil || cv == nil {
 				continue
@@ -195,7 +195,7 @@ func zellenBereichLeise(sheet *ole.IDispatch, bereich string, maxZellen int, sam
 			text := prop(c, "Text")
 			// Rohwert neben der Anzeige: fuer den Abgleich mit der Datei,
 			// die ebenfalls den Rohwert kennt (Anzeige waere formatiert).
-			rohwert := prop(c, "Value")
+			rawValue := prop(c, "Value")
 			format := prop(c, "NumberFormat")
 			istFett := false
 			if f := sub(c, "Font"); f != nil {
@@ -207,41 +207,41 @@ func zellenBereichLeise(sheet *ole.IDispatch, bereich string, maxZellen int, sam
 			// bei einem Bereich, der nicht bei A1 beginnt, falsch: H1160
 			// wurde als A1 gemeldet (gefunden am 09.11.2026).
 			adresse := strings.ReplaceAll(prop(c, "Address"), "$", "")
-			fuellung := farbeHex(c, "Interior")
-			schrift := farbeHex(c, "Font")
+			fuellung := colorHex(c, "Interior")
+			font := colorHex(c, "Font")
 			if !jsonAus {
-				fett := ""
+				bold := ""
 				if istFett {
-					fett = "  fett"
+					bold = "  fett"
 				}
-				fmt.Printf("  %-6s %q  %s%s  füllung %s  schrift %s\n",
-					adresse, text, format, fett, fuellung, schrift)
+				fmt.Printf("  %-6s %q  %s%s  fill %s  font %s\n",
+					adresse, text, format, bold, fuellung, font)
 			}
-			sammeln = append(sammeln, zellWert{
+			collect = append(collect, zellWert{
 				Adresse:  adresse,
 				Text:     text,
-				Wert:     rohwert,
+				Wert:     rawValue,
 				Format:   format,
 				Fett:     istFett,
 				Fuellung: fuellung,
-				Schrift:  schrift,
+				Schrift:  font,
 			})
 		}
 	}
-	return sammeln
+	return collect
 }
 
 // mappeAktivieren holt eine genannte Mappe nach vorn. Ohne das liest chen
 // immer die zuletzt aktive Mappe, auch wenn eine andere gemeint ist
 // (beobachtet am 09.11.2026: zwei Testdateien offen, chen las die aeltere).
-func mappeAktivieren(app *ole.IDispatch, name string) error {
+func activateWorkbook(app *ole.IDispatch, name string) error {
 	liste := sub(app, "Workbooks")
 	if liste == nil {
-		return fmt.Errorf("keine Mappenliste")
+		return fmt.Errorf("no workbook list")
 	}
 	v, err := oleutil.GetProperty(liste, "Count")
 	if err != nil || v == nil {
-		return fmt.Errorf("keine Mappenliste")
+		return fmt.Errorf("no workbook list")
 	}
 	n, _ := v.Value().(int32)
 	for i := 1; i <= int(n); i++ {
@@ -266,12 +266,12 @@ func mappeAktivieren(app *ole.IDispatch, name string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("keine Mappe gefunden mit %q", name)
+	return fmt.Errorf("no workbook found matching %q", name)
 }
 
 // farbeHex liest die Farbe eines Unterobjekts (Interior oder Font) und dreht
 // Excels BGR in die gewohnte Reihenfolge RRGGBB.
-func farbeHex(c *ole.IDispatch, objekt string) string {
+func colorHex(c *ole.IDispatch, objekt string) string {
 	o := sub(c, objekt)
 	if o == nil {
 		return "?"
@@ -279,7 +279,7 @@ func farbeHex(c *ole.IDispatch, objekt string) string {
 	if objekt == "Interior" {
 		if pv, perr := oleutil.GetProperty(o, "Pattern"); perr == nil && pv != nil {
 			if pn, ok := pv.Value().(int32); ok && pn == -4142 {
-				return "keine"
+				return "none"
 			}
 		}
 	}
@@ -314,7 +314,7 @@ func farbeHex(c *ole.IDispatch, objekt string) string {
 }
 
 // spalteName macht aus 1 ein A, aus 27 ein AA.
-func spalteName(n int) string {
+func columnName(n int) string {
 	s := ""
 	for n > 0 {
 		n--
@@ -345,14 +345,14 @@ func propZahl(disp *ole.IDispatch, objekt string, feld string) int {
 
 // blaetterListe zeigt die Blätter der aktiven Mappe mit ihrem benutzten Bereich.
 func blaetterListe(app *ole.IDispatch) {
-	mappe := sub(app, "ActiveWorkbook")
-	if mappe == nil {
-		fmt.Println("Keine Mappe offen.")
+	workbook := sub(app, "ActiveWorkbook")
+	if workbook == nil {
+		fmt.Println("no workbook open.")
 		return
 	}
-	liste := sub(mappe, "Worksheets")
+	liste := sub(workbook, "Worksheets")
 	if liste == nil {
-		fmt.Println("Keine Blattliste lesbar.")
+		fmt.Println("sheet list not readable.")
 		return
 	}
 	n := 0
@@ -361,7 +361,7 @@ func blaetterListe(app *ole.IDispatch) {
 			n = int(k)
 		}
 	}
-	fmt.Printf("Blätter: %d\n", n)
+	fmt.Printf("sheets: %d\n", n)
 	for i := 1; i <= n; i++ {
 		v, err := oleutil.GetProperty(liste, "Item", i)
 		if err != nil || v == nil {
@@ -379,30 +379,30 @@ func blaetterListe(app *ole.IDispatch) {
 		if u := sub(ws, "UsedRange"); u != nil {
 			benutzt = prop(u, "Address")
 		}
-		fmt.Printf("  %d. %s%s  benutzt: %s\n", i, prop(ws, "Name"), marke, benutzt)
+		fmt.Printf("  %d. %s%s  used: %s\n", i, prop(ws, "Name"), marke, benutzt)
 	}
 }
 
 // namenListe zeigt die benannten Bereiche der Mappe. Ein Name laesst sich
 // danach direkt als Bereich verwenden: --excel --range "MeinBereich".
 func namenListe(app *ole.IDispatch) {
-	mappe := sub(app, "ActiveWorkbook")
-	if mappe == nil {
-		fmt.Println("Keine Mappe offen.")
+	workbook := sub(app, "ActiveWorkbook")
+	if workbook == nil {
+		fmt.Println("no workbook open.")
 		return
 	}
-	liste := sub(mappe, "Names")
+	liste := sub(workbook, "Names")
 	if liste == nil {
-		fmt.Println("Keine Namensliste lesbar.")
+		fmt.Println("name list not readable.")
 		return
 	}
 	v, err := oleutil.GetProperty(liste, "Count")
 	if err != nil || v == nil {
-		fmt.Println("Keine Namensliste lesbar.")
+		fmt.Println("name list not readable.")
 		return
 	}
 	n, _ := v.Value().(int32)
-	fmt.Printf("Benannte Bereiche: %d\n", n)
+	fmt.Printf("named ranges: %d\n", n)
 	for i := 1; i <= int(n); i++ {
 		// Die Namensliste hat kein benanntes Item-Mitglied; ueber spaete
 		// Bindung ist der einzelne Eintrag nicht erreichbar (belegt am
@@ -424,46 +424,46 @@ func namenListe(app *ole.IDispatch) {
 // modeExcel liest die laufende Excel-Anwendung: aktive Zelle, Blätter oder
 // einen genannten Bereich.
 func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	bereich string, blaetter bool, namen bool, jsonAus bool, mappeWahl string) {
+	area string, blaetter bool, namen bool, jsonAus bool, workbookChoice string) {
 	defer guardForeground()()
 	hwnd := findWindowByClass(root, walker, "XLMAIN")
 	if hwnd == 0 {
-		fmt.Fprintln(os.Stderr, "Kein Excel-Fenster offen (Klasse XLMAIN nicht gefunden).")
+		fmt.Fprintln(os.Stderr, "no Excel window open (class XLMAIN not found).")
 		return
 	}
 	if !jsonAus {
-		fmt.Printf("Excel-Fenster: 0x%x\n\n", hwnd)
+		fmt.Printf("excel window: 0x%x\n\n", hwnd)
 	}
 
-	app, weg := appDispatch(hwnd, "Excel.Application")
-	if app != nil && mappeWahl != "" {
+	app, via := appDispatch(hwnd, "Excel.Application")
+	if app != nil && workbookChoice != "" {
 		// Ohne Wechsel liest chen immer die zuletzt aktive Mappe, auch wenn
 		// eine andere gemeint ist (beobachtet am 09.11.2026: zwei Testdateien
 		// offen, gelesen wurde die aeltere).
-		if err := mappeAktivieren(app, mappeWahl); err != nil {
-			fmt.Println("Mappe nicht gewechselt:", err)
+		if err := activateWorkbook(app, workbookChoice); err != nil {
+			fmt.Println("workbook not switched:", err)
 			return
 		}
 	}
 	if app == nil {
-		fmt.Println("Keine Verbindung zur laufenden Anwendung:", weg)
+		fmt.Println("no connection to the running application:", via)
 		return
 	}
 	if !jsonAus {
-		fmt.Println("Anwendung erreicht über:", weg)
+		fmt.Println("application reached via:", via)
 	}
 
-	if mappeWahl != "" {
-		if err := mappeAktivieren(app, mappeWahl); err != nil {
-			fmt.Println("Mappe nicht gewechselt:", err)
+	if workbookChoice != "" {
+		if err := activateWorkbook(app, workbookChoice); err != nil {
+			fmt.Println("workbook not switched:", err)
 			return
 		}
 	}
-	mappe := sub(app, "ActiveWorkbook")
-	if mappe != nil && !jsonAus {
-		fmt.Printf("Mappe:    %s\n", prop(mappe, "Name"))
-		fmt.Printf("Pfad:     %s\n", prop(mappe, "FullName"))
-		fmt.Printf("Geändert: gespeichert=%s\n", prop(mappe, "Saved"))
+	workbook := sub(app, "ActiveWorkbook")
+	if workbook != nil && !jsonAus {
+		fmt.Printf("workbook: %s\n", prop(workbook, "Name"))
+		fmt.Printf("path:     %s\n", prop(workbook, "FullName"))
+		fmt.Printf("modified: saved=%s\n", prop(workbook, "Saved"))
 	}
 	if blaetter {
 		blaetterListe(app)
@@ -476,32 +476,32 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 
 	ws := sub(app, "ActiveSheet")
 	if ws != nil && !jsonAus {
-		fmt.Printf("Blatt:    %s\n", prop(ws, "Name"))
+		fmt.Printf("sheet:    %s\n", prop(ws, "Name"))
 	}
 
-	if bereich != "" {
+	if area != "" {
 		if ws == nil {
-			fmt.Println("Kein Blatt lesbar.")
+			fmt.Println("no sheet readable.")
 			return
 		}
-		var zellen []zellWert
+		var cells []zellWert
 		if !jsonAus {
 			fmt.Println()
 		}
-		zellen = zellenBereichLeise(ws, bereich, 200, zellen, jsonAus)
+		cells = cellRangeQuiet(ws, area, 200, cells, jsonAus)
 		if jsonAus {
-			d := bereichDaten{
-				Mappe:       prop(mappe, "Name"),
-				Pfad:        prop(mappe, "FullName"),
+			d := areaData{
+				Mappe:       prop(workbook, "Name"),
+				Pfad:        prop(workbook, "FullName"),
 				Blatt:       prop(ws, "Name"),
-				Gespeichert: prop(mappe, "Saved") == "ja",
-				Bereich:     bereich,
-				Zellen:      zellen,
+				Gespeichert: prop(workbook, "Saved") == "ja",
+				Bereich:     area,
+				Zellen:      cells,
 			}
 			enc := json.NewEncoder(os.Stdout)
 			enc.SetEscapeHTML(false)
 			if err := enc.Encode(d); err != nil {
-				fmt.Println("JSON-Fehler:", err)
+				fmt.Println("json error:", err)
 			}
 		}
 		return
@@ -509,26 +509,26 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 
 	cell := sub(app, "ActiveCell")
 	if cell == nil {
-		fmt.Println("Keine aktive Zelle lesbar.")
+		fmt.Println("active cell not readable.")
 		return
 	}
-	fmt.Printf("\nZelle:    %s\n", prop(cell, "Address"))
-	fmt.Printf("Anzeige:  %q\n", prop(cell, "Text"))
-	fmt.Printf("Inhalt:   %q\n", prop(cell, "Formula"))
-	fmt.Printf("Zahlenformat: %q\n", prop(cell, "NumberFormat"))
-	fmt.Printf("Ausrichtung:  waagerecht %s\n", prop(cell, "HorizontalAlignment"))
+	fmt.Printf("\ncell:     %s\n", prop(cell, "Address"))
+	fmt.Printf("display:  %q\n", prop(cell, "Text"))
+	fmt.Printf("content:  %q\n", prop(cell, "Formula"))
+	fmt.Printf("number format: %q\n", prop(cell, "NumberFormat"))
+	fmt.Printf("alignment: horizontal %s\n", prop(cell, "HorizontalAlignment"))
 
 	if f := sub(cell, "Font"); f != nil {
-		fmt.Printf("\nSchrift:  %s, %s pt, fett=%s, kursiv=%s, unterstrichen=%s, Farbe=%s\n",
+		fmt.Printf("\nfont:     %s, %s pt, bold=%s, italic=%s, underline=%s, color=%s\n",
 			prop(f, "Name"), prop(f, "Size"), prop(f, "Bold"), prop(f, "Italic"),
 			prop(f, "Underline"), prop(f, "Color"))
 	}
 	if in := sub(cell, "Interior"); in != nil {
-		fmt.Printf("Füllung:  Muster=%s, Farbe=%s\n", prop(in, "Pattern"), prop(in, "Color"))
+		fmt.Printf("fill:     pattern=%s, color=%s\n", prop(in, "Pattern"), prop(in, "Color"))
 	}
 	if b := sub(cell, "Borders"); b != nil {
 		if e := sub(b, "Item"); e != nil {
-			fmt.Printf("Rahmen:   Linienart=%s, Stärke=%s\n", prop(e, "LineStyle"), prop(e, "Weight"))
+			fmt.Printf("border:   line style=%s, weight=%s\n", prop(e, "LineStyle"), prop(e, "Weight"))
 		}
 	}
 }

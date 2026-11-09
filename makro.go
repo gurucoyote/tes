@@ -35,9 +35,9 @@ type makroUhr struct {
 	gesamt  time.Duration
 }
 
-func (u makroUhr) pruefen(was string) error {
+func (u makroUhr) check(was string) error {
 	if time.Since(u.start) > u.gesamt {
-		return fmt.Errorf("%s: Gesamtzeit %s überschritten", was, u.gesamt)
+		return fmt.Errorf("%s: total time %s exceeded", was, u.gesamt)
 	}
 	return nil
 }
@@ -61,17 +61,17 @@ func (k *makroKontext) log(text string) {
 }
 
 // makroExcel holt die laufende Excel-Anwendung ueber das Gitterfenster.
-func (k *makroKontext) makroExcel(mappe string) (*ole.IDispatch, error) {
+func (k *makroKontext) makroExcel(workbook string) (*ole.IDispatch, error) {
 	hwnd := findWindowByClass(k.root, k.walker, "XLMAIN")
 	if hwnd == 0 {
-		return nil, fmt.Errorf("kein Excel-Fenster offen")
+		return nil, fmt.Errorf("no Excel window open")
 	}
-	app, weg := appDispatch(hwnd, "Excel.Application")
+	app, via := appDispatch(hwnd, "Excel.Application")
 	if app == nil {
-		return nil, fmt.Errorf("Excel nicht erreichbar: %s", weg)
+		return nil, fmt.Errorf("Excel not reachable: %s", via)
 	}
-	if mappe != "" {
-		if err := mappeAktivieren(app, mappe); err != nil {
+	if workbook != "" {
+		if err := activateWorkbook(app, workbook); err != nil {
 			return nil, err
 		}
 	}
@@ -79,54 +79,54 @@ func (k *makroKontext) makroExcel(mappe string) (*ole.IDispatch, error) {
 }
 
 // excelBereichDaten liest einen Bereich als Daten (ohne Ausgabe).
-func excelBereichDaten(app *ole.IDispatch, bereich string) (map[string]interface{}, error) {
-	mappe := sub(app, "ActiveWorkbook")
-	if mappe == nil {
-		return nil, fmt.Errorf("keine Mappe offen")
+func excelBereichDaten(app *ole.IDispatch, area string) (map[string]interface{}, error) {
+	workbook := sub(app, "ActiveWorkbook")
+	if workbook == nil {
+		return nil, fmt.Errorf("no workbook open")
 	}
 	ws := sub(app, "ActiveSheet")
 	if ws == nil {
-		return nil, fmt.Errorf("kein Blatt lesbar")
+		return nil, fmt.Errorf("no sheet readable")
 	}
-	var zellen []interface{}
-	zellen = zellenFuerMakro(ws, bereich, 200, zellen)
+	var cells []interface{}
+	cells = cellsForMacro(ws, area, 200, cells)
 	return map[string]interface{}{
-		"mappe":       prop(mappe, "Name"),
+		"mappe":       prop(workbook, "Name"),
 		"blatt":       prop(ws, "Name"),
-		"gespeichert": prop(mappe, "Saved") == "ja",
-		"bereich":     bereich,
-		"zellen":      zellen,
+		"gespeichert": prop(workbook, "Saved") == "ja",
+		"bereich":     area,
+		"zellen":      cells,
 	}, nil
 }
 
 // zellenFuerMakro sammelt die Zellen als einfache Objekte fuer JavaScript.
-func zellenFuerMakro(ws *ole.IDispatch, bereich string, maxZellen int, sammeln []interface{}) []interface{} {
-	v, err := oleutil.GetProperty(ws, "Range", bereich)
+func cellsForMacro(ws *ole.IDispatch, area string, maxZellen int, collect []interface{}) []interface{} {
+	v, err := oleutil.GetProperty(ws, "Range", area)
 	if err != nil || v == nil {
-		return sammeln
+		return collect
 	}
 	r := v.ToIDispatch()
 	if r == nil {
-		return sammeln
+		return collect
 	}
 	// Rows und Columns sind selbst Bereiche, die Anzahl steht in Count.
-	zeilen, spalten := 0, 0
+	rows, columns := 0, 0
 	if rs := sub(r, "Rows"); rs != nil {
-		zeilen = zahl(rs, "Count")
+		rows = zahl(rs, "Count")
 	}
 	if cs := sub(r, "Columns"); cs != nil {
-		spalten = zahl(cs, "Count")
+		columns = zahl(cs, "Count")
 	}
-	if zeilen*spalten > maxZellen {
-		return sammeln
+	if rows*columns > maxZellen {
+		return collect
 	}
 	// Ueber Range.Cells mit einem laufenden Index: Item mit zwei Indizes
 	// findet in der spaeten Bindung nichts (belegt 09.11.2026).
 	cells := sub(r, "Cells")
 	if cells == nil {
-		return sammeln
+		return collect
 	}
-	for n := 1; n <= zeilen*spalten; n++ {
+	for n := 1; n <= rows*columns; n++ {
 		cv, err := oleutil.GetProperty(cells, "Item", int32(n))
 		if err != nil || cv == nil {
 			continue
@@ -135,17 +135,17 @@ func zellenFuerMakro(ws *ole.IDispatch, bereich string, maxZellen int, sammeln [
 		if c == nil {
 			continue
 		}
-		sammeln = append(sammeln, map[string]interface{}{
+		collect = append(collect, map[string]interface{}{
 			"adresse":      strings.ReplaceAll(prop(c, "Address"), "$", ""),
 			"text":         prop(c, "Text"),
 			"wert":         prop(c, "Value"),
 			"zahlenformat": prop(c, "NumberFormat"),
-			"fuellung":     farbeHex(c, "Interior"),
-			"schriftfarbe": farbeHex(c, "Font"),
-			"fett":         fettVon(c),
+			"fuellung":     colorHex(c, "Interior"),
+			"schriftfarbe": colorHex(c, "Font"),
+			"fett":         boldOf(c),
 		})
 	}
-	return sammeln
+	return collect
 }
 
 // starteMakro baut eine frische VM, haengt die Aktionen ein und fuehrt den Code
@@ -163,7 +163,7 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 		k.log(call.Argument(0).String())
 		return goja.Undefined()
 	})
-	_ = vm.Set("schlafen", func(call goja.FunctionCall) goja.Value {
+	_ = vm.Set("sleep", func(call goja.FunctionCall) goja.Value {
 		ms := call.Argument(0).ToInteger()
 		if ms < 0 {
 			ms = 0
@@ -175,7 +175,7 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 		return goja.Undefined()
 	})
 
-	_ = vm.Set("dialog_liste", func(call goja.FunctionCall) goja.Value {
+	_ = vm.Set("dialogList", func(call goja.FunctionCall) goja.Value {
 		deadline := time.Now().Add(5 * time.Second)
 		dialoge := sammleDialoge(k.root, k.walker, 6, func() bool { return time.Now().After(deadline) })
 		roh, _ := json.Marshal(dialoge)
@@ -187,10 +187,10 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 	// dialog_druecken drueckt genau den genannten Knopf, mit Fokuswaechter.
 	// Es gibt keine Namensaehnlichkeit: heisst der Knopf anders, wird nichts
 	// gedrueckt und das Makro sieht einen Fehler.
-	_ = vm.Set("dialog_druecken", func(call goja.FunctionCall) goja.Value {
+	_ = vm.Set("dialogPress", func(call goja.FunctionCall) goja.Value {
 		name := strings.TrimSpace(call.Argument(0).String())
 		if name == "" {
-			panic(vm.NewGoError(fmt.Errorf("dialog_druecken: Knopfname fehlt")))
+			panic(vm.NewGoError(fmt.Errorf("dialogPress: button name missing")))
 		}
 		nurIn := ""
 		if arg := call.Argument(1); !goja.IsUndefined(arg) && !goja.IsNull(arg) {
@@ -203,41 +203,41 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 				erlaubeVorn = v.ToBoolean()
 			}
 		}
-		elem, pfad, aehnlich, fensterTitel, fensterPID := findElementByNameFull(k.root, k.walker, name, 10, nurIn, "Button")
+		elem, path, similar, windowTitle, windowPID := findElementByNameFull(k.root, k.walker, name, 10, nurIn, "Button")
 		if elem == nil {
 			hinweis := ""
-			if len(aehnlich) > 0 {
-				hinweis = " (ähnlich: " + strings.Join(aehnlich, ", ") + ")"
+			if len(similar) > 0 {
+				hinweis = " (ähnlich: " + strings.Join(similar, ", ") + ")"
 			}
-			panic(vm.NewGoError(fmt.Errorf("dialog_druecken: kein Knopf %q%s", name, hinweis)))
+			panic(vm.NewGoError(fmt.Errorf("dialogPress: no button %q%s", name, hinweis)))
 		}
 		defer elem.Release()
 		// Ein Fenster, das nicht vorn ist, wird fuer die Aktion hochgeholt.
 		// Das ist disruptiv und braucht eine ausdrueckliche Erlaubnis -
 		// dritter Parameter {yes:true}.
-		if !erlaubeVorn && !sameAsForeground(k.root, k.walker, fensterTitel, fensterPID) {
+		if !erlaubeVorn && !sameAsForeground(k.root, k.walker, windowTitle, windowPID) {
 			panic(vm.NewGoError(fmt.Errorf(
-				"dialog_druecken: %q is not in the foreground; acting would raise that window. Pass {yes:true} if you mean it.", name)))
+				"dialogPress: %q is not in the foreground; acting would raise that window. Pass {yes:true} if you mean it.", name)))
 		}
-		k.log("drücke " + name + " bei " + pfad)
+		k.log("drücke " + name + " bei " + path)
 		// Vorher den Zustand merken, damit danach nachgesehen werden kann, ob
 		// die Aktion gewirkt hat - dieselbe Kontrolle wie in der Kommandozeile.
-		zustandVorher := musterZustand(elem, UIA_InvokePatternId)
-		fensterVorher, titelVorher := fensterStand(k.root, k.walker)
+		stateBefore := patternState(elem, UIA_InvokePatternId)
+		windowsBefore, titelVorher := windowSet(k.root, k.walker)
 		if err := withFocusGuard(func() error {
 			_, e := patternMethod(elem, UIA_InvokePatternId, 0)
 			return e
 		}); err != nil {
-			panic(vm.NewGoError(fmt.Errorf("dialog_druecken: %w", err)))
+			panic(vm.NewGoError(fmt.Errorf("dialogPress: %w", err)))
 		}
-		bestaetigt, befund := bestaetigeAktion(k.root, k.walker, elem, UIA_InvokePatternId,
-			zustandVorher, fensterVorher, titelVorher)
+		confirmed, befund := confirmAction(k.root, k.walker, elem, UIA_InvokePatternId,
+			stateBefore, windowsBefore, titelVorher)
 		k.log("Kontrolle: " + befund)
 		// Ein Makro soll den Erfolg pruefen koennen, statt ihn anzunehmen:
 		// var r = dialog_druecken("OK"); assert(r.bestaetigt, r.befund);
 		return vm.ToValue(map[string]interface{}{
 			"gedrueckt":  true,
-			"bestaetigt": bestaetigt,
+			"bestaetigt": confirmed,
 			"befund":     befund,
 		})
 	})
@@ -246,7 +246,7 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 	_ = vm.Set("retry", func(call goja.FunctionCall) goja.Value {
 		fn, ok := goja.AssertFunction(call.Argument(0))
 		if !ok {
-			panic(vm.NewGoError(fmt.Errorf("retry: erste Angabe muss eine Funktion sein")))
+			panic(vm.NewGoError(fmt.Errorf("retry: first argument must be a function")))
 		}
 		versuche, pause := 3, 500
 		if arg := call.Argument(1); !goja.IsUndefined(arg) && !goja.IsNull(arg) {
@@ -269,7 +269,7 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 				time.Sleep(time.Duration(pause) * time.Millisecond)
 			}
 		}
-		panic(vm.NewGoError(fmt.Errorf("retry: nach %d Versuchen gescheitert: %v", versuche, letzter)))
+		panic(vm.NewGoError(fmt.Errorf("retry: failed after %d attempts: %v", versuche, letzter)))
 	})
 
 	_ = vm.Set("assert", func(call goja.FunctionCall) goja.Value {
@@ -283,39 +283,39 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 		panic(vm.NewGoError(fmt.Errorf("assert: %s", meldung)))
 	})
 
-	_ = vm.Set("excel_bereich", func(call goja.FunctionCall) goja.Value {
-		bereich := call.Argument(0).String()
-		mappe := ""
+	_ = vm.Set("excelRange", func(call goja.FunctionCall) goja.Value {
+		area := call.Argument(0).String()
+		workbook := ""
 		if arg := call.Argument(1); !goja.IsUndefined(arg) && !goja.IsNull(arg) {
-			mappe = arg.String()
+			workbook = arg.String()
 		}
-		app, err := k.makroExcel(mappe)
+		app, err := k.makroExcel(workbook)
 		if err != nil {
 			panic(vm.NewGoError(err))
 		}
-		daten, err := excelBereichDaten(app, bereich)
+		daten, err := excelBereichDaten(app, area)
 		if err != nil {
 			panic(vm.NewGoError(err))
 		}
 		return vm.ToValue(daten)
 	})
 
-	_ = vm.Set("excel_blaetter", func(call goja.FunctionCall) goja.Value {
-		mappe := ""
+	_ = vm.Set("excelSheets", func(call goja.FunctionCall) goja.Value {
+		workbook := ""
 		if arg := call.Argument(0); !goja.IsUndefined(arg) && !goja.IsNull(arg) {
-			mappe = arg.String()
+			workbook = arg.String()
 		}
-		app, err := k.makroExcel(mappe)
+		app, err := k.makroExcel(workbook)
 		if err != nil {
 			panic(vm.NewGoError(err))
 		}
 		wb := sub(app, "ActiveWorkbook")
 		if wb == nil {
-			panic(vm.NewGoError(fmt.Errorf("keine Mappe offen")))
+			panic(vm.NewGoError(fmt.Errorf("no workbook open")))
 		}
 		liste := sub(wb, "Worksheets")
 		if liste == nil {
-			panic(vm.NewGoError(fmt.Errorf("keine Blattliste")))
+			panic(vm.NewGoError(fmt.Errorf("no sheet list")))
 		}
 		aus := []interface{}{}
 		for i := 1; i <= zahl(liste, "Count"); i++ {
@@ -336,31 +336,31 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 		return vm.ToValue(aus)
 	})
 
-	_ = vm.Set("word_dokument", func(call goja.FunctionCall) goja.Value {
-		app, weg, err := wordAnwendung(k.root, k.walker)
+	_ = vm.Set("wordDocument", func(call goja.FunctionCall) goja.Value {
+		app, via, err := wordAnwendung(k.root, k.walker)
 		if err != nil {
 			panic(vm.NewGoError(err))
 		}
 		doc := sub(app, "ActiveDocument")
 		if doc == nil {
-			panic(vm.NewGoError(fmt.Errorf("kein Dokument offen")))
+			panic(vm.NewGoError(fmt.Errorf("no document open")))
 		}
 		daten := map[string]interface{}{
-			"weg":         weg,
+			"weg":         via,
 			"dokument":    prop(doc, "Name"),
 			"pfad":        prop(doc, "FullName"),
 			"gespeichert": prop(doc, "Saved") == "ja",
-			"absatz":      absatzAmCursor(app),
+			"absatz":      paragraphAtCursor(app),
 		}
 		if sel := sub(app, "Selection"); sel != nil {
-			if schrift := sub(sel, "Font"); schrift != nil {
+			if font := sub(sel, "Font"); font != nil {
 				daten["schrift"] = map[string]interface{}{
-					"name":          prop(schrift, "Name"),
-					"groesse":       prop(schrift, "Size"),
-					"fett":          jaNein(prop(schrift, "Bold")),
-					"kursiv":        jaNein(prop(schrift, "Italic")),
-					"unterstrichen": unterstreichung(prop(schrift, "Underline")),
-					"farbe":         farbeAusZahl(prop(schrift, "Color")),
+					"name":          prop(font, "Name"),
+					"groesse":       prop(font, "Size"),
+					"fett":          jaNein(prop(font, "Bold")),
+					"kursiv":        jaNein(prop(font, "Italic")),
+					"unterstrichen": unterstreichung(prop(font, "Underline")),
+					"farbe":         colorFromNumber(prop(font, "Color")),
 				}
 			}
 		}
@@ -373,7 +373,7 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 	defer uhr.Stop()
 
 	if _, err := vm.RunString(code); err != nil {
-		return k.logs, fmt.Errorf("Makro %s: %w", name, err)
+		return k.logs, fmt.Errorf("macro %s: %w", name, err)
 	}
 	return k.logs, nil
 }
@@ -396,7 +396,7 @@ func zahl(disp *ole.IDispatch, name string) int {
 }
 
 // fettVon liest den Fettdruck einer Zelle.
-func fettVon(c *ole.IDispatch) bool {
+func boldOf(c *ole.IDispatch) bool {
 	if f := sub(c, "Font"); f != nil {
 		return prop(f, "Bold") == "ja"
 	}
@@ -404,10 +404,10 @@ func fettVon(c *ole.IDispatch) bool {
 }
 
 // modeMakro fuehrt eine Makrodatei aus.
-func modeMakro(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, pfad string, jsonAus bool) {
-	roh, err := os.ReadFile(pfad)
+func modeMakro(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, path string, jsonAus bool) {
+	roh, err := os.ReadFile(path)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Makro nicht lesbar:", err)
+		fmt.Fprintln(os.Stderr, "macro not readable:", err)
 		os.Exit(1)
 	}
 	k := &makroKontext{
@@ -423,16 +423,16 @@ func modeMakro(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		// bleibt; log() landet im Ergebnis.
 		k.geloggt = func(string) {}
 	}
-	logs, err := starteMakro(string(roh), pfad, k, 60*time.Second)
+	logs, err := starteMakro(string(roh), path, k, 60*time.Second)
 	if jsonAus {
 		if logs == nil {
 			logs = []string{}
 		}
-		ergebnis := map[string]interface{}{"makro": pfad, "logs": logs}
+		ergebnis := map[string]interface{}{"macro": path, "logs": logs}
 		if err != nil {
-			ergebnis["fehler"] = err.Error()
+			ergebnis["error"] = err.Error()
 		}
-		schreibeJSON(ergebnis)
+		writeJSON(ergebnis)
 		if err != nil {
 			os.Exit(1)
 		}

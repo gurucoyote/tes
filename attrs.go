@@ -24,12 +24,12 @@ import (
 )
 
 // Attributkennungen aus der IDL.
-var schriftAttribute = []struct {
+var fontAttributes = []struct {
 	ID   int32
 	Name string
 }{
-	{40005, "Schrift"},
-	{40006, "Größe"},
+	{40005, "font"},
+	{40006, "size"},
 	{40007, "Gewicht"},
 	{40014, "kursiv"},
 	{40016, "tiefgestellt"},
@@ -41,10 +41,10 @@ var schriftAttribute = []struct {
 // findeTextKind sucht das erste Kindelement mit TextPattern.
 func findeTextKind(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int) *wa.IUIAutomationElement {
-	var treffer *wa.IUIAutomationElement
+	var matches *wa.IUIAutomationElement
 	var walk func(x *wa.IUIAutomationElement, depth int) bool
 	walk = func(x *wa.IUIAutomationElement, depth int) bool {
-		if depth > maxDepth || treffer != nil {
+		if depth > maxDepth || matches != nil {
 			return false
 		}
 		child, err := walker.GetFirstChildElement(x)
@@ -54,7 +54,7 @@ func findeTextKind(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 		for {
 			if _, state, _ := textOfElement(child); state == textKnown {
 				child.AddRef()
-				treffer = child
+				matches = child
 				return false
 			}
 			if !walk(child, depth+1) {
@@ -70,7 +70,7 @@ func findeTextKind(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 		}
 	}
 	walk(e, 1)
-	return treffer
+	return matches
 }
 
 // textBereich liefert die aktuelle Auswahl, sonst den ganzen Dokumentbereich.
@@ -104,10 +104,10 @@ func textBereichWahl(e *wa.IUIAutomationElement, auswahl bool) *ole.IUnknown {
 		if hr == 0 && liste != nil {
 			lvtbl := *(*uintptr)(unsafe.Pointer(liste))
 			anzahlMethode := *(*uintptr)(unsafe.Pointer(lvtbl + 3*unsafe.Sizeof(uintptr(0))))
-			var anzahl int32
+			var count int32
 			syscall.Syscall(anzahlMethode, 2,
-				uintptr(unsafe.Pointer(liste)), uintptr(unsafe.Pointer(&anzahl)), 0)
-			if anzahl > 0 {
+				uintptr(unsafe.Pointer(liste)), uintptr(unsafe.Pointer(&count)), 0)
+			if count > 0 {
 				elementMethode := *(*uintptr)(unsafe.Pointer(lvtbl + 4*unsafe.Sizeof(uintptr(0))))
 				var rng *ole.IUnknown
 				hr, _, _ = syscall.Syscall6(elementMethode, 3,
@@ -168,11 +168,11 @@ func rangeText(e *ole.IUnknown) string {
 }
 
 // beschreibeAttribut macht aus einem VARIANT eine lesbare Angabe.
-func beschreibeAttribut(id int32, v ole.VARIANT) string {
+func describeAttribute(id int32, v ole.VARIANT) string {
 	roh := func() string {
 		switch v.VT {
 		case ole.VT_EMPTY, ole.VT_NULL:
-			return "nicht gesetzt"
+			return "not set"
 		case ole.VT_UNKNOWN:
 			return "gemischt"
 		}
@@ -195,15 +195,15 @@ func beschreibeAttribut(id int32, v ole.VARIANT) string {
 	case 40030: // Unterstreichung
 		n, _ := v.Value().(int32)
 		if n == 0 {
-			return "keine"
+			return "none"
 		}
 		return fmt.Sprintf("ja (Art %d)", n)
 	case 40026: // durchgestrichen
 		n, _ := v.Value().(int32)
 		if n == 0 {
-			return "nein"
+			return "no"
 		}
-		return "ja"
+		return "yes"
 	case 40006: // Größe in Punkt
 		if f, ok := v.Value().(float64); ok {
 			return fmt.Sprintf("%.1f pt", f)
@@ -212,9 +212,9 @@ func beschreibeAttribut(id int32, v ole.VARIANT) string {
 	}
 	if b, ok := v.Value().(bool); ok {
 		if b {
-			return "ja"
+			return "yes"
 		}
-		return "nein"
+		return "no"
 	}
 	return roh()
 }
@@ -223,7 +223,7 @@ func beschreibeAttribut(id int32, v ole.VARIANT) string {
 func modeAttrs(root *wa.IUIAutomationElement,
 	walker *wa.IUIAutomationTreeWalker, titel string, index int) {
 	var ziel *wa.IUIAutomationElement
-	var kopf string
+	var header string
 	if index == 0 && titel == "" {
 		// Ohne Angabe: das Vordergrundfenster. GetFocusedElement stürzt in
 		// der 32-Bit-Binary ab (belegt 09.11.2026), deshalb dieser Weg.
@@ -235,7 +235,7 @@ func modeAttrs(root *wa.IUIAutomationElement,
 			if h, _ := w.elem.Get_CurrentNativeWindowHandle(); uintptr(h) == fg {
 				w.elem.AddRef()
 				ziel = w.elem
-				kopf = w.header()
+				header = w.header()
 			}
 			return true
 		})
@@ -253,13 +253,13 @@ func modeAttrs(root *wa.IUIAutomationElement,
 			if passt {
 				w.elem.AddRef()
 				ziel = w.elem
-				kopf = w.header()
+				header = w.header()
 			}
 			return true
 		})
 	}
 	if ziel == nil {
-		fmt.Println("Kein Element gefunden. Bitte --pick oder einen Titel angeben.")
+		fmt.Println("no element found. Use --pick or give a title.")
 		return
 	}
 
@@ -273,10 +273,10 @@ func modeAttrs(root *wa.IUIAutomationElement,
 		}
 	}
 	if rng == nil {
-		if kopf != "" {
-			fmt.Println(kopf)
+		if header != "" {
+			fmt.Println(header)
 		}
-		fmt.Println("Kein TextPattern oder kein Textbereich.")
+		fmt.Println("no TextPattern or no text range.")
 		return
 	}
 	defer rng.Release()
@@ -289,7 +289,7 @@ func modeAttrs(root *wa.IUIAutomationElement,
 		expandToEnclosingUnit(rng, 3) // TextUnit_Line
 		txt = rangeText(rng)
 		if strings.TrimSpace(txt) != "" {
-			fmt.Println("Hinweis: keine Auswahl, es gilt die Zeile am Cursor.")
+			fmt.Println("note: no selection, using the line at the cursor.")
 		}
 	}
 	if strings.TrimSpace(txt) == "" {
@@ -303,11 +303,11 @@ func modeAttrs(root *wa.IUIAutomationElement,
 			txt = rangeText(doc)
 			rng.Release()
 			rng = doc
-			fmt.Println("Hinweis: keine Auswahl, es gilt der ganze Text.")
+			fmt.Println("note: no selection, using the whole text.")
 		}
 	}
 	if strings.TrimSpace(txt) == "" {
-		fmt.Println("Der Textbereich ist leer.")
+		fmt.Println("the text range is empty.")
 		return
 	}
 	ersteZeile := strings.SplitN(strings.TrimRight(txt, "\r\n"), "\n", 2)[0]
@@ -315,15 +315,15 @@ func modeAttrs(root *wa.IUIAutomationElement,
 	if len(ersteZeile) > 100 {
 		ersteZeile = ersteZeile[:100] + "..."
 	}
-	fmt.Printf("Text: %q\n", ersteZeile)
-	fmt.Println("Schrift:")
-	for _, a := range schriftAttribute {
+	fmt.Printf("text: %q\n", ersteZeile)
+	fmt.Println("font:")
+	for _, a := range fontAttributes {
 		v, hr := rangeAttribut(rng, a.ID)
 		if hr != 0 {
-			fmt.Printf("  %-16s Fehler 0x%08x\n", a.Name+":", uint32(hr))
+			fmt.Printf("  %-16s error 0x%08x\n", a.Name+":", uint32(hr))
 			continue
 		}
-		fmt.Printf("  %-16s %s\n", a.Name+":", beschreibeAttribut(a.ID, v))
+		fmt.Printf("  %-16s %s\n", a.Name+":", describeAttribute(a.ID, v))
 		ole.VariantClear(&v)
 	}
 }

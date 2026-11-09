@@ -57,7 +57,7 @@ func kindLabel(class string) (string, bool) {
 	case "#32770":
 		return "Dialog", true
 	case "tooltips_class32":
-		return "Tooltip-Fenster", true
+		return "tooltip window", true
 	case "Windows.UI.Core.CoreWindow":
 		return "Toast/Benachrichtigung", true
 	case "Xaml_WindowedPopupClass", "Microsoft.UI.Content.PopupWindowSiteBridge":
@@ -69,7 +69,7 @@ func kindLabel(class string) (string, bool) {
 	case "ConsoleWindowClass":
 		return "Konsole", false
 	case "Chrome_WidgetWin_1":
-		return "Chromium-Fenster", false
+		return "Chromium window", false
 	case "Notepad":
 		return "Editor", false
 	case "CabinetWClass":
@@ -98,7 +98,7 @@ func scanWindows(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	i := 0
 	e, err := walker.GetFirstChildElement(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "erster Kindknoten:", err)
+		fmt.Fprintln(os.Stderr, "first child:", err)
 		return
 	}
 	for ; e != nil; i++ {
@@ -129,11 +129,11 @@ func scanWindows(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 func (w winRef) header() string {
 	kind := w.kind
 	if kind == "" {
-		kind = "Fenster"
+		kind = "Window"
 	}
 	name := w.node.name
 	if name == "" {
-		name = "(ohne Titel)"
+		name = "(no title)"
 	}
 	s := fmt.Sprintf("[%d] %s  %s  pid=%d %s", w.index, kind, name, w.node.pid, w.process)
 	if w.node.class != "" {
@@ -207,10 +207,10 @@ func dumpCompact(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 // embeddedDialog sucht in einem Fenster ein eingebettetes Dialogfenster.
 func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int) *wa.IUIAutomationElement {
-	var treffer *wa.IUIAutomationElement
+	var matches *wa.IUIAutomationElement
 	var walk func(x *wa.IUIAutomationElement, depth int) bool
 	walk = func(x *wa.IUIAutomationElement, depth int) bool {
-		if depth > maxDepth || treffer != nil {
+		if depth > maxDepth || matches != nil {
 			return false
 		}
 		child, err := walker.GetFirstChildElement(x)
@@ -221,7 +221,7 @@ func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 			nd, _ := cachedNode(child)
 			if nd.class == "NUIDialog" || nd.class == "NetUINetUIDialog" {
 				child.AddRef()
-				treffer = child
+				matches = child
 				child.Release()
 				return false
 			}
@@ -238,7 +238,7 @@ func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		}
 	}
 	walk(e, 1)
-	return treffer
+	return matches
 }
 
 // modeNotifications listet alle Kandidaten (Dialog, Tooltip, Toast, Popup) mit
@@ -246,7 +246,7 @@ func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, seconds int) {
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
-	gefunden := 0
+	found := 0
 	scanWindows(root, walker, func(w winRef) bool {
 		if !w.candidat && w.node.name == "" && w.kind == "" {
 			// Fenster ohne Titel und ohne Einordnung sind meist Hilfsfenster;
@@ -256,7 +256,7 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 		if !w.candidat {
 			return true
 		}
-		gefunden++
+		found++
 		fmt.Println(w.header())
 		dumpCompact(w.elem, walker, maxDepth, func() bool {
 			return time.Now().After(deadline)
@@ -275,9 +275,9 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 		if e == nil {
 			return true
 		}
-		gefunden++
+		found++
 		nd, _ := cachedNode(e)
-		fmt.Printf("[%d] Eingebetteter Dialog  %s  {%s}\n", w.index, nd.name, nd.class)
+		fmt.Printf("[%d] embedded dialog  %s  {%s}\n", w.index, nd.name, nd.class)
 		dumpCompact(e, walker, maxDepth, func() bool {
 			return time.Now().After(deadline)
 		}, "    ")
@@ -285,13 +285,13 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 		e.Release()
 		return true
 	})
-	if gefunden == 0 {
-		fmt.Println("Kein Dialog, Tooltip, Toast oder Popup offen.")
+	if found == 0 {
+		fmt.Println("no dialog, tooltip, toast or popup open.")
 	} else {
-		fmt.Printf("%d Kandidaten.\n", gefunden)
+		fmt.Printf("%d candidates.\n", found)
 	}
 	if time.Now().After(deadline) {
-		fmt.Printf("Zeitgrenze %ds erreicht, Liste unvollständig.\n", seconds)
+		fmt.Printf("time limit %ds reached, list incomplete.\n", seconds)
 	}
 }
 
@@ -300,14 +300,14 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	needle string, maxDepth int, seconds int) {
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
 	lower := strings.ToLower(needle)
-	treffer := 0
+	matches := 0
 	scanWindows(root, walker, func(w winRef) bool {
-		if time.Now().After(deadline) || treffer >= 50 {
+		if time.Now().After(deadline) || matches >= 50 {
 			return false
 		}
-		var walk func(x *wa.IUIAutomationElement, depth int, pfad string) bool
-		walk = func(x *wa.IUIAutomationElement, depth int, pfad string) bool {
-			if depth > maxDepth || time.Now().After(deadline) || treffer >= 50 {
+		var walk func(x *wa.IUIAutomationElement, depth int, path string) bool
+		walk = func(x *wa.IUIAutomationElement, depth int, path string) bool {
+			if depth > maxDepth || time.Now().After(deadline) || matches >= 50 {
 				return false
 			}
 			child, err := walker.GetFirstChildElement(x)
@@ -316,9 +316,9 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 			}
 			for {
 				nd, _ := cachedNode(child)
-				neu := pfad + "/" + nd.kind
+				neu := path + "/" + nd.kind
 				if strings.Contains(strings.ToLower(nd.name), lower) {
-					treffer++
+					matches++
 					fmt.Printf("%s\n    bei: %s\n    Element: %s %q\n", w.header(), neu, nd.kind, nd.name)
 				}
 				if !walk(child, depth+1, neu) {
@@ -336,9 +336,9 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		walk(w.elem, 1, "")
 		return true
 	})
-	if treffer == 0 {
-		fmt.Printf("Kein Element mit %q gefunden.\n", needle)
+	if matches == 0 {
+		fmt.Printf("no element %q found.\n", needle)
 	} else {
-		fmt.Printf("\n%d Treffer.\n", treffer)
+		fmt.Printf("\n%d matches.\n", matches)
 	}
 }

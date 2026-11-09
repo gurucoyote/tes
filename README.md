@@ -33,8 +33,8 @@ geprüft.
     ./chen32.exe --excel --sheets     # Blätter mit benutztem Bereich
     ./chen32.exe --excel --range A1:D4  # Bereich: Anzeige, Zahlenformat, fett
     ./chen32.exe --excel --mappe NAME # bei mehreren offenen Mappen die gemeinte
-    ./scripts/zeilen-vergleich.sh A1:H1 A1374:H1374  # Original gegen Kopie
-    ./scripts/vergleich.sh A1:D4      # Schirm gegen Datei (ebraucht ebenezer)
+    ./scripts/compare-ranges.sh A1:H1 A1374:H1374  # Original gegen Kopie
+    ./scripts/compare-sheet.sh A1:D4      # Schirm gegen Datei (ebraucht ebenezer)
     ./chen32.exe --attrs              # Schrift der Zeile am Cursor oder der Auswahl
     ./chen32.exe --report             # offene Dialoge: Text, Knöpfe, Vorgabeknopf
     ./chen32.exe --report --json      # dasselbe als JSON für den Agenten
@@ -221,9 +221,9 @@ Nach jeder Aktion folgt eine Kontrolle: chen liest den Zustand nach (Haken,
 auf/zu, Auswahl) und vergleicht die Fensterlage. Ausgabe "Kontrolle:
 bestätigt ..." oder "Kontrolle: unbestätigt ...".
 
-Makro: dialog_druecken("OK", "Titel") gibt { gedrueckt, bestaetigt, befund }
+Makro: dialogPress("OK", "Titel") gibt { gedrueckt, bestaetigt, befund }
 zurueck, damit das Makro den Erfolg pruefen kann statt ihn anzunehmen.
-Beispiel: scripts/dialog-bestaetigen.js
+Beispiel: scripts/dialog-confirm.js
 
 Bestätigungspolitik für Aktionen, drei Stufen:
   free    Haken, Auswahl, Auf-/Zuklappen wirken sofort
@@ -234,3 +234,8 @@ Ablehnung: englischer Satz und Rückgabewert 3.
 Zusätzlich disruptive: Liegt das Zielfenster nicht im Vordergrund, holt UIA es
 für die Aktion nach vorn - das braucht --yes (Makro: {yes:true}).
 --check NAME zeigt vorher Stufe und Entscheidung, ohne zu handeln.
+
+## Sprache
+
+Interna, Schalter, Meldungen und Programmausgaben sind Englisch. Die
+Dokumentation hier darf gemischt sein.

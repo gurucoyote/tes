@@ -34,7 +34,7 @@ func wordAnwendung(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 		}
 		if d, _ := nativeDispatch(hwnd); d != nil {
 			if app := sub(d, "Application"); app != nil {
-				return app, "Fensterobjekt am Hauptfenster", nil
+				return app, "window object at the main window", nil
 			}
 		}
 	}
@@ -50,7 +50,7 @@ func wordAnwendung(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 }
 
 // absatzAmCursor liefert den Text des Absatzes, in dem der Cursor steht.
-func absatzAmCursor(app *ole.IDispatch) string {
+func paragraphAtCursor(app *ole.IDispatch) string {
 	sel := sub(app, "Selection")
 	if sel == nil {
 		return ""
@@ -58,131 +58,131 @@ func absatzAmCursor(app *ole.IDispatch) string {
 	// .First statt .Item(1): die Absatzliste hat ueber spaete Bindung kein
 	// benanntes Item-Mitglied (wie die Excel-Namensliste), die Eigenschaft
 	// First dagegen liefert (belegt am 09.11.2026).
-	absatz := sub(sel, "Paragraphs")
-	if absatz == nil {
-		if bereich := sub(sel, "Range"); bereich != nil {
-			absatz = sub(bereich, "Paragraphs")
+	paragraph := sub(sel, "Paragraphs")
+	if paragraph == nil {
+		if area := sub(sel, "Range"); area != nil {
+			paragraph = sub(area, "Paragraphs")
 		}
 	}
-	if absatz == nil {
+	if paragraph == nil {
 		return ""
 	}
-	p := sub(absatz, "First")
+	p := sub(paragraph, "First")
 	if p == nil {
 		return ""
 	}
-	bereich := sub(p, "Range")
-	if bereich == nil {
+	area := sub(p, "Range")
+	if area == nil {
 		return ""
 	}
-	return strings.TrimRight(prop(bereich, "Text"), "\r\a\n")
+	return strings.TrimRight(prop(area, "Text"), "\r\a\n")
 }
 
 // wordBefund ist die Ausgabe von --word in der Maschinenform.
 type wordBefund struct {
-	Weg         string         `json:"weg"`
-	Dokument    string         `json:"dokument"`
-	Pfad        string         `json:"pfad"`
-	Gespeichert bool           `json:"gespeichert"`
-	Absatz      string         `json:"absatz"`
-	Schrift     *schriftBefund `json:"schrift,omitempty"`
+	Weg         string       `json:"via"`
+	Dokument    string       `json:"document"`
+	Pfad        string       `json:"path"`
+	Gespeichert bool         `json:"saved"`
+	Absatz      string       `json:"paragraph"`
+	Schrift     *fontFinding `json:"font,omitempty"`
 }
 
-type schriftBefund struct {
+type fontFinding struct {
 	Name          string `json:"name"`
-	Groesse       string `json:"groesse"`
-	Fett          bool   `json:"fett"`
-	Kursiv        bool   `json:"kursiv"`
-	Unterstrichen string `json:"unterstrichen"`
-	Farbe         string `json:"farbe"`
-	Ausrichtung   string `json:"ausrichtung"`
+	Groesse       string `json:"size"`
+	Fett          bool   `json:"bold"`
+	Kursiv        bool   `json:"italic"`
+	Unterstrichen string `json:"underline"`
+	Farbe         string `json:"color"`
+	Ausrichtung   string `json:"alignment"`
 }
 
 // modeWord liest die laufende Word-Anwendung: Dokument, Absatz am Cursor und
 // dessen Schriftformat. jsonAus true liefert dieselben Angaben als JSON.
 func modeWord(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, jsonAus bool) {
 	defer guardForeground()()
-	app, weg, err := wordAnwendung(root, walker)
+	app, via, err := wordAnwendung(root, walker)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Word nicht erreichbar:", err)
+		fmt.Fprintln(os.Stderr, "word not reachable:", err)
 		return
 	}
-	befund := wordBefund{Weg: weg}
+	befund := wordBefund{Weg: via}
 	doc := sub(app, "ActiveDocument")
 	if doc == nil {
 		if jsonAus {
-			schreibeJSON(befund)
+			writeJSON(befund)
 			return
 		}
-		fmt.Println("Kein Dokument offen.")
+		fmt.Println("no document open.")
 		return
 	}
 	befund.Dokument = prop(doc, "Name")
 	befund.Pfad = prop(doc, "FullName")
 	befund.Gespeichert = prop(doc, "Saved") == "ja"
-	befund.Absatz = absatzAmCursor(app)
+	befund.Absatz = paragraphAtCursor(app)
 
 	if sel := sub(app, "Selection"); sel != nil {
-		if schrift := sub(sel, "Font"); schrift != nil {
-			befund.Schrift = &schriftBefund{
-				Name:          prop(schrift, "Name"),
-				Groesse:       prop(schrift, "Size"),
-				Fett:          jaNein(prop(schrift, "Bold")) == "ja",
-				Kursiv:        jaNein(prop(schrift, "Italic")) == "ja",
-				Unterstrichen: unterstreichung(prop(schrift, "Underline")),
-				Farbe:         farbeAusZahl(prop(schrift, "Color")),
+		if font := sub(sel, "Font"); font != nil {
+			befund.Schrift = &fontFinding{
+				Name:          prop(font, "Name"),
+				Groesse:       prop(font, "Size"),
+				Fett:          jaNein(prop(font, "Bold")) == "ja",
+				Kursiv:        jaNein(prop(font, "Italic")) == "ja",
+				Unterstrichen: unterstreichung(prop(font, "Underline")),
+				Farbe:         colorFromNumber(prop(font, "Color")),
 			}
 			if p := sub(sel, "ParagraphFormat"); p != nil {
-				befund.Schrift.Ausrichtung = ausrichtung(prop(p, "Alignment"))
+				befund.Schrift.Ausrichtung = alignment(prop(p, "Alignment"))
 			}
 		}
 	}
 
 	if jsonAus {
-		schreibeJSON(befund)
+		writeJSON(befund)
 		return
 	}
-	fmt.Println("Anwendung erreicht über:", weg)
+	fmt.Println("application reached via:", via)
 	fmt.Println()
-	fmt.Printf("Dokument: %s\n", befund.Dokument)
-	fmt.Printf("Pfad:     %s\n", befund.Pfad)
-	fmt.Printf("Geändert: gespeichert=%s\n", jaNein(prop(doc, "Saved")))
+	fmt.Printf("document: %s\n", befund.Dokument)
+	fmt.Printf("path:     %s\n", befund.Pfad)
+	fmt.Printf("modified: saved=%s\n", jaNein(prop(doc, "Saved")))
 	if befund.Absatz == "" {
-		fmt.Println("Absatz am Cursor ist leer.")
+		fmt.Println("paragraph at the cursor is empty.")
 		return
 	}
-	fmt.Printf("Absatz:   %q\n", kuerzen(befund.Absatz, 160))
+	fmt.Printf("paragraph: %q\n", kuerzen(befund.Absatz, 160))
 	sch := befund.Schrift
 	if sch == nil {
 		return
 	}
-	fmt.Println("Schrift:")
-	fmt.Printf("  %-16s %s\n", "Name:", sch.Name)
-	fmt.Printf("  %-16s %s pt\n", "Größe:", sch.Groesse)
-	fmt.Printf("  %-16s %s\n", "fett:", jaNeinBool(sch.Fett))
-	fmt.Printf("  %-16s %s\n", "kursiv:", jaNeinBool(sch.Kursiv))
-	fmt.Printf("  %-16s %s\n", "unterstrichen:", sch.Unterstrichen)
-	fmt.Printf("  %-16s %s\n", "Farbe:", sch.Farbe)
-	fmt.Printf("  %-16s %s\n", "Ausrichtung:", sch.Ausrichtung)
+	fmt.Println("font:")
+	fmt.Printf("  %-16s %s\n", "name:", sch.Name)
+	fmt.Printf("  %-16s %s pt\n", "size:", sch.Groesse)
+	fmt.Printf("  %-16s %s\n", "bold:", jaNeinBool(sch.Fett))
+	fmt.Printf("  %-16s %s\n", "italic:", jaNeinBool(sch.Kursiv))
+	fmt.Printf("  %-16s %s\n", "underline:", sch.Unterstrichen)
+	fmt.Printf("  %-16s %s\n", "color:", sch.Farbe)
+	fmt.Printf("  %-16s %s\n", "alignment:", sch.Ausrichtung)
 }
 
 // jaNeinBool ist die Gegenrichtung von jaNein fuer die Textausgabe.
 func jaNeinBool(w bool) string {
 	if w {
-		return "ja"
+		return "yes"
 	}
-	return "nein"
+	return "no"
 }
 
 // jaNein uebersetzt Words Wahrheitswerte. Word liefert -1 fuer wahr, nicht 1.
-func jaNein(wert string) string {
-	switch wert {
+func jaNein(value string) string {
+	switch value {
 	case "-1", "1", "true":
-		return "ja"
+		return "yes"
 	case "0", "false", "":
-		return "nein"
+		return "no"
 	}
-	return wert
+	return value
 }
 
 // kuerzen schneidet lange Texte fuer die Ausgabe ab und macht die weichen
@@ -198,19 +198,19 @@ func kuerzen(text string, laenge int) string {
 
 // unterstreichung uebersetzt den Zahlenwert von Font.Underline. 0 ist keine,
 // 9999999 bedeutet "gemischt".
-func unterstreichung(wert string) string {
-	switch wert {
+func unterstreichung(value string) string {
+	switch value {
 	case "0", "":
-		return "nein"
+		return "no"
 	case "9999999":
 		return "gemischt"
 	}
-	return "ja (" + wert + ")"
+	return "ja (" + value + ")"
 }
 
 // ausrichtung uebersetzt ParagraphFormat.Alignment.
-func ausrichtung(wert string) string {
-	switch wert {
+func alignment(value string) string {
+	switch value {
 	case "0":
 		return "links"
 	case "1":
@@ -220,14 +220,14 @@ func ausrichtung(wert string) string {
 	case "3":
 		return "Blocksatz"
 	}
-	return wert
+	return value
 }
 
 // farbeAusZahl dreht Words BGR in RRGGBB.
-func farbeAusZahl(wert string) string {
+func colorFromNumber(value string) string {
 	var n int
-	if _, err := fmt.Sscanf(wert, "%d", &n); err != nil {
-		return wert
+	if _, err := fmt.Sscanf(value, "%d", &n); err != nil {
+		return value
 	}
 	if n < 0 {
 		return "automatisch"

@@ -127,7 +127,7 @@ func melde(text string) {
 		return
 	}
 	if lastGleich > 0 {
-		fmt.Printf("  ... %d gleichlautende Ereignisse unterdrückt\n", lastGleich)
+		fmt.Printf("  ... %d identical events suppressed\n", lastGleich)
 		lastGleich = 0
 	}
 	lastKey = text
@@ -294,11 +294,11 @@ func modeEvents(auto *wa.IUIAutomation, target *wa.IUIAutomationElement, seconds
 	sh := newStructHandler()
 
 	hr := addPropertyChanged(auto, target, evCache, ph, UIA_NamePropertyId)
-	fmt.Printf("Anmeldung Eigenschaft Name: HRESULT 0x%08x\n", uint32(hr))
+	fmt.Printf("subscribe property name: HRESULT 0x%08x\n", uint32(hr))
 	hr = addStructureChanged(auto, target, evCache, sh)
-	fmt.Printf("Anmeldung Struktur: HRESULT 0x%08x\n", uint32(hr))
-	fmt.Printf("Warte %d Sekunden auf Ereignisse, Ende %s\n\n", seconds, time.Now().Add(time.Duration(seconds)*time.Second).Format("15:04:05"))
+	fmt.Printf("subscribe structure: HRESULT 0x%08x\n", uint32(hr))
+	fmt.Printf("waiting %d seconds for events, until %s\n\n", seconds, time.Now().Add(time.Duration(seconds)*time.Second).Format("15:04:05"))
 
 	pumpMessages(time.Duration(seconds) * time.Second)
-	fmt.Printf("\n%d Ereignisse\n", eventZaehler)
+	fmt.Printf("\n%d events\n", eventZaehler)
 }

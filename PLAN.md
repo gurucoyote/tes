@@ -10,6 +10,24 @@ Grundregel für alles Folgende: chen liest und handelt nur, was ihm ausdrücklic
 genannt wird. Es klickt nicht nach Koordinaten, es fotografiert nicht, und es
 nimmt keinen Fokus, ohne ihn zurückzugeben.
 
+## Sprache
+
+Seit 09.11.2026 gilt: interne Namen, Schalter, Fehlermeldungen und alles, was
+chen auf stdout und stderr ausgibt, ist Englisch. Vollzogen sind:
+
+  - Ausgaben in allen Dateien (Text und stderr)
+  - Bezeichner in den Go-Dateien (siehe Dateinamen confirmation.go, jsonoutput.go)
+  - JSON-Schluessel: workbook, path, sheet, saved, range, cells, address, value,
+    numberFormat, bold, fill, fontColor, dialog, buttons, texts, paragraph, font
+  - Makro-API: dialogList, dialogPress, sleep, excelRange, excelSheets, wordDocument
+  - Skripte: scripts/compare-sheet.sh, scripts/compare-ranges.sh,
+    scripts/dialog-cleanup.js, scripts/dialog-confirm.js
+  - Nutzungshilfe (--help)
+
+Deutsch bleiben nur Daten: die Liste gefaehrlicher Knopfnamen in policy.go und
+Klassennamen aus Windows (NUIDialog, XLMAIN, EXCEL7) sowie Werte, die Excel
+selbst liefert (Standard, automatisch).
+
 ## Stufe 1 - Aktionen (begonnen)
 
 Ziel: der kleinste Satz von Handlungen, der die Fälle aus dem Alltag abdeckt.
@@ -161,7 +179,7 @@ Erledigt am 09.11.2026
   Zahlenformat und fett. Grenze 200 Zellen, damit die Laufzeit berechenbar
   bleibt. Getestet an der Testkopie: ein Blatt, benutzter Bereich A1:AMJ1373.
 
-Erledigt am 09.11.2026: der Abgleich als scripts/vergleich.sh BEREICH [DATEI].
+Erledigt am 09.11.2026: der Abgleich als scripts/compare-sheet.sh BEREICH [DATEI].
 chen liefert --excel --range --json, ebenezer liest dieselben Adressen über ein
 Makro, verglichen werden die Anzeigetexte je Zelle. Belegt in beide
 Richtungen: unverändert "stimmen überein", nach einer Änderung an der Datei
@@ -196,9 +214,9 @@ Erledigt am 09.11.2026: --excel --mappe NAME aktiviert eine genannte Mappe.
 Ohne das las chen bei mehreren offenen Dateien immer die zuletzt aktive
 (beobachtet: zwei Testdateien offen, gelesen wurde die aeltere).
 
-Erledigt: scripts/vergleich.sh prueft jetzt auch Zahlenformat, Fuellfarbe,
+Erledigt: scripts/compare-sheet.sh prueft jetzt auch Zahlenformat, Fuellfarbe,
 Schriftfarbe und fett; dafuer liefert chen neben der Anzeige den Rohwert.
-Neu: scripts/zeilen-vergleich.sh BEREICH1 BEREICH2 vergleicht Original gegen
+Neu: scripts/compare-ranges.sh BEREICH1 BEREICH2 vergleicht Original gegen
 eingefuegte Zeile in derselben Mappe.
 
 Fund beim Zeilenvergleich: chen sieht auf H1 die graue Fuellung, ebenezer
@@ -245,7 +263,7 @@ Stand 09.11.2026: die Engine steht und laeuft.
 Verben (bewusst nur Lesen und Dialoge, kein Schreiben):
   log(text)                     Ausgabe
   schlafen(ms)                  Pause, hoechstens 5 s je Aufruf
-  dialog_liste()                offene Dialoge mit Knoepfen, Text, Prozess
+  dialogList()                offene Dialoge mit Knoepfen, Text, Prozess
   excel_bereich(adresse, mappe) Zellen mit Text, Zahlenformat, Farbe, fett
   excel_blaetter(mappe)         Blaetter mit benutztem Bereich
   word_dokument()               Dokument, Absatz am Cursor, Schrift
@@ -255,7 +273,7 @@ LockOSThread und STA kommen aus main, Zeitlimit 60 s auf das ganze Makro,
 eval/Function/setTimeout/setInterval auf undefined gesetzt (Sandbox ohne
 Dateisystem und Shell), frische VM je Lauf.
 
-Erstes Makro: scripts/dialog-aufraeumen.js meldet die Dialoge und schlaegt fuer
+Erstes Makro: scripts/dialog-cleanup.js meldet die Dialoge und schlaegt fuer
 jeden den harmlosen Knopf vor, drueckt aber nichts. Erster Lauf fand sofort
 einen echten: "Moechten Sie eine neue Instanz von Excel starten?" mit Ja/Nein.
 
@@ -264,7 +282,7 @@ Zwei Fallen, die Zeit gekostet haben:
   Range.Item(i, j) findet in der spaeten Bindung nichts; es geht ueber
   Range.Cells.Item(n) mit einem laufenden Index.
 
-Nachgezogen am 09.11.2026: dialog_druecken(name, fenster) drueckt genau den
+Nachgezogen am 09.11.2026: dialogPress(name, fenster) drueckt genau den
 genannten Knopf (keine Namensaehnlichkeit, Fokuswaechter, Bericht ueber den
 gefundenen Pfad), dazu retry(fn, {versuche, pause}) und assert(cond, meldung).
 
@@ -274,12 +292,12 @@ Belegt an einem Testdialog (MessageBox "Fokusprobe"):
   druecke OK bei [8] Dialog Fokusprobe pid=3292 {#32770} /Button
   gedrueckt, Dialoge danach: 0
 
-Nachgezogen am 09.11.2026: dialog_druecken liefert ein Objekt
+Nachgezogen am 09.11.2026: dialogPress liefert ein Objekt
 { gedrueckt, bestaetigt, befund } statt true. Damit ist die Erfolgskontrolle im
-Makro, also die Zusicherung: var r = dialog_druecken("OK"); assert(r.bestaetigt,
+Makro, also die Zusicherung: var r = dialogPress("OK"); assert(r.bestaetigt,
 r.befund). Belegt an einer MessageBox (bestätigt, Fenster weg) und an einem
 Knopf mit Wirkung nur im Fenster (bestaetigt false, assert wirft).
-Beispiel: scripts/dialog-bestaetigen.js.
+Beispiel: scripts/dialog-confirm.js.
 
 Nachgezogen am 09.11.2026: --json neben der Textausgabe.
   --word --json       Dokument, Absatz, Schrift als ein Objekt
@@ -299,7 +317,7 @@ Anleitung im Skill (roderik-goja-automation, references/extending-macro-engine):
   Zeitlimit je Schritt, kein Dateisystem, keine Shell in der Sandbox
   Fehlerbehandlung im Makro, nicht im Go-Teil
 
-Erstes Makro: dialog-aufraeumen.js - offene Dialoge melden, den harmlosen
+Erstes Makro: dialog-cleanup.js - offene Dialoge melden, den harmlosen
 wegdrücken, den Rest stehen lassen und berichten.
 
 ## Was bewusst nicht gebaut wird

@@ -128,7 +128,7 @@ func listWindows(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 			name = string([]rune(name)[:39]) + "…"
 		}
 		if name == "" {
-			name = "(ohne Titel)"
+			name = "(no title)"
 		}
 		mark := "  "
 		hwnd, _ := w.elem.Get_CurrentNativeWindowHandle()
@@ -140,39 +140,39 @@ func listWindows(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		fmt.Printf("%s%3d  %-22s %-42s pid=%-6d %s\n", mark, w.index, kind, name, w.node.pid, w.process)
 		return true
 	})
-	fmt.Printf("\n%d Top-Level-Fenster, > = Vordergrund, * = Dialog/Tooltip/Toast/Popup\n", n)
+	fmt.Printf("\n%d top-level windows, > = foreground, * = dialog/tooltip/toast/popup\n", n)
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, `Aufruf:
-  chen32.exe                        Fenster auflisten
-  chen32.exe --focused              Element mit Tastaturfokus und sein Fenster
-  chen32.exe --excel                aktive Zelle aus dem laufenden Excel lesen
-  chen32.exe --excel --sheets       Blätter der Mappe mit benutztem Bereich
-  chen32.exe --excel --names        benannte Bereiche der Mappe
-  chen32.exe --word                 Word: Dokument, Absatz am Cursor, Schrift
-  chen32.exe --makro skript.js      Makro ausfuehren (goja, nur Lesen + Dialoge)
-  chen32.exe --excel --range A1:D4  Bereich lesen: Anzeige, Zahlenformat, fett
-  chen32.exe --press OK [--in TITEL] Knopf drücken; --in beschränkt auf ein Fenster
-  chen32.exe --press OK --dry-run   zeigt, was getroffen würde
-  chen32.exe --check OK [--in TITEL] welche Stufe gilt und ob es erlaubt ist
-  chen32.exe --toggle NAME          Haken oder Umschalter betätigen
-  chen32.exe --select NAME          Eintrag auswählen
-  chen32.exe --expand|--collapse NAME   auf- oder zuklappen
-  chen32.exe --close TITEL [--pick N]  Fenster schließen
-  chen32.exe --attrs [--pick N | TITEL]  Schriftformat der Auswahl oder des Textes
-  chen32.exe --report [--json]     offene Dialoge: Text, Knöpfe, Vorgabeknopf
-  chen32.exe --patterns NAME       welche Muster ein Element anbietet
-  chen32.exe --default NAME        Vordergrundaktion der alten Schicht
-  chen32.exe --pick 3               Baum des Fensters Nr. 3
-  chen32.exe --text --pick 3        Text des Fensters Nr. 3
-  chen32.exe --watch --pick 3       Änderungen am Baum, 2s Takt, 10 Runden
-  chen32.exe --events --pick 3 60   Ereignisse eines Fensters, 60 Sekunden
-  chen32.exe --watch "Titel" 1 20   Takt und Rundenzahl einstellbar
-  chen32.exe "Titelteil" [tiefe] [sekunden]
-  chen32.exe --text "Titelteil" [tiefe] [sekunden]
-  chen32.exe --notifications [tiefe] [sekunden]
-  chen32.exe --find "Text" [tiefe] [sekunden]`)
+	fmt.Fprintln(os.Stderr, `usage:
+  chen32.exe                        list windows
+  chen32.exe --focused              element with the keyboard focus and its window
+  chen32.exe --excel                read the active cell from the running Excel
+  chen32.exe --excel --sheets       sheets of the workbook with the used range
+  chen32.exe --excel --names        named ranges of the workbook
+  chen32.exe --word                 Word: document, paragraph at the cursor, font
+  chen32.exe --makro script.js      run a macro (goja, read and dialogs only)
+  chen32.exe --excel --range A1:D4  read a range: display, number format, bold
+  chen32.exe --press OK [--in TITLE] press a button; --in limits the search to a window
+  chen32.exe --press OK --dry-run   show what would be hit
+  chen32.exe --check OK [--in TITLE] which stage applies and whether it is allowed
+  chen32.exe --toggle NAME          flip a checkbox or switch
+  chen32.exe --select NAME          select an item
+  chen32.exe --expand|--collapse NAME   expand or collapse
+  chen32.exe --close TITLE [--pick N]   close a window
+  chen32.exe --attrs [--pick N | TITLE]  font of the selection or of the text
+  chen32.exe --report [--json]      open dialogs: text, buttons, default button
+  chen32.exe --patterns NAME        which patterns an element offers
+  chen32.exe --default NAME         legacy default action
+  chen32.exe --pick 3               tree of window number 3
+  chen32.exe --text --pick 3        text of window number 3
+  chen32.exe --watch --pick 3       tree changes, 2s interval, 10 rounds
+  chen32.exe --events --pick 3 60   events of a window, 60 seconds
+  chen32.exe --watch "title" 1 20   interval and round count adjustable
+  chen32.exe "title part" [depth] [seconds]
+  chen32.exe --text "title part" [depth] [seconds]
+  chen32.exe --notifications [depth] [seconds]
+  chen32.exe --find "text" [depth] [seconds]`)
 }
 
 func main() {
@@ -240,7 +240,7 @@ func main() {
 		modeFocused(auto, root, walker)
 		return
 	case "--excel":
-		bereich, blaetter, namen, jsonAus, mappeWahl := "", false, false, false, ""
+		area, blaetter, namen, jsonAus, workbookChoice := "", false, false, false, ""
 		for i := 1; i < len(args); i++ {
 			switch {
 			case args[i] == "--sheets":
@@ -250,14 +250,14 @@ func main() {
 			case args[i] == "--json":
 				jsonAus = true
 			case args[i] == "--range" && i+1 < len(args):
-				bereich = args[i+1]
+				area = args[i+1]
 				i++
 			case (args[i] == "--mappe" || args[i] == "--in") && i+1 < len(args):
-				mappeWahl = args[i+1]
+				workbookChoice = args[i+1]
 				i++
 			}
 		}
-		modeExcel(root, walker, bereich, blaetter, namen, jsonAus, mappeWahl)
+		modeExcel(root, walker, area, blaetter, namen, jsonAus, workbookChoice)
 		return
 	case "--notifications":
 		depth, seconds := intArg(args, 1, 10), intArg(args, 2, 20)
@@ -390,7 +390,7 @@ func main() {
 		return
 	case "--makro":
 		if len(args) < 2 {
-			fmt.Println("Nutzung: chen32.exe --makro skript.js")
+			fmt.Println("usage: chen32.exe --makro script.js")
 			os.Exit(1)
 		}
 		jsonAus := false
@@ -402,14 +402,14 @@ func main() {
 		modeMakro(root, walker, args[1], jsonAus)
 		return
 	case "--report":
-		tiefe, sekunden := intArg(args, 1, 8), intArg(args, 2, 20)
+		depth, seconds := intArg(args, 1, 8), intArg(args, 2, 20)
 		jsonAus := false
 		for _, a := range args[1:] {
 			if a == "--json" {
 				jsonAus = true
 			}
 		}
-		modeReport(root, walker, tiefe, sekunden, jsonAus)
+		modeReport(root, walker, depth, seconds, jsonAus)
 		return
 	case "--find":
 		if len(args) < 2 {
@@ -447,12 +447,12 @@ func main() {
 		}
 		index, err := strconv.Atoi(args[1])
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "keine Fensternummer:", args[1])
+			fmt.Fprintln(os.Stderr, "no window number:", args[1])
 			os.Exit(2)
 		}
 		target = findWindowByIndex(root, walker, index)
 		if target == nil {
-			fmt.Fprintf(os.Stderr, "kein Fenster mit Nummer %d\n", index)
+			fmt.Fprintf(os.Stderr, "no window with number %d\n", index)
 			os.Exit(2)
 		}
 		args = append(args[:1], args[2:]...)
@@ -475,7 +475,7 @@ func main() {
 			e = nextSibling(walker, e)
 		}
 		if target == nil {
-			fmt.Fprintf(os.Stderr, "kein Fenster mit %q gefunden\n", args[0])
+			fmt.Fprintf(os.Stderr, "no window %q found\n", args[0])
 			os.Exit(2)
 		}
 		args = args[1:]
@@ -501,15 +501,15 @@ func main() {
 	}
 
 	if tn, err := cachedNode(target); err == nil {
-		fmt.Printf("Fenster: %s\n\n", tn.line())
+		fmt.Printf("window: %s\n\n", tn.line())
 	}
 
 	if textMode {
 		dumpText(target, walker, maxDepth, func() bool { return time.Now().After(deadline) })
 		if time.Now().After(deadline) {
-			fmt.Printf("\nZeitgrenze %ds erreicht, Baum unvollstaendig\n", seconds)
+			fmt.Printf("\ntime limit %ds reached, tree incomplete\n", seconds)
 		}
-		fmt.Printf("\n%d Knoten, Tiefe max %d\n", nodes, maxDepth)
+		fmt.Printf("\n%d nodes, max depth %d\n", nodes, maxDepth)
 		return
 	}
 
@@ -538,7 +538,7 @@ func main() {
 			if nd, err := cachedNode(child); err == nil {
 				fmt.Printf("%s%s\n", strings.Repeat("  ", depth), nd.line())
 			} else {
-				fmt.Printf("%s<unlesbar: %v>\n", strings.Repeat("  ", depth), err)
+				fmt.Printf("%s<unreadable: %v>\n", strings.Repeat("  ", depth), err)
 			}
 			walk(child, depth+1)
 			child = nextSibling(walker, child)
@@ -551,7 +551,7 @@ func main() {
 	if truncated != "" {
 		fmt.Println("\n" + truncated)
 	}
-	fmt.Printf("\n%d Knoten, Tiefe max %d\n", nodes, maxDepth)
+	fmt.Printf("\n%d nodes, max depth %d\n", nodes, maxDepth)
 }
 
 // intArg liest eine Zahl aus den Argumenten, sonst den Vorgabewert.

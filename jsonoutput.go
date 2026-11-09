@@ -8,7 +8,7 @@ import (
 	"fmt"
 )
 
-func schreibeJSON(v interface{}) {
+func writeJSON(v interface{}) {
 	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		fmt.Println("{}")

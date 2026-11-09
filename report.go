@@ -24,22 +24,22 @@ import (
 // LegacyIAccessible-Auswahl. Deshalb vorerst über den Namen, und das offen
 // benannt.
 
-type knopf struct {
+type button struct {
 	Name    string `json:"name"`
-	Art     string `json:"art"`
-	Vorgabe bool   `json:"vorgabe"`
-	Muster  string `json:"muster"`
+	Art     string `json:"kind"`
+	Vorgabe bool   `json:"default"`
+	Muster  string `json:"pattern"`
 }
 
 type dialog struct {
-	Titel       string   `json:"titel"`
-	Klasse      string   `json:"klasse"`
-	Prozess     string   `json:"prozess"`
+	Titel       string   `json:"title"`
+	Klasse      string   `json:"class"`
+	Prozess     string   `json:"process"`
 	PID         int32    `json:"pid"`
-	Eingebettet bool     `json:"eingebettet"`
-	Texte       []string `json:"texte"`
-	Knoepfe     []knopf  `json:"knoepfe"`
-	Felder      []string `json:"felder,omitempty"`
+	Eingebettet bool     `json:"embedded"`
+	Texte       []string `json:"texts"`
+	Knoepfe     []button `json:"buttons"`
+	Felder      []string `json:"fields,omitempty"`
 }
 
 // istVorgabe fragt das Attribut ab; wenn der Anbieter es nicht kennt, gilt der
@@ -55,7 +55,7 @@ func istVorgabe(e *wa.IUIAutomationElement, name string) bool {
 }
 
 // musternenne sagt in einem Wort, wie man das Element bedient.
-func musternenne(e *wa.IUIAutomationElement) string {
+func patternName(e *wa.IUIAutomationElement) string {
 	for _, m := range []struct {
 		id   int32
 		name string
@@ -79,7 +79,7 @@ func musternenne(e *wa.IUIAutomationElement) string {
 type posten struct {
 	art   string // "text", "knopf", "feld"
 	text  string
-	k     knopf
+	k     button
 	top   uint32
 	links uint32
 }
@@ -101,7 +101,7 @@ func nachLesefluss(p []posten) {
 }
 
 // dialogBeschreiben liest einen Dialog aus.
-func dialogBeschreiben(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, eingebettet bool) *dialog {
 	nd, _ := cachedNode(e)
 	d := &dialog{
@@ -133,18 +133,18 @@ func dialogBeschreiben(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 			case "Button":
 				liste = append(liste, posten{
 					art: "knopf",
-					k: knopf{
+					k: button{
 						Name:    strings.TrimSpace(cnd.name),
 						Art:     cnd.class,
 						Vorgabe: istVorgabe(child, cnd.name),
-						Muster:  musternenne(child),
+						Muster:  patternName(child),
 					},
 					top: r.Top, links: r.Left,
 				})
 			case "Edit":
 				f := strings.TrimSpace(cnd.name)
 				if f == "" {
-					f = "(Feld ohne Namen)"
+					f = "(field without a name)"
 				}
 				liste = append(liste, posten{art: "feld", text: f, top: r.Top, links: r.Left})
 			}
@@ -184,11 +184,11 @@ func sammleDialoge(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 			return false
 		}
 		if w.candidat && (w.kind == "Dialog" || w.node.class == "#32770") {
-			out = append(out, dialogBeschreiben(w.elem, walker, maxDepth, false))
+			out = append(out, describeDialog(w.elem, walker, maxDepth, false))
 			return true
 		}
 		if e := embeddedDialog(w.elem, walker, 4); e != nil {
-			out = append(out, dialogBeschreiben(e, walker, maxDepth, true))
+			out = append(out, describeDialog(e, walker, maxDepth, true))
 			e.Release()
 		}
 		return true
@@ -214,27 +214,27 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 		return
 	}
 	if len(liste) == 0 {
-		fmt.Println("Kein Dialog offen.")
+		fmt.Println("no dialog open.")
 		return
 	}
 	for i, d := range liste {
-		art := "eigenes Fenster"
+		art := "own window"
 		if d.Eingebettet {
 			art = "eingebettet im Programmfenster"
 		}
-		fmt.Printf("Dialog %d: %s\n", i+1, d.Titel)
+		fmt.Printf("dialog %d: %s\n", i+1, d.Titel)
 		if d.Titel == "" {
-			fmt.Printf("Dialog %d: (ohne Titel)\n", i+1)
+			fmt.Printf("dialog %d: (no title)\n", i+1)
 		}
-		fmt.Printf("  Prozess: %s (pid %d), %s, %s\n", d.Prozess, d.PID, d.Klasse, art)
+		fmt.Printf("  process: %s (pid %d), %s, %s\n", d.Prozess, d.PID, d.Klasse, art)
 		if len(d.Texte) > 0 {
-			fmt.Println("  Text:")
+			fmt.Println("  text:")
 			for _, t := range d.Texte {
 				fmt.Printf("    %s\n", t)
 			}
 		}
 		if len(d.Knoepfe) > 0 {
-			fmt.Println("  Knöpfe:")
+			fmt.Println("  buttons:")
 			for _, k := range d.Knoepfe {
 				zusatz := ""
 				if k.Vorgabe {
@@ -247,7 +247,7 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 			}
 		}
 		if len(d.Felder) > 0 {
-			fmt.Println("  Eingabefelder:")
+			fmt.Println("  input fields:")
 			for _, f := range d.Felder {
 				fmt.Printf("    %s\n", f)
 			}

@@ -94,7 +94,7 @@ func textOfElement(e *wa.IUIAutomationElement) (string, textPatternState, int32)
 	}
 	defer p.Release()
 	if p.RawVTable == nil {
-		fmt.Fprintf(os.Stderr, "debug: GetCurrentPattern lieferte Zeiger ohne Vtable\n")
+		fmt.Fprintf(os.Stderr, "debug: GetCurrentPattern returned a pointer without a vtable\n")
 		return "", textUnknown, -3
 	}
 
@@ -149,18 +149,18 @@ func dumpText(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 			case textKnown:
 				nodes++
 				fmt.Printf("%s%s\n", indent(depth), nd.line())
-				fmt.Printf("%sTextPattern: %d Zeichen, HRESULT 0x%08x\n", indent(depth+1), len(txt), uint32(code))
+				fmt.Printf("%sTextPattern: %d characters, HRESULT 0x%08x\n", indent(depth+1), len(txt), uint32(code))
 				for _, line := range splitLines(txt, 60) {
 					fmt.Printf("%s| %s\n", indent(depth+1), line)
 				}
 			case textAbsent:
 				kAbsent++
 				if enc := encodingNote(child); enc != "" {
-					fmt.Printf("%s%s  [kein TextPattern, HRESULT 0x%08x]%s\n", indent(depth), nd.line(), uint32(code), enc)
+					fmt.Printf("%s%s  [no TextPattern, HRESULT 0x%08x]%s\n", indent(depth), nd.line(), uint32(code), enc)
 				}
 			case textUnknown:
 				kUnknown++
-				fmt.Printf("%s%s  [TextPattern-Abfrage GESCHEITERT, HRESULT 0x%08x - Unknown, nicht Absent]\n", indent(depth), nd.line(), uint32(code))
+				fmt.Printf("%s%s  [TextPattern query FAILED, HRESULT 0x%08x - Unknown, not Absent]\n", indent(depth), nd.line(), uint32(code))
 			}
 			if !walk(child, depth+1) {
 				child.Release()
@@ -175,7 +175,7 @@ func dumpText(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 		}
 	}
 	walk(target, 1)
-	fmt.Printf("\nTextPattern: %d Knoten mit Text (Known), %d ohne Muster (Absent), %d Abfrage gescheitert (Unknown)\n", nodes, kAbsent, kUnknown)
+	fmt.Printf("\ntextPattern: %d nodes with text (known), %d without the pattern (absent), %d query failed (unknown)\n", nodes, kAbsent, kUnknown)
 }
 
 func indent(n int) string {
