@@ -124,8 +124,13 @@ Richtungen: unverändert "stimmen überein", nach einer Änderung an der Datei
 Offen
   benannte Bereiche (Namen statt A1:D4)
   Formate mitvergleichen (Zahlenformat, fett), nicht nur Anzeigetexte
-  der Fall "in Excel getippt, nicht gespeichert": gleicher Mechanismus, aber
-  noch nicht mit einer echten Eingabe geprüft
+  --find findet keine Zellinhalte: Excel legt Zellen nicht als benannte
+  Elemente in den Baum. Für Zellen gilt --excel.
+  der Fall "in Excel getippt, nicht gespeichert" ist geprüft: Martin schrieb
+  "hier eintest" in H1160, chen meldete gespeichert=nein, der Abgleich zeigte
+  "H1160 Schirm: hier eintest / Datei: (leer)". Dabei fiel ein Fehler auf:
+  selbst gerechnete Adressen stimmten nicht, wenn der Bereich nicht bei A1
+  beginnt (H1160 wurde als A1 gemeldet). Adressen kommen jetzt von Excel.
   Word über denselben Weg (winword.py zeigt, dass es geht)
 
 Testfälle

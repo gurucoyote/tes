@@ -197,15 +197,19 @@ func zellenBereichLeise(sheet *ole.IDispatch, bereich string, maxZellen int, sam
 					istFett = true
 				}
 			}
+			// Die Adresse kommt von Excel selbst. Selbst gerechnet wäre sie
+			// bei einem Bereich, der nicht bei A1 beginnt, falsch: H1160
+			// wurde als A1 gemeldet (gefunden am 09.11.2026).
+			adresse := strings.ReplaceAll(prop(c, "Address"), "$", "")
 			if !jsonAus {
 				fett := ""
 				if istFett {
 					fett = "  fett"
 				}
-				fmt.Printf("  %s  %q  %s%s\n", fmt.Sprintf("%s:%d", spalteName(j), i), text, format, fett)
+				fmt.Printf("  %-6s %q  %s%s\n", adresse, text, format, fett)
 			}
 			sammeln = append(sammeln, zellWert{
-				Adresse: fmt.Sprintf("%s%d", spalteName(j), i),
+				Adresse: adresse,
 				Text:    text,
 				Format:  format,
 				Fett:    istFett,
