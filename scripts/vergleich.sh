@@ -45,9 +45,10 @@ MAKRO="var a=[$ADRESSEN], out=[]; for (var i=0;i<a.length;i++){ var s=cellStyle(
 # leere Füllung, "Standard" und "automatisch" als leeres Feld - so schreibt
 # ebenezer es auch.
 jq -r '.zellen[] | [.adresse, .wert, .zahlenformat, .fuellung, .schriftfarbe, (if .fett then "fett" else "" end)] | @tsv' "$SCHIRM" |
-	sed 's/#//g; s/\tkeine\t/\t\t/; s/\tStandard\t/\t\t/; s/\tautomatisch/\t/g' | sort > "$LINKS"
+	sed 's/#//g; s/\tkeine\t/\t\t/; s/\tStandard\t/\t\t/; s/\tautomatisch/\t/g; s/\t000000\t/\t\t/; s/(nicht gesetzt)//g' | sort > "$LINKS"
 
-jq -r '.log[0] | sub("^@@";"") | split("\n")[]' "$DATEI" | sort > "$RECHTS"
+# ebenezer nennt das Textformat "builtin:49", chen zeigt "@".
+jq -r '.log[0] | sub("^@@";"") | split("\n")[]' "$DATEI" | sed 's/builtin:49/@/g' | sort > "$RECHTS"
 
 ANZAHL=$(wc -l < "$LINKS" | tr -d ' ')
 echo "Bereich $BEREICH, $ANZAHL Zellen"
@@ -71,7 +72,7 @@ awk -F'\t' '
 			if (schirm[k] != datei[k]) {
 				split(schirm[k], a, "\t"); split(datei[k], b, "\t")
 				printf "  %-6s Schirm: %-22s Format %-8s Füllung %-8s Schrift %-8s %s\n", k, "\""a[2]"\"", a[3], a[4], a[5], a[6]
-				printf "  %-6s Datei:  %-22s Format %-8s Füllung %-8s Schrift %-8s %s\n", "", "\""b[2]"\"", b[3], b[4], b[5], b[6]
+				printf "  %-6s Datei:  %-22s Format %-8s Füllung %-8s Schrift %-8s %s\n", k, "\""b[2]"\"", b[3], b[4], b[5], b[6]
 			}
 		}
 	}' "$LINKS" "$RECHTS" | sort
