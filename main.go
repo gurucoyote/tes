@@ -155,6 +155,7 @@ func usage() {
   chen32.exe --excel --range A1:D4  Bereich lesen: Anzeige, Zahlenformat, fett
   chen32.exe --press OK [--in TITEL] Knopf drücken; --in beschränkt auf ein Fenster
   chen32.exe --press OK --dry-run   zeigt, was getroffen würde
+  chen32.exe --check OK [--in TITEL] welche Stufe gilt und ob es erlaubt ist
   chen32.exe --toggle NAME          Haken oder Umschalter betätigen
   chen32.exe --select NAME          Eintrag auswählen
   chen32.exe --expand|--collapse NAME   auf- oder zuklappen
@@ -318,6 +319,23 @@ func main() {
 			}
 		}
 		modeClose(root, walker, titel, index, dry)
+		return
+	case "--check":
+		if len(args) < 2 {
+			usage()
+			os.Exit(2)
+		}
+		nurIn, yes := "", false
+		for i := 2; i < len(args); i++ {
+			switch {
+			case args[i] == "--yes":
+				yes = true
+			case args[i] == "--in" && i+1 < len(args):
+				nurIn = args[i+1]
+				i++
+			}
+		}
+		modeCheck(root, walker, args[1], 14, nurIn, yes)
 		return
 	case "--patterns":
 		if len(args) < 2 {

@@ -196,7 +196,14 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 		if arg := call.Argument(1); !goja.IsUndefined(arg) && !goja.IsNull(arg) {
 			nurIn = arg.String()
 		}
-		elem, pfad, aehnlich := findElementByName(k.root, k.walker, name, 10, nurIn, "Button")
+		erlaubeVorn := false
+		if arg := call.Argument(2); !goja.IsUndefined(arg) && !goja.IsNull(arg) {
+			obj := arg.ToObject(vm)
+			if v := obj.Get("yes"); v != nil && !goja.IsUndefined(v) {
+				erlaubeVorn = v.ToBoolean()
+			}
+		}
+		elem, pfad, aehnlich, fensterTitel, fensterPID := findElementByNameFull(k.root, k.walker, name, 10, nurIn, "Button")
 		if elem == nil {
 			hinweis := ""
 			if len(aehnlich) > 0 {
@@ -205,6 +212,13 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 			panic(vm.NewGoError(fmt.Errorf("dialog_druecken: kein Knopf %q%s", name, hinweis)))
 		}
 		defer elem.Release()
+		// Ein Fenster, das nicht vorn ist, wird fuer die Aktion hochgeholt.
+		// Das ist disruptiv und braucht eine ausdrueckliche Erlaubnis -
+		// dritter Parameter {yes:true}.
+		if !erlaubeVorn && !sameAsForeground(k.root, k.walker, fensterTitel, fensterPID) {
+			panic(vm.NewGoError(fmt.Errorf(
+				"dialog_druecken: %q is not in the foreground; acting would raise that window. Pass {yes:true} if you mean it.", name)))
+		}
 		k.log("drücke " + name + " bei " + pfad)
 		// Vorher den Zustand merken, damit danach nachgesehen werden kann, ob
 		// die Aktion gewirkt hat - dieselbe Kontrolle wie in der Kommandozeile.

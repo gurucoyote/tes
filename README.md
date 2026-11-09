@@ -230,3 +230,7 @@ Bestätigungspolitik für Aktionen, drei Stufen:
   bound   Drücken, Schließen, Vordergrundaktion nur mit --in oder in Dialogen
   locked  Namen mit Folge (speichern, löschen, senden, beenden) brauchen --yes
 Ablehnung: englischer Satz und Rückgabewert 3.
+
+Zusätzlich disruptive: Liegt das Zielfenster nicht im Vordergrund, holt UIA es
+für die Aktion nach vorn - das braucht --yes (Makro: {yes:true}).
+--check NAME zeigt vorher Stufe und Entscheidung, ohne zu handeln.

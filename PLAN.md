@@ -49,6 +49,9 @@ Erledigt: --patterns nennt die Muster eines Elements, --default ruft die
             genannten Fensters (--in) oder in einem Dialog
     locked  Namen mit Folge (speichern, löschen, senden, beenden, neu, nein,
             abbrechen) brauchen zusätzlich --yes
+    disruptive  jede Aktion, deren Zielfenster nicht vorn ist: UIA holt es
+            für die Aktion nach vorn, und das reißt den Blick weg. Braucht
+            --yes, in Makros {yes:true} als dritter Parameter.
   Ablehnung endet mit Rückgabewert 3 und einem englischen Satz, was fehlt.
   Code und Ausgabe dieser Stufe sind englisch (policy.go), die älteren Texte
   folgen mit chen-9vd.
@@ -59,7 +62,14 @@ Erledigt: --patterns nennt die Muster eines Elements, --default ruft die
     --press Zählen --in Hakenprobe   erlaubt, unbestätigt (Wirkung innen)
     --press Löschen --in ...     abgelehnt, stage locked
     --press Löschen --in ... --yes   erlaubt
-    --press OK (Dialog, ohne --in)    erlaubt, bestätigt, Fenster weg
+    --press OK (Dialog, ohne --in)    abgelehnt, weil nicht vorn (disruptive)
+    --press OK --yes                  erlaubt, bestätigt, Fenster weg
+    Vordergrundfenster (Terminal)     erlaubt ohne --yes
+    --check NAME [--in TITEL] zeigt die Stufe und die Entscheidung, ohne zu handeln
+
+  Gemessen wird die Fensteridentität über Titel und Prozess, nicht über das
+  Fensterhandles: bei Windows Terminal tragen Element und sichtbares Fenster
+  verschiedene Handles (belegt 09.11.2026).
 
   Die Probenskripte in scripts/windows-proben schreiben deutsche Knopfnamen
   mit echten Umlauten und brauchen dafür ein UTF-8-BOM, sonst liest

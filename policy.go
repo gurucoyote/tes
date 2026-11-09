@@ -29,6 +29,7 @@ const (
 	stageFree stage = iota
 	stageBound
 	stageLocked
+	stageDisruptive
 )
 
 func (s stage) String() string {
@@ -37,8 +38,10 @@ func (s stage) String() string {
 		return "free"
 	case stageBound:
 		return "bound"
+	case stageLocked:
+		return "locked"
 	}
-	return "locked"
+	return "disruptive"
 }
 
 // dangerousWords are matched against the element name, lower case, as a word
@@ -74,8 +77,20 @@ func isDangerousName(name string) bool {
 
 // permission decides whether an action may run. targetWindow is the title the
 // element was found in ("" when the search was not limited), inDialog tells
-// whether that window is a dialog.
-func permission(patternID int32, name, targetWindow string, inDialog bool, yes bool) (bool, stage, string) {
+// whether that window is a dialog, inFront whether its window is already the
+// foreground window.
+//
+// A window that is not in front is a hard stop: UIA raises it for the action,
+// which yanks the screen away from whatever the user is doing - even when the
+// guard puts the focus back afterwards.
+func permission(patternID int32, name, targetWindow string, inDialog bool, inFront bool, yes bool) (bool, stage, string) {
+	if !inFront {
+		if yes {
+			return true, stageDisruptive, ""
+		}
+		return false, stageDisruptive, fmt.Sprintf(
+			"refused: %q is not in the foreground window; acting would raise that window. Bring it forward yourself, or repeat with --yes.", name)
+	}
 	stufe := stageForPattern(patternID)
 	if isDangerousName(name) {
 		stufe = stageLocked
@@ -109,4 +124,43 @@ func targetInDialog(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 		}
 	}
 	return false
+}
+
+// sameAsForeground compares the owning window with the foreground window by
+// title and process, not by handle: a handle comparison lies for hosts such as
+// Windows Terminal, where the element and the visible window carry different
+// handles (seen 2026-11-09).
+func foregroundIdentity(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) (string, int32) {
+	fg := foregroundWindow()
+	titel, pid := "", int32(0)
+	if fg == 0 {
+		return titel, pid
+	}
+	scanWindows(root, walker, func(w winRef) bool {
+		if h, err := w.elem.Get_CurrentNativeWindowHandle(); err == nil && uintptr(h) == fg {
+			titel, pid = w.node.name, w.node.pid
+			return false
+		}
+		return true
+	})
+	return titel, pid
+}
+
+func sameAsForeground(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, title string, pid int32) bool {
+	if title == "" {
+		return false
+	}
+	fg := foregroundWindow()
+	if fg == 0 {
+		return false
+	}
+	found := false
+	scanWindows(root, walker, func(w winRef) bool {
+		if h, err := w.elem.Get_CurrentNativeWindowHandle(); err == nil && uintptr(h) == fg {
+			found = w.node.name == title && w.node.pid == pid
+			return false
+		}
+		return true
+	})
+	return found
 }

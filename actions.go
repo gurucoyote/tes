@@ -126,11 +126,22 @@ func withFocusGuard(tun func() error) error {
 // jede Art. Wird nichts gefunden, kommen ähnliche Namen als Hinweis zurück.
 func findElementByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, maxDepth int, nurIn string, kind string) (*wa.IUIAutomationElement, string, []string) {
+	elem, pfad, aehnlich, _, _ := findElementByNameFull(root, walker, name, maxDepth, nurIn, kind)
+	return elem, pfad, aehnlich
+}
+
+// findElementByNameFull liefert zusaetzlich das Fensterhandles des Fundorts.
+// Damit laesst sich vorher sagen, ob eine Aktion das Fenster nach vorn holen
+// wuerde - das ist disruptiv und braucht eine ausdrueckliche Erlaubnis.
+func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	name string, maxDepth int, nurIn string, kind string) (*wa.IUIAutomationElement, string, []string, string, int32) {
 	want := strings.ToLower(strings.TrimSpace(name))
 	nurIn = strings.ToLower(strings.TrimSpace(nurIn))
 	var treffer *wa.IUIAutomationElement
 	var pfadText string
 	var aehnlich []string
+	var fensterTitel string
+	var fensterPID int32
 
 	scanWindows(root, walker, func(w winRef) bool {
 		if treffer != nil {
@@ -157,6 +168,7 @@ func findElementByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 						child.AddRef()
 						treffer = child
 						pfadText = w.header() + " " + weg
+						fensterTitel, fensterPID = w.node.name, w.node.pid
 						return false
 					}
 					if kand != "" && strings.Contains(kand, want) && len(aehnlich) < 5 {
@@ -178,7 +190,7 @@ func findElementByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 		walk(w.elem, 1, "")
 		return true
 	})
-	return treffer, pfadText, aehnlich
+	return treffer, pfadText, aehnlich, fensterTitel, fensterPID
 }
 
 // handleAction ist der gemeinsame Ablauf für alle Element-Aktionen.
@@ -189,7 +201,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 		fmt.Printf("Bitte einen Namen angeben, etwa: --%s OK\n", wort)
 		return
 	}
-	elem, pfad, aehnlich := findElementByName(root, walker, name, maxDepth, nurIn, kind)
+	elem, pfad, aehnlich, fensterTitel, fensterPID := findElementByNameFull(root, walker, name, maxDepth, nurIn, kind)
 	if elem == nil {
 		if nurIn != "" {
 			fmt.Printf("Kein %s mit %q in Fenstern, die %q enthalten.\n", wort, name, nurIn)
@@ -203,7 +215,8 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	}
 	nd, _ := cachedNode(elem)
 	fmt.Printf("Gefunden: %s %q\n  bei: %s\n", nd.kind, nd.name, pfad)
-	allowed, stufe, grund := permission(patternID, nd.name, nurIn, targetInDialog(root, walker, pfad), yes)
+	inFront := sameAsForeground(root, walker, fensterTitel, fensterPID)
+	allowed, stufe, grund := permission(patternID, nd.name, nurIn, targetInDialog(root, walker, pfad), inFront, yes)
 	if !allowed {
 		fmt.Println(grund)
 		elem.Release()
@@ -301,6 +314,32 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		return
 	}
 	fmt.Println("Kontrolle: unbestätigt - Fenster noch da. Nachfragedialog prüfen.")
+}
+
+// modeCheck sagt vorher, was die Politik zu einer Aktion sagen wuerde -
+// ohne zu handeln. Ausgabe englisch wie die uebrige Politik.
+func modeCheck(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	name string, maxDepth int, nurIn string, yes bool) {
+	elem, pfad, _, fensterTitel, fensterPID := findElementByNameFull(root, walker, name, maxDepth, nurIn, "Button")
+	if elem == nil {
+		fmt.Printf("not found: %q\n", name)
+		os.Exit(1)
+	}
+	defer elem.Release()
+	nd, _ := cachedNode(elem)
+	inFront := sameAsForeground(root, walker, fensterTitel, fensterPID)
+	allowed, stufe, grund := permission(UIA_InvokePatternId, nd.name, nurIn,
+		targetInDialog(root, walker, pfad), inFront, yes)
+	fmt.Printf("found: %s %q\n  at: %s\n", nd.kind, nd.name, pfad)
+	fgTitel, fgPID := foregroundIdentity(root, walker)
+	fmt.Printf("window in front: %v (target %q pid=%d, foreground %q pid=%d)\n", inFront, fensterTitel, fensterPID, fgTitel, fgPID)
+	fmt.Printf("policy: stage %s\n", stufe)
+	if allowed {
+		fmt.Println("decision: allowed")
+		return
+	}
+	fmt.Println("decision: refused -", grund)
+	os.Exit(3)
 }
 
 // musterTabelle ordnet die Kennungen den Namen zu, wie sie in der IDL stehen.
