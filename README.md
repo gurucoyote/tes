@@ -23,6 +23,9 @@ geprüft.
     ./chen32.exe "Notepad" 6 25       # Baum per Titelteil, Tiefe 6, 25 s
     ./chen32.exe --notifications      # Dialoge, Tooltips, Toasts, Popups
     ./chen32.exe --find "Datei"       # Element mit diesem Namen suchen
+    ./chen32.exe --excel              # laufende Excel-Mappe: aktive Zelle und Format
+    ./chen32.exe --press OK           # Knopf mit genau diesem Namen drücken
+    ./chen32.exe --press OK --dry-run # nur zeigen, was getroffen würde
 
 Wichtig: die 64-Bit-Fassung (GOARCH=amd64) wird auf diesem Rechner vom Virenschutz
 (Securepoint Antivirus Pro) blockiert - sie startet nicht, WSL meldet "Invalid argument",
