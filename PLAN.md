@@ -53,6 +53,10 @@ Testfälle
      "Nein" auf "Möchten Sie eine neue Instanz von Excel starten?" wurde
      gedrueckt, Fokus kam zurueck (0xa0b68 vorher wie nachher)
   3. Fall GuardX nachstellen: Fenster ohne Schaltfläche über WindowPattern.Close
+     - bestanden am 09.11.2026 mit scripts/windows-proben/randlos.ps1: ein
+     WinForms-Fenster ohne Rand, ohne Titelleiste und ohne Knopf im Baum.
+     chen --close "Probe ohne Rand" schloss es ueber WindowPattern.Close,
+     Kontrolle: bestätigt - Fenster weg: Probe ohne Rand.
 
 ## Stufe 2 - Dialogbericht
 
