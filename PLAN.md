@@ -1,0 +1,124 @@
+# Ausbauplan chen
+
+Stand: 9. November 2026. Die Reihenfolge folgt dem Nutzen, nicht der Technik.
+Getestet wird durchgehend an der Timeline-Datei des Bazaarat-Projekts
+(/root/ebenezer/TimelineBazaaratNEU-editiert.xlsx), lokal geöffnet als Kopie
+unter C:\temp\chen-test, weil Excel Dateien von Netzwerkpfaden in die
+geschützte Ansicht legt.
+
+Grundregel für alles Folgende: chen liest und handelt nur, was ihm ausdrücklich
+genannt wird. Es klickt nicht nach Koordinaten, es fotografiert nicht, und es
+nimmt keinen Fokus, ohne ihn zurückzugeben.
+
+## Stufe 1 - Aktionen (begonnen)
+
+Ziel: der kleinste Satz von Handlungen, der die Fälle aus dem Alltag abdeckt.
+
+Erledigt am 09.11.2026
+  --press NAME    Knopf drücken, nur bei genau passendem Namen
+  --dry-run       zeigt vorher, was getroffen würde
+  Fokuswächter    merkt das Vordergrundfenster und gibt es zurück; belegt am
+                  eigenen Testdialog (Vordergrund blieb Terminal)
+  Eingebettete Dialoge werden in --notifications erkannt (NUIDialog)
+
+Offen
+  Mehr Muster: ValuePattern (Text schreiben), TogglePattern (Haken),
+  SelectionItemPattern (Eintrag wählen), ExpandCollapsePattern (aufklappen),
+  WindowPattern.Close (Fenster schließen)
+  Zielbindung: --press nur innerhalb eines genannten Fensters oder Dialogs,
+  damit ein gleichnamiger Knopf anderswo nicht getroffen wird
+  Bestätigungspolitik: welche Muster dürfen ohne Rückfrage, welche nicht
+  Rückmeldung: nach dem Drücken prüfen, ob die erwartete Änderung eingetreten
+  ist (Dialog weg, Zelle anders), statt Erfolg anzunehmen
+
+Testfälle
+  1. Testdialog (PowerShell-MessageBox) mit OK schließen - bestanden
+  2. Excel-Dialog mit NetUIButton (Office-Dialog) - offen, Fokusverhalten
+     ist dort anders als beim klassischen Dialog
+  3. Fall GuardX nachstellen: Fenster ohne Schaltfläche über WindowPattern.Close
+
+## Stufe 2 - Dialogbericht
+
+Ziel: ein Bericht je offenem Dialog, den ein Mensch oder ein Agent in zwei
+Sätzen versteht. Das ist der größte praktische Gewinn für den Screenreader.
+
+Befehl
+  chen32.exe --report [--json]
+
+Inhalt je Dialog
+  Titel, Prozess mit Pfad, Fensterklasse
+  alle Texte in Lesereihenfolge
+  alle Knöpfe mit Namen und Rolle
+  welcher Knopf der Vorgabeknopf ist
+  ob er eingebettet ist (Office) oder ein eigenes Fenster
+
+Offen
+  Vorgabeknopf erkennen (IsDefault-Attribut, Rückfall: Name OK/Ja)
+  Lesereihenfolge statt Baumreihenfolge
+  JSON-Ausgabe für den Agenten, Klartext für Martin
+
+Querschnitt dazu: Ereignisstrom in eine Datei (--watch --sink PFAD), damit
+Dialoge nicht gesucht, sondern gemeldet werden. Das ist die Grundlage für die
+Zusammenarbeit wie in geteilten tmux-Sitzungen.
+
+## Stufe 3 - Schriftformat aus dem TextPattern
+
+Ziel: "ist diese Zeile richtig formatiert?" für Word, Browser und alles, was
+ein TextPattern anbietet.
+
+Befehl
+  chen32.exe --attrs [--pick N] [--range start:ende]
+
+Umsetzung wie bei NVDA: alle benötigten Attribut-IDs vorher sammeln und in
+einem Aufruf holen (GetAttributeValues), nicht einzeln fragen. Attribute:
+Schriftname, Größe, Gewicht (fett ab 700), kursiv, Unterstreichung,
+Durchstreichung, hoch/tiefgestellt, Einzüge, Ausrichtung.
+
+Testfälle
+  1. Word-Dokument mit gemischt formatierten Absätzen
+  2. Notiz in Notepad (RichEdit) als Gegenprobe
+  3. Browserabsatz mit fettem Wort
+
+## Stufe 4 - Excel live, über die aktive Zelle hinaus
+
+Ziel: der zweite Kontrollweg zu ebenezer, für den ungespeicherten Stand.
+
+Erledigt am 09.11.2026
+  --excel liest Mappe, Blatt, aktive Zelle, Inhalt, Zahlenformat, Ausrichtung,
+  Schrift, Füllung und den Gespeichert-Zustand über das Gitterfenster EXCEL7
+  und das native Objektmodell - aus der 32-Bit-Binary.
+
+Offen
+  Bereich lesen (--excel-range A1:H20) für ganze Zeilen und Spalten
+  Blattliste und benannte Bereiche
+  Abgleich mit ebenezer: chen liest die Anzeige, ebenezer die Datei, chen
+  meldet Abweichungen (ungespeicherte Änderungen, Formatdifferenzen)
+  Word über denselben Weg (winword.py zeigt, dass es geht)
+
+Testfälle
+  1. Zelle mit Sonderformat (Datum, Währung, Prozent)
+  2. fette Kopfzeile gegen normale Zeile
+  3. Änderung eintragen, nicht speichern, chen liest den neuen Stand und
+     ebenezer liest den alten - die Abweichung muss sichtbar werden
+
+## Stufe 5 - Makros mit goja
+
+Ziel: Abläufe mit Bedingungen und Fehlerbehandlung, ohne Modellrunde dazwischen.
+
+Bauform: wie in ebenezer, nicht neu erfunden. Ein Aktionsregister mit
+Metadaten, jede Aktion eine Funktion in JavaScript. Regeln aus der gemeinsamen
+Anleitung im Skill (roderik-goja-automation, references/extending-macro-engine):
+  Laufzeit nicht threadsicher, Ereignisse puffern, JS nur in der Hauptschleife
+  LockOSThread vor jeder COM-Initialisierung
+  Zeitlimit je Schritt, kein Dateisystem, keine Shell in der Sandbox
+  Fehlerbehandlung im Makro, nicht im Go-Teil
+
+Erstes Makro: dialog-aufraeumen.js - offene Dialoge melden, den harmlosen
+wegdrücken, den Rest stehen lassen und berichten.
+
+## Was bewusst nicht gebaut wird
+
+  Klicken nach Koordinaten
+  Screenshots als Grundlage
+  Eigene Prüflogik für xlsx (das ist ebenezers Aufgabe)
+  Zweite Makro-Engine mit eigenem Regelwerk

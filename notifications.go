@@ -204,6 +204,43 @@ func dumpCompact(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	walk(e, 1)
 }
 
+// embeddedDialog sucht in einem Fenster ein eingebettetes Dialogfenster.
+func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	maxDepth int) *wa.IUIAutomationElement {
+	var treffer *wa.IUIAutomationElement
+	var walk func(x *wa.IUIAutomationElement, depth int) bool
+	walk = func(x *wa.IUIAutomationElement, depth int) bool {
+		if depth > maxDepth || treffer != nil {
+			return false
+		}
+		child, err := walker.GetFirstChildElement(x)
+		if err != nil || child == nil {
+			return true
+		}
+		for {
+			nd, _ := cachedNode(child)
+			if nd.class == "NUIDialog" || nd.class == "NetUINetUIDialog" {
+				child.AddRef()
+				treffer = child
+				child.Release()
+				return false
+			}
+			if !walk(child, depth+1) {
+				child.Release()
+				return false
+			}
+			next, err := walker.GetNextSiblingElement(child)
+			child.Release()
+			if err != nil || next == nil {
+				return true
+			}
+			child = next
+		}
+	}
+	walk(e, 1)
+	return treffer
+}
+
 // modeNotifications listet alle Kandidaten (Dialog, Tooltip, Toast, Popup) mit
 // Inhalt. Das ist der Teil, den NVDA nicht oder nur mit Fokus erreicht.
 func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
@@ -225,6 +262,27 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 			return time.Now().After(deadline)
 		}, "    ")
 		fmt.Println()
+		return true
+	})
+	// Zweiter Durchgang: Office und ähnliche Programme setzen ihre Dialoge
+	// nicht als eigenes Fenster in die Liste, sondern als Kindfenster mitten
+	// im Programmfenster. Klasse NUIDialog, belegt am 09.11.2026 an Excel.
+	scanWindows(root, walker, func(w winRef) bool {
+		if time.Now().After(deadline) {
+			return false
+		}
+		e := embeddedDialog(w.elem, walker, 4)
+		if e == nil {
+			return true
+		}
+		gefunden++
+		nd, _ := cachedNode(e)
+		fmt.Printf("[%d] Eingebetteter Dialog  %s  {%s}\n", w.index, nd.name, nd.class)
+		dumpCompact(e, walker, maxDepth, func() bool {
+			return time.Now().After(deadline)
+		}, "    ")
+		fmt.Println()
+		e.Release()
 		return true
 	})
 	if gefunden == 0 {
