@@ -345,7 +345,13 @@ func main() {
 		modeDefault(root, walker, args[1], dry, 14, nurIn)
 		return
 	case "--word":
-		modeWord(root, walker)
+		jsonAus := false
+		for _, a := range args[1:] {
+			if a == "--json" {
+				jsonAus = true
+			}
+		}
+		modeWord(root, walker, jsonAus)
 		return
 	case "--attrs":
 		titel, index := "", 0
@@ -364,7 +370,13 @@ func main() {
 			fmt.Println("Nutzung: chen32.exe --makro skript.js")
 			os.Exit(1)
 		}
-		modeMakro(root, walker, args[1])
+		jsonAus := false
+		for _, a := range args[2:] {
+			if a == "--json" {
+				jsonAus = true
+			}
+		}
+		modeMakro(root, walker, args[1], jsonAus)
 		return
 	case "--report":
 		tiefe, sekunden := intArg(args, 1, 8), intArg(args, 2, 20)

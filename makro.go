@@ -377,7 +377,7 @@ func fettVon(c *ole.IDispatch) bool {
 }
 
 // modeMakro fuehrt eine Makrodatei aus.
-func modeMakro(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, pfad string) {
+func modeMakro(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, pfad string, jsonAus bool) {
 	roh, err := os.ReadFile(pfad)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Makro nicht lesbar:", err)
@@ -391,7 +391,26 @@ func modeMakro(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 			fmt.Println(text)
 		},
 	}
-	_, err = starteMakro(string(roh), pfad, k, 60*time.Second)
+	if jsonAus {
+		// Im JSON-Betrieb sammelt das Makro still, damit stdout reines JSON
+		// bleibt; log() landet im Ergebnis.
+		k.geloggt = func(string) {}
+	}
+	logs, err := starteMakro(string(roh), pfad, k, 60*time.Second)
+	if jsonAus {
+		if logs == nil {
+			logs = []string{}
+		}
+		ergebnis := map[string]interface{}{"makro": pfad, "logs": logs}
+		if err != nil {
+			ergebnis["fehler"] = err.Error()
+		}
+		schreibeJSON(ergebnis)
+		if err != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

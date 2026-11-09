@@ -229,7 +229,13 @@ Belegt an einem Testdialog (MessageBox "Fokusprobe"):
   druecke OK bei [8] Dialog Fokusprobe pid=3292 {#32770} /Button
   gedrueckt, Dialoge danach: 0
 
-Noch offen: Ausgabe als JSON neben der Textausgabe.
+Nachgezogen am 09.11.2026: --json neben der Textausgabe.
+  --word --json       Dokument, Absatz, Schrift als ein Objekt
+  --makro X --json    { "makro": ..., "logs": [...], "fehler": ... }
+Im JSON-Betrieb sammelt das Makro still, damit stdout reines JSON bleibt;
+Fehler stehen im Feld fehler und der Rueckgabewert ist 1.
+
+Damit ist Stufe 5 abgeschlossen: Record-basierte Ausgabe fuer Skripte steht.
 
 Ziel: Abläufe mit Bedingungen und Fehlerbehandlung, ohne Modellrunde dazwischen.
 

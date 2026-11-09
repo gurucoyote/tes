@@ -78,49 +78,99 @@ func absatzAmCursor(app *ole.IDispatch) string {
 	return strings.TrimRight(prop(bereich, "Text"), "\r\a\n")
 }
 
+// wordBefund ist die Ausgabe von --word in der Maschinenform.
+type wordBefund struct {
+	Weg         string         `json:"weg"`
+	Dokument    string         `json:"dokument"`
+	Pfad        string         `json:"pfad"`
+	Gespeichert bool           `json:"gespeichert"`
+	Absatz      string         `json:"absatz"`
+	Schrift     *schriftBefund `json:"schrift,omitempty"`
+}
+
+type schriftBefund struct {
+	Name          string `json:"name"`
+	Groesse       string `json:"groesse"`
+	Fett          bool   `json:"fett"`
+	Kursiv        bool   `json:"kursiv"`
+	Unterstrichen string `json:"unterstrichen"`
+	Farbe         string `json:"farbe"`
+	Ausrichtung   string `json:"ausrichtung"`
+}
+
 // modeWord liest die laufende Word-Anwendung: Dokument, Absatz am Cursor und
-// dessen Schriftformat.
-func modeWord(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) {
+// dessen Schriftformat. jsonAus true liefert dieselben Angaben als JSON.
+func modeWord(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, jsonAus bool) {
 	app, weg, err := wordAnwendung(root, walker)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Word nicht erreichbar:", err)
 		return
 	}
-	fmt.Println("Anwendung erreicht über:", weg)
-	fmt.Println()
+	befund := wordBefund{Weg: weg}
 	doc := sub(app, "ActiveDocument")
 	if doc == nil {
+		if jsonAus {
+			schreibeJSON(befund)
+			return
+		}
 		fmt.Println("Kein Dokument offen.")
 		return
 	}
-	fmt.Printf("Dokument: %s\n", prop(doc, "Name"))
-	fmt.Printf("Pfad:     %s\n", prop(doc, "FullName"))
-	fmt.Printf("Geändert: gespeichert=%s\n", prop(doc, "Saved"))
+	befund.Dokument = prop(doc, "Name")
+	befund.Pfad = prop(doc, "FullName")
+	befund.Gespeichert = prop(doc, "Saved") == "ja"
+	befund.Absatz = absatzAmCursor(app)
 
-	absatz := absatzAmCursor(app)
-	if absatz == "" {
+	if sel := sub(app, "Selection"); sel != nil {
+		if schrift := sub(sel, "Font"); schrift != nil {
+			befund.Schrift = &schriftBefund{
+				Name:          prop(schrift, "Name"),
+				Groesse:       prop(schrift, "Size"),
+				Fett:          jaNein(prop(schrift, "Bold")) == "ja",
+				Kursiv:        jaNein(prop(schrift, "Italic")) == "ja",
+				Unterstrichen: unterstreichung(prop(schrift, "Underline")),
+				Farbe:         farbeAusZahl(prop(schrift, "Color")),
+			}
+			if p := sub(sel, "ParagraphFormat"); p != nil {
+				befund.Schrift.Ausrichtung = ausrichtung(prop(p, "Alignment"))
+			}
+		}
+	}
+
+	if jsonAus {
+		schreibeJSON(befund)
+		return
+	}
+	fmt.Println("Anwendung erreicht über:", weg)
+	fmt.Println()
+	fmt.Printf("Dokument: %s\n", befund.Dokument)
+	fmt.Printf("Pfad:     %s\n", befund.Pfad)
+	fmt.Printf("Geändert: gespeichert=%s\n", jaNein(prop(doc, "Saved")))
+	if befund.Absatz == "" {
 		fmt.Println("Absatz am Cursor ist leer.")
 		return
 	}
-	fmt.Printf("Absatz:   %q\n", kuerzen(absatz, 160))
-
-	sel := sub(app, "Selection")
-	if sel == nil {
+	fmt.Printf("Absatz:   %q\n", kuerzen(befund.Absatz, 160))
+	sch := befund.Schrift
+	if sch == nil {
 		return
 	}
-	schrift := sub(sel, "Font")
-	if schrift != nil {
-		fmt.Println("Schrift:")
-		fmt.Printf("  %-16s %s\n", "Name:", prop(schrift, "Name"))
-		fmt.Printf("  %-16s %s pt\n", "Größe:", prop(schrift, "Size"))
-		fmt.Printf("  %-16s %s\n", "fett:", jaNein(prop(schrift, "Bold")))
-		fmt.Printf("  %-16s %s\n", "kursiv:", jaNein(prop(schrift, "Italic")))
-		fmt.Printf("  %-16s %s\n", "unterstrichen:", unterstreichung(prop(schrift, "Underline")))
-		fmt.Printf("  %-16s %s\n", "Farbe:", farbeAusZahl(prop(schrift, "Color")))
+	fmt.Println("Schrift:")
+	fmt.Printf("  %-16s %s\n", "Name:", sch.Name)
+	fmt.Printf("  %-16s %s pt\n", "Größe:", sch.Groesse)
+	fmt.Printf("  %-16s %s\n", "fett:", jaNeinBool(sch.Fett))
+	fmt.Printf("  %-16s %s\n", "kursiv:", jaNeinBool(sch.Kursiv))
+	fmt.Printf("  %-16s %s\n", "unterstrichen:", sch.Unterstrichen)
+	fmt.Printf("  %-16s %s\n", "Farbe:", sch.Farbe)
+	fmt.Printf("  %-16s %s\n", "Ausrichtung:", sch.Ausrichtung)
+}
+
+// jaNeinBool ist die Gegenrichtung von jaNein fuer die Textausgabe.
+func jaNeinBool(w bool) string {
+	if w {
+		return "ja"
 	}
-	if p := sub(sel, "ParagraphFormat"); p != nil {
-		fmt.Printf("  %-16s %s\n", "Ausrichtung:", ausrichtung(prop(p, "Alignment")))
-	}
+	return "nein"
 }
 
 // jaNein uebersetzt Words Wahrheitswerte. Word liefert -1 fuer wahr, nicht 1.
