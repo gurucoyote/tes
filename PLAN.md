@@ -165,14 +165,16 @@ einen definierten Namen (Excel loest ihn selbst auf); --excel --names nennt die
 Anzahl. Die einzelne Namensliste ist ueber spaete Bindung nicht erreichbar
 ("Mitglied nicht gefunden"), das steht als Grenze im Code.
 
-Word-Weg, Stand 09.11.2026: --word erreicht die laufende Anwendung ueber das
-Dokumentfenster (_WwG) und liest Dokumentname, Pfad und Gespeichert-Zustand.
-Absatz und Schrift bleiben leer: Range und Selection liefern ueber diesen Weg
-noch nichts. Der Weg ueber die laufende Objekttabelle stuerzt aus der
-32-Bit-Binary ab (0xc0000005 in getIDsOfName), deshalb der Fensterweg.
+Word-Weg, fertig am 09.11.2026: --word erreicht Word ueber das Dokumentfenster
+(_WwG) und liest Dokumentname, Pfad, Gespeichert-Zustand, den Absatz am Cursor
+und dessen Schrift (Name, Groesse, fett, kursiv, unterstrichen, Farbe,
+Ausrichtung). Zwei Fallen: Range und Selection direkt liefern nichts, der Weg
+geht ueber Paragraphs.First; die Absatzliste hat wie die Excel-Namensliste
+kein benanntes Item-Mitglied. GetActiveObject stuerzt aus der 32-Bit-Binary ab
+(0xc0000005), deshalb der Fensterweg.
 
 Offen
-  Word: Absatztext und Schriftformat (Range/Selection liefern nichts)
+  (nichts)
   Formate im Vergleichsskript mitvergleichen (Zahlenformat, fett, Farbe)
   --find findet keine Zellinhalte: Excel legt Zellen nicht als benannte
   Elemente in den Baum. Für Zellen gilt --excel.

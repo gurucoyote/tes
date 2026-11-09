@@ -13,7 +13,6 @@ import (
 	"unsafe"
 
 	"github.com/go-ole/go-ole"
-	"github.com/go-ole/go-ole/oleutil"
 	wa "github.com/hnakamur/w32uiautomation"
 )
 
@@ -56,10 +55,11 @@ func absatzAmCursor(app *ole.IDispatch) string {
 	if sel == nil {
 		return ""
 	}
+	// .First statt .Item(1): die Absatzliste hat ueber spaete Bindung kein
+	// benanntes Item-Mitglied (wie die Excel-Namensliste), die Eigenschaft
+	// First dagegen liefert (belegt am 09.11.2026).
 	absatz := sub(sel, "Paragraphs")
 	if absatz == nil {
-		// Manche Word-Versionen liefern die Absatzliste nicht direkt an der
-		// Auswahl, sondern erst an ihrem Bereich.
 		if bereich := sub(sel, "Range"); bereich != nil {
 			absatz = sub(bereich, "Paragraphs")
 		}
@@ -67,11 +67,7 @@ func absatzAmCursor(app *ole.IDispatch) string {
 	if absatz == nil {
 		return ""
 	}
-	v, err := oleutil.GetProperty(absatz, "Item", int32(1))
-	if err != nil || v == nil {
-		return ""
-	}
-	p := v.ToIDispatch()
+	p := sub(absatz, "First")
 	if p == nil {
 		return ""
 	}
@@ -79,8 +75,7 @@ func absatzAmCursor(app *ole.IDispatch) string {
 	if bereich == nil {
 		return ""
 	}
-	text := prop(bereich, "Text")
-	return strings.TrimRight(text, "\r\a\n")
+	return strings.TrimRight(prop(bereich, "Text"), "\r\a\n")
 }
 
 // modeWord liest die laufende Word-Anwendung: Dokument, Absatz am Cursor und
@@ -102,25 +97,12 @@ func modeWord(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker)
 	fmt.Printf("Pfad:     %s\n", prop(doc, "FullName"))
 	fmt.Printf("Geändert: gespeichert=%s\n", prop(doc, "Saved"))
 
-	// Kontrollblick: der Anfang des Dokumenttextes. Bleibt er leer, stimmt
-	// etwas am Weg zum Text, nicht am Absatz.
-	if r := sub(doc, "Range"); r != nil {
-		anfang := prop(r, "Text")
-		if len(anfang) > 60 {
-			anfang = anfang[:60] + "..."
-		}
-		fmt.Printf("Dokumentanfang: %q\n", anfang)
-	}
-
 	absatz := absatzAmCursor(app)
 	if absatz == "" {
 		fmt.Println("Absatz am Cursor ist leer.")
 		return
 	}
-	if len(absatz) > 120 {
-		absatz = absatz[:120] + "..."
-	}
-	fmt.Printf("Absatz:   %q\n", absatz)
+	fmt.Printf("Absatz:   %q\n", kuerzen(absatz, 160))
 
 	sel := sub(app, "Selection")
 	if sel == nil {
@@ -131,14 +113,36 @@ func modeWord(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker)
 		fmt.Println("Schrift:")
 		fmt.Printf("  %-16s %s\n", "Name:", prop(schrift, "Name"))
 		fmt.Printf("  %-16s %s pt\n", "Größe:", prop(schrift, "Size"))
-		fmt.Printf("  %-16s %s\n", "fett:", prop(schrift, "Bold"))
-		fmt.Printf("  %-16s %s\n", "kursiv:", prop(schrift, "Italic"))
+		fmt.Printf("  %-16s %s\n", "fett:", jaNein(prop(schrift, "Bold")))
+		fmt.Printf("  %-16s %s\n", "kursiv:", jaNein(prop(schrift, "Italic")))
 		fmt.Printf("  %-16s %s\n", "unterstrichen:", unterstreichung(prop(schrift, "Underline")))
 		fmt.Printf("  %-16s %s\n", "Farbe:", farbeAusZahl(prop(schrift, "Color")))
 	}
 	if p := sub(sel, "ParagraphFormat"); p != nil {
 		fmt.Printf("  %-16s %s\n", "Ausrichtung:", ausrichtung(prop(p, "Alignment")))
 	}
+}
+
+// jaNein uebersetzt Words Wahrheitswerte. Word liefert -1 fuer wahr, nicht 1.
+func jaNein(wert string) string {
+	switch wert {
+	case "-1", "1", "true":
+		return "ja"
+	case "0", "false", "":
+		return "nein"
+	}
+	return wert
+}
+
+// kuerzen schneidet lange Texte fuer die Ausgabe ab und macht die weichen
+// Zeilenumbrueche von Word lesbar.
+func kuerzen(text string, laenge int) string {
+	text = strings.ReplaceAll(text, "\v", " / ")
+	text = strings.ReplaceAll(text, "\r", " ")
+	if len(text) <= laenge {
+		return text
+	}
+	return text[:laenge] + "..."
 }
 
 // unterstreichung uebersetzt den Zahlenwert von Font.Underline. 0 ist keine,
