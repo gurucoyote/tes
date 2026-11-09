@@ -236,17 +236,19 @@ func main() {
 		modeFocused(auto, root, walker)
 		return
 	case "--excel":
-		bereich, blaetter := "", false
+		bereich, blaetter, jsonAus := "", false, false
 		for i := 1; i < len(args); i++ {
 			switch {
 			case args[i] == "--sheets":
 				blaetter = true
+			case args[i] == "--json":
+				jsonAus = true
 			case args[i] == "--range" && i+1 < len(args):
 				bereich = args[i+1]
 				i++
 			}
 		}
-		modeExcel(root, walker, bereich, blaetter)
+		modeExcel(root, walker, bereich, blaetter, jsonAus)
 		return
 	case "--notifications":
 		depth, seconds := intArg(args, 1, 10), intArg(args, 2, 20)

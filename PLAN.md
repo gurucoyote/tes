@@ -115,10 +115,17 @@ Erledigt am 09.11.2026
   Zahlenformat und fett. Grenze 200 Zellen, damit die Laufzeit berechenbar
   bleibt. Getestet an der Testkopie: ein Blatt, benutzter Bereich A1:AMJ1373.
 
+Erledigt am 09.11.2026: der Abgleich als scripts/vergleich.sh BEREICH [DATEI].
+chen liefert --excel --range --json, ebenezer liest dieselben Adressen über ein
+Makro, verglichen werden die Anzeigetexte je Zelle. Belegt in beide
+Richtungen: unverändert "stimmen überein", nach einer Änderung an der Datei
+"A1 Schirm: Eiji, A, N / Datei: Geaendert um 20 Uhr".
+
 Offen
   benannte Bereiche (Namen statt A1:D4)
-  Abgleich mit ebenezer: chen liest die Anzeige, ebenezer die Datei, chen
-  meldet Abweichungen (ungespeicherte Änderungen, Formatdifferenzen)
+  Formate mitvergleichen (Zahlenformat, fett), nicht nur Anzeigetexte
+  der Fall "in Excel getippt, nicht gespeichert": gleicher Mechanismus, aber
+  noch nicht mit einer echten Eingabe geprüft
   Word über denselben Weg (winword.py zeigt, dass es geht)
 
 Testfälle

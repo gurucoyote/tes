@@ -8,7 +8,9 @@ package main
 // stelle der laufenden Anwendung, danach späte Bindung über die Objektnamen.
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -135,23 +137,47 @@ func sub(disp *ole.IDispatch, name string) *ole.IDispatch {
 // zellenBereich liest einen Bereich Zelle für Zelle. Ganze Blätter wären über
 // das Objektmodell schneller, aber Zelle für Zelle bleibt bei kleinen Bereichen
 // berechenbar und liefert je Zelle Anzeige und Format.
-func zellenBereich(sheet *ole.IDispatch, bereich string, maxZellen int) {
+type zellWert struct {
+	Adresse string `json:"adresse"`
+	Text    string `json:"text"`
+	Format  string `json:"zahlenformat"`
+	Fett    bool   `json:"fett"`
+}
+
+type bereichDaten struct {
+	Mappe       string     `json:"mappe"`
+	Pfad        string     `json:"pfad"`
+	Blatt       string     `json:"blatt"`
+	Gespeichert bool       `json:"gespeichert"`
+	Bereich     string     `json:"bereich"`
+	Zellen      []zellWert `json:"zellen"`
+}
+
+func zellenBereich(sheet *ole.IDispatch, bereich string, maxZellen int, sammeln []zellWert) []zellWert {
+	return zellenBereichLeise(sheet, bereich, maxZellen, sammeln, false)
+}
+
+// zellenBereichLeise sammelt die Zellen; bei json=true ohne Ausgabe je Zelle,
+// damit stdout reines JSON bleibt.
+func zellenBereichLeise(sheet *ole.IDispatch, bereich string, maxZellen int, sammeln []zellWert, jsonAus bool) []zellWert {
 	v, err := oleutil.GetProperty(sheet, "Range", bereich)
 	if err != nil || v == nil {
 		fmt.Println("Bereich nicht lesbar:", bereich)
-		return
+		return sammeln
 	}
 	r := v.ToIDispatch()
 	if r == nil {
 		fmt.Println("Bereich nicht lesbar:", bereich)
-		return
+		return sammeln
 	}
 	zeilen := propZahl(r, "Rows", "Count")
 	spalten := propZahl(r, "Columns", "Count")
-	fmt.Printf("Bereich %s: %d Zeilen, %d Spalten\n", bereich, zeilen, spalten)
+	if !jsonAus {
+		fmt.Printf("Bereich %s: %d Zeilen, %d Spalten\n", bereich, zeilen, spalten)
+	}
 	if zeilen*spalten > maxZellen {
 		fmt.Printf("Zu groß (%d Zellen), Grenze ist %d. Bitte kleiner wählen.\n", zeilen*spalten, maxZellen)
-		return
+		return sammeln
 	}
 	for i := 1; i <= zeilen; i++ {
 		for j := 1; j <= spalten; j++ {
@@ -165,15 +191,28 @@ func zellenBereich(sheet *ole.IDispatch, bereich string, maxZellen int) {
 			}
 			text := prop(c, "Text")
 			format := prop(c, "NumberFormat")
-			fett := ""
+			istFett := false
 			if f := sub(c, "Font"); f != nil {
 				if prop(f, "Bold") == "ja" {
-					fett = "  fett"
+					istFett = true
 				}
 			}
-			fmt.Printf("  %s:%d  %q  %s%s\n", spalteName(j), i, text, format, fett)
+			if !jsonAus {
+				fett := ""
+				if istFett {
+					fett = "  fett"
+				}
+				fmt.Printf("  %s  %q  %s%s\n", fmt.Sprintf("%s:%d", spalteName(j), i), text, format, fett)
+			}
+			sammeln = append(sammeln, zellWert{
+				Adresse: fmt.Sprintf("%s%d", spalteName(j), i),
+				Text:    text,
+				Format:  format,
+				Fett:    istFett,
+			})
 		}
 	}
+	return sammeln
 }
 
 // spalteName macht aus 1 ein A, aus 27 ein AA.
@@ -249,25 +288,30 @@ func blaetterListe(app *ole.IDispatch) {
 // modeExcel liest die laufende Excel-Anwendung: aktive Zelle, Blätter oder
 // einen genannten Bereich.
 func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	bereich string, blaetter bool) {
+	bereich string, blaetter bool, jsonAus bool) {
 	hwnd := findWindowByClass(root, walker, "XLMAIN")
 	if hwnd == 0 {
-		fmt.Println("Kein Excel-Fenster offen (Klasse XLMAIN nicht gefunden).")
+		fmt.Fprintln(os.Stderr, "Kein Excel-Fenster offen (Klasse XLMAIN nicht gefunden).")
 		return
 	}
-	fmt.Printf("Excel-Fenster: 0x%x\n\n", hwnd)
+	if !jsonAus {
+		fmt.Printf("Excel-Fenster: 0x%x\n\n", hwnd)
+	}
 
 	app, weg := appDispatch(hwnd, "Excel.Application")
 	if app == nil {
 		fmt.Println("Keine Verbindung zur laufenden Anwendung:", weg)
 		return
 	}
-	fmt.Println("Anwendung erreicht über:", weg)
+	if !jsonAus {
+		fmt.Println("Anwendung erreicht über:", weg)
+	}
 
-	if wb := sub(app, "ActiveWorkbook"); wb != nil {
-		fmt.Printf("Mappe:    %s\n", prop(wb, "Name"))
-		fmt.Printf("Pfad:     %s\n", prop(wb, "FullName"))
-		fmt.Printf("Geändert: gespeichert=%s\n", prop(wb, "Saved"))
+	mappe := sub(app, "ActiveWorkbook")
+	if mappe != nil && !jsonAus {
+		fmt.Printf("Mappe:    %s\n", prop(mappe, "Name"))
+		fmt.Printf("Pfad:     %s\n", prop(mappe, "FullName"))
+		fmt.Printf("Geändert: gespeichert=%s\n", prop(mappe, "Saved"))
 	}
 	if blaetter {
 		blaetterListe(app)
@@ -275,7 +319,7 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	}
 
 	ws := sub(app, "ActiveSheet")
-	if ws != nil {
+	if ws != nil && !jsonAus {
 		fmt.Printf("Blatt:    %s\n", prop(ws, "Name"))
 	}
 
@@ -284,8 +328,26 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 			fmt.Println("Kein Blatt lesbar.")
 			return
 		}
-		fmt.Println()
-		zellenBereich(ws, bereich, 200)
+		var zellen []zellWert
+		if !jsonAus {
+			fmt.Println()
+		}
+		zellen = zellenBereichLeise(ws, bereich, 200, zellen, jsonAus)
+		if jsonAus {
+			d := bereichDaten{
+				Mappe:       prop(mappe, "Name"),
+				Pfad:        prop(mappe, "FullName"),
+				Blatt:       prop(ws, "Name"),
+				Gespeichert: prop(mappe, "Saved") == "ja",
+				Bereich:     bereich,
+				Zellen:      zellen,
+			}
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetEscapeHTML(false)
+			if err := enc.Encode(d); err != nil {
+				fmt.Println("JSON-Fehler:", err)
+			}
+		}
 		return
 	}
 

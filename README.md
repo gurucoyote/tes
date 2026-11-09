@@ -32,6 +32,7 @@ geprüft.
     ./chen32.exe --close "Notepad"    # Fenster schließen, Fokus bleibt wo er war
     ./chen32.exe --excel --sheets     # Blätter mit benutztem Bereich
     ./chen32.exe --excel --range A1:D4  # Bereich: Anzeige, Zahlenformat, fett
+    ./scripts/vergleich.sh A1:D4      # Schirm gegen Datei (ebraucht ebenezer)
     ./chen32.exe --attrs              # Schrift der Zeile am Cursor oder der Auswahl
     ./chen32.exe --report             # offene Dialoge: Text, Knöpfe, Vorgabeknopf
     ./chen32.exe --report --json      # dasselbe als JSON für den Agenten
