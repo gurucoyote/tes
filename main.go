@@ -147,6 +147,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, `Aufruf:
   chen32.exe                        Fenster auflisten
   chen32.exe --focused              Element mit Tastaturfokus und sein Fenster
+  chen32.exe --excel                aktive Zelle aus dem laufenden Excel lesen
   chen32.exe --pick 3               Baum des Fensters Nr. 3
   chen32.exe --text --pick 3        Text des Fensters Nr. 3
   chen32.exe --watch --pick 3       Änderungen am Baum, 2s Takt, 10 Runden
@@ -221,6 +222,9 @@ func main() {
 		return
 	case "--focused":
 		modeFocused(auto, root, walker)
+		return
+	case "--excel":
+		modeExcel(root, walker)
 		return
 	case "--notifications":
 		depth, seconds := intArg(args, 1, 10), intArg(args, 2, 20)
