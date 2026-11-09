@@ -1,0 +1,196 @@
+# chen
+
+Benannt nach Raymond Chen, der seit Jahren aufschreibt, warum Windows sich so
+verhält, wie es sich verhält. Das Werkzeug macht dasselbe: nachlesen statt raten.
+
+Prototyp: Kann ein Go-Programm als einzelne Windows-Binary den Accessibility-Baum
+auslesen, den agent-desktop (Rust) und NVDA (Python plus C++) benutzen - und zwar
+auch dort, wo NVDA nicht hinkommt (Dialoge ohne Fokus, Tooltips, Toasts)?
+
+Antwort in einem Satz: ja, mit Bordmitteln und ohne cgo. Menüs, Knöpfe, Felder,
+Dialoge und Fensterarten sind vollständig lesbar; Text aus Terminals und Dokumenten
+kommt über das TextPattern. Nur Toasts sind noch nicht gegen eine echte Meldung
+geprüft.
+
+## Bauen und starten
+
+    GOOS=windows GOARCH=386 go build -o chen32.exe .
+    ./chen32.exe                      # Fenster auflisten
+    ./chen32.exe --focused            # wo arbeitet der Nutzer gerade
+    ./chen32.exe --pick 4             # Baum des Fensters Nr. 4
+    ./chen32.exe --text --pick 4      # Text des Fensters Nr. 4
+    ./chen32.exe --watch --pick 2 5 16 12   # Änderungen, 5s Takt, 16 Runden, Tiefe 12
+    ./chen32.exe "Notepad" 6 25       # Baum per Titelteil, Tiefe 6, 25 s
+    ./chen32.exe --notifications      # Dialoge, Tooltips, Toasts, Popups
+    ./chen32.exe --find "Datei"       # Element mit diesem Namen suchen
+
+Wichtig: die 64-Bit-Fassung (GOARCH=amd64) wird auf diesem Rechner vom Virenschutz
+(Securepoint Antivirus Pro) blockiert - sie startet nicht, WSL meldet "Invalid argument",
+Windows "Zugriff verweigert", und eine Kopie nach C: landet mit Rechten 000. Die
+32-Bit-Fassung läuft. Wer den 64-Bit-Build braucht, muss den Ordner in Securepoint
+freigeben.
+
+Die Binary läuft aus WSL heraus über die Windows-Interop direkt, ohne Kopie nach /mnt/c.
+Alles ist reines Lesen: kein Klick, kein Fokus, keine Eingabe.
+
+## Fensterliste
+
+Jede Zeile: Nummer, Art, Titel, PID, Prozessname. Ein Sternchen markiert Kandidaten
+für --notifications.
+
+    *  3  Dialog         Drucken                                      pid=4120   notepad.exe
+       4  Editor         *Executive summary – Notepad                 pid=13544  Notepad.exe
+       8  Terminal       ⏳ hermes ~/docs                              pid=16548  WindowsTerminal.exe
+
+Arten kommen aus der Fensterklasse: #32770 = Dialog, tooltips_class32 = Tooltip-Fenster,
+Windows.UI.Core.CoreWindow = Toast/Benachrichtigung, Xaml_WindowedPopupClass und
+Microsoft.UI.Content.PopupWindowSiteBridge = Popup/Flyout. Der Prozessname kommt über
+QueryFullProcessImageNameW, nicht über eine Annahme aus dem Titel.
+
+## Gezieltes Auslesen
+
+- `--pick N` nimmt die Nummer aus der Liste. Das ist der verlässliche Weg, wenn der
+  Titel fehlt (Dialoge haben oft keinen) oder sich beim Tippen ändert.
+- `--notifications` geht alle Kandidaten durch und gibt je Fenster den Baum mit Namen
+  und, wo vorhanden, den Text aus. Für Toasts ist das der einzige Weg: sie sind nicht
+  fokussierbar, NVDA kommt per Tastatur nicht hinein.
+- `--find TEXT` sucht in allen Fenstern nach Elementen, deren Name den Text enthält,
+  und gibt Fenster plus Pfad im Baum aus. Nützlich, wenn unklar ist, wo eine Meldung
+  steckt.
+
+Am 09.11.2026 mit einer selbst ausgelösten Benachrichtigung belegt: der Toast liegt als
+Windows.UI.Core.CoreWindow von ShellExperienceHost.exe im Baum, Titel "Neue
+Benachrichtigung", darin die Texte "UIA-Probe Test" und "Dieser Text kommt aus dem Baum
+der Einblendung." samt der beiden Schaltflächen. Auslösen lässt er sich von hier aus über
+PowerShell und die WinRT-Toast-Schnittstelle, danach genügt ein Aufruf von
+--notifications.
+
+## TextPattern: Text, der nicht im Baum steht
+
+Der Text eines Terminals oder eines RichEdit-Dokuments steht nicht in den
+Eigenschaften der Baumknoten. Er kommt über das UIA TextPattern:
+GetCurrentPattern(UIA_TextPatternId), dann DocumentRange, dann GetText.
+Das ist der Modus --text.
+
+Gemessen am 09.11.2026:
+
+- Terminalfenster: 9 Knoten mit Text (Known), 28 ohne Muster (Absent), 0 Unknown.
+  Der Knoten Text "Eingabeaufforderung" {TermControl} liefert 38.079 Zeichen.
+- Notepad: der Knoten Document "Text-Editor" {RichEditD2DPT} liefert den Dateiinhalt.
+- Laufzeit für den ganzen Durchgang: 0,25 Sekunden.
+
+Drei Eigenheiten, die man beim Auswerten kennen muss:
+
+- GetCurrentPattern kann S_OK liefern und trotzdem einen leeren Zeiger. Das ist die
+  Antwort "hat kein TextPattern", also Absent, kein Fehler.
+- Der Text kommt als Bildschirmpuffer: jede Zeile ist rechts auf die Terminalbreite
+  mit Leerzeichen aufgefüllt (bis 266 Zeichen gemessen). Vor der Weiterverarbeitung
+  rechts trimmen.
+- Zeilenenden sind nicht immer LF. RichEdit liefert CR, wer nur auf \n trennt, klebt
+  alle Zeilen zu einer zusammen (belegt 2026-11-09: 485 Zeichen als ein Absatz).
+  Immer auf CRLF, LF und CR trennen.
+- Ein gescheiterter Lesezugriff ist Unknown und wird als solcher ausgegeben, nicht
+  als "kein Text".
+
+## Gegenprobe am kopierten Text (09.11.2026)
+
+Anlass: das Add-on copyTrim sollte beim Kopieren aus dem Terminal die Leerzeichen am
+Zeilenende entfernen. Der kopierte Text lag noch in einem unbenannten Notepad-Fenster.
+
+    ./chen32.exe --text --pick 4 5 20
+
+Ergebnis: 5 Zeilen, 0 Zeilen mit Leerzeichen am Ende, Einrückung der Zeile mit dem
+Statusbalken unverändert (zwei führende Leerzeichen). Damit ist der Trim unabhängig
+von NVDA bestätigt, über den Baum des Zielprogramms statt über die Zwischenablage.
+
+## Nur Änderungen: --watch
+
+Der Diff hält einen Ausgangsstand flach fest (Pfad aus Kind-Indizes, Art, Name,
+AutomationId, Klasse, offscreen) und meldet danach nur, was hinzukommt, wegfällt oder
+sich ändert - jeweils mit Zeitstempel und Vorher/Nachher:
+
+    [14:31:02] 2 Änderungen
+      ~ /3/1/9/1: Text "14∶30" -> Text "14∶31"
+      ~ /3/1/9: Button "Uhr 14:30 09.11.2026" -> Button "Uhr 14:31 09.11.2026"
+
+Gemessen an der Taskleiste, Tiefe 12, 50 Knoten, Takt 5 s: genau die zwei Uhr-Knoten,
+sonst nichts. Ein ganzer Baum wäre 50 Zeilen pro Runde.
+
+Grenzen des Verfahrens:
+
+- Der Schlüssel ist die Position, nicht die Identität. Kommt ein Geschwister hinzu,
+  verschieben sich die Pfade der folgenden Knoten und erscheinen als weg plus neu.
+  Für "was hat sich gerade geändert" reicht das; für stabile Referenzen über längere
+  Zeit bräuchte man die RuntimeId.
+- Nur die Baumeigenschaften werden verglichen. Text im TextPattern (Terminalpuffer,
+  Dokumentinhalt) zählt nicht dazu: ein Terminal, das nur neuen Text ausgibt, sieht im
+  Diff unverändert aus. Dafür müsste ein Hash des TextPattern-Inhalts mit in den
+  Vergleich.
+- Die Tiefe muss reichen, sonst bleibt die Änderung unsichtbar: bei Tiefe 6 hatte die
+  Taskleiste 9 Knoten und die Uhr fehlte; bei Tiefe 12 sind es 50.
+
+## Wo arbeitet der Nutzer: --focused
+
+    Vordergrund: Terminal "hermes ~/coach ..." pid=16548 WindowsTerminal.exe
+    Fokus darin: Klasse "Windows.UI.Input.InputSite.WindowClass", Fenster 0x201c8
+    Fensterhandle: 0x608d8
+
+Das Vordergrundfenster kommt von GetForegroundWindow und wird gegen die
+NativeWindowHandle der Top-Level-Elemente gematcht, das fokussierte Kind von
+GetGUIThreadInfo. In der Fensterliste markiert ">" dasselbe Fenster, damit ein
+Hintergrundlauf vor einer Aktion prüfen kann, ob der Nutzer gerade woanders arbeitet.
+
+Der Weg über die UIA-Schnittstelle GetFocusedElement stürzt in der 32-Bit-Fassung mit
+einer Zugriffsverletzung ab; deshalb die Abfrage über Windows direkt.
+
+## Ereignisse statt Polling: --events
+
+    ./chen32.exe --events --pick 2 60
+
+UIA kann Ereignisse melden, statt dass wir den Baum im Takt abfragen. Registriert
+werden zwei Handler: Namensänderungen (UIA_PropertyChangedEventId 20001 mit
+PropertyId 30005) und Strukturänderungen (20002) im Teilbaum des Fensters. Der
+Rückruf ist ein Go-Objekt, das die COM-Schnittstellen IUIAutomationEventHandler und
+IUIAutomationPropertyChangedEventHandler über syscall.NewCallback bedient.
+
+Gemessen an der Taskleiste, 70 Sekunden:
+
+    [15:46:13] Eigenschaft 30005: Button " TightVNC Service - 10.10.0.100, ..."
+      ... 375 gleichlautende Ereignisse unterdrückt
+    [15:47:00] Eigenschaft 30005: Button "Uhr 15:47 09.11.2026"
+      ... 1 gleichlautende Ereignisse unterdrückt
+
+555 Ereignisse in 70 Sekunden, die Uhr kam als Ereignis um 15:47:00, kein Polling.
+Der ganze Tool-Aufruf dauerte genau die angefragten Sekunden.
+
+Vier Dinge, die man dafür wissen muss:
+
+- Ohne runtime.LockOSThread stürzt der Prozess ab, sobald mehrere Ereignisse kommen
+  (Zugriffsverletzung in DispatchMessage). COM im STA verlangt, dass alle Aufrufe auf
+  dem Thread bleiben, der CoInitializeEx gemacht hat; ohne die Sperre darf Go die
+  Goroutine zwischen zwei Aufrufen auf einen anderen Thread legen. Das war der Fehler,
+  der zuerst wie ein Provider-Problem aussah.
+- Im Rückruf nichts lesen. Der Handler merkt das Element nur vor (AddRef), gelesen wird
+  in der Hauptschleife. Fragen im Rückruf selbst führen bei Ereignis-Lawinen zum
+  Absturz.
+- Ereignisse kommen in Lawinen. Ein Taskleisten-Symbol (TightVNC) feuerte 375
+  gleichlautende Namensänderungen in 70 Sekunden. Ohne Entdopplung ist die Ausgabe
+  unbrauchbar; deshalb druckt das Werkzeug nur geänderte Werte und zählt die
+  unterdrückten.
+- Der Umfang entscheidet über die Ruhe. TreeScope_Subtree auf die Taskleiste heißt:
+  alles, was dort blinkt. Auf ein Fenster oder ein Element begrenzt wird es ruhig.
+
+## Grenzen
+
+- Nur Windows, nur Lesen. Aktionen (Invoke, Value, Scroll) sind nicht drin.
+- Der Toast-Zweig ist am 09.11.2026 gegen eine selbst ausgelöste Benachrichtigung
+  geprüft: Titel und Text kommen vollständig aus dem Baum. Der Toast lebt nur wenige
+  Sekunden; wer ihn lesen will, muss den Aufruf im selben Zug machen oder die
+  ExpirationTime hochsetzen.
+- Kein Umgang mit hängenden Providern außer der eigenen Zeitgrenze; agent-desktop
+  prüft zusätzlich, ob das Fenster überhaupt noch Nachrichten verarbeitet.
+- Die Bibliothek github.com/hnakamur/w32uiautomation ist von 2021 und deckt nur einen
+  Teil der Schnittstellen ab; fehlende Methoden ruft uia_shim.go direkt über den
+  Vtable-Zeiger auf.
+- Keine Stale-Ref-Prüfung: ein Knoten, den ich halte, kann veralten, während ich den
+  Baum abarbeite.

@@ -1,0 +1,380 @@
+//go:build windows
+
+// chen liest den UIA-Baum von Windows-Fenstern und gibt ihn als Text aus.
+//
+// Aufruf:
+//
+//	chen32.exe                          -> Fenster auflisten (Art, Prozess, PID)
+//	chen32.exe --pick 3                 -> Baum des Fensters Nr. 3
+//	chen32.exe --text --pick 3          -> Text des Fensters Nr. 3
+//	chen32.exe "Notepad" 6 25           -> Baum per Titelteil, Tiefe 6, 25 s
+//	chen32.exe --text "hermes" 8 40     -> Text per Titelteil
+//	chen32.exe --notifications          -> Dialoge, Tooltips, Toasts, Popups
+//	chen32.exe --find "Fehler"          -> Element mit diesem Namen suchen
+//
+// Reiner Lesevorgang: nichts wird geklickt, getippt oder fokussiert.
+// Eigenschaften kommen aus einem Cache-Request, damit nicht jede Eigenschaft
+// einen eigenen prozessübergreifenden Aufruf kostet.
+package main
+
+import (
+	"fmt"
+	"os"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/go-ole/go-ole"
+	wa "github.com/hnakamur/w32uiautomation"
+)
+
+var controlTypes = map[int32]string{
+	50000: "Button", 50001: "Calendar", 50002: "CheckBox", 50003: "ComboBox",
+	50004: "Edit", 50005: "Hyperlink", 50006: "Image", 50007: "ListItem",
+	50008: "List", 50009: "Menu", 50010: "MenuBar", 50011: "MenuItem",
+	50012: "ProgressBar", 50013: "RadioButton", 50014: "ScrollBar", 50015: "Slider",
+	50016: "Spinner", 50017: "StatusBar", 50018: "Tab", 50019: "TabItem",
+	50020: "Text", 50021: "ToolBar", 50022: "ToolTip", 50023: "Tree",
+	50024: "TreeItem", 50025: "Custom", 50026: "Group", 50027: "Thumb",
+	50028: "DataGrid", 50029: "DataItem", 50030: "Document", 50031: "SplitButton",
+	50032: "Window", 50033: "Pane", 50034: "Header", 50035: "HeaderItem",
+	50036: "Table", 50037: "TitleBar", 50038: "Separator",
+}
+
+type node struct {
+	kind      string
+	name      string
+	autoID    string
+	class     string
+	pid       int32
+	offscreen bool
+}
+
+func (n node) line() string {
+	var b strings.Builder
+	b.WriteString(n.kind)
+	if n.name != "" {
+		b.WriteString(" " + strconv.Quote(n.name))
+	}
+	if n.autoID != "" {
+		b.WriteString(" [id=" + n.autoID + "]")
+	}
+	if n.class != "" {
+		b.WriteString(" {" + n.class + "}")
+	}
+	if n.offscreen {
+		b.WriteString(" (offscreen)")
+	}
+	return b.String()
+}
+
+var (
+	cache    *wa.IUIAutomationCacheRequest
+	nodes    int
+	kAbsent  int
+	kUnknown int
+)
+
+// cachedNode holt einen Knoten mit allen Eigenschaften in einem Aufruf.
+func cachedNode(e *wa.IUIAutomationElement) (node, error) {
+	c, err := buildUpdatedCache(e, cache)
+	if err != nil {
+		return node{}, err
+	}
+	defer c.Release()
+	name, _ := cachedString(c, c.VTable().Get_CachedName)
+	id, _ := cachedString(c, c.VTable().Get_CachedAutomationId)
+	class, _ := cachedString(c, c.VTable().Get_CachedClassName)
+	ct, _ := cachedInt(c, c.VTable().Get_CachedControlType)
+	pid, _ := cachedInt(c, c.VTable().Get_CachedProcessId)
+	kind, ok := controlTypes[ct]
+	if !ok {
+		kind = "CT-" + strconv.Itoa(int(ct))
+	}
+	return node{
+		kind:      kind,
+		name:      strings.ReplaceAll(name, "\n", " "),
+		autoID:    id,
+		class:     class,
+		pid:       pid,
+		offscreen: cachedBool(c, c.VTable().Get_CachedIsOffscreen),
+	}, nil
+}
+
+func nextSibling(walker *wa.IUIAutomationTreeWalker, e *wa.IUIAutomationElement) *wa.IUIAutomationElement {
+	next, err := walker.GetNextSiblingElement(e)
+	e.Release()
+	if err != nil {
+		return nil
+	}
+	return next
+}
+
+// listWindows zeigt alle Top-Level-Fenster mit Art, PID und Prozessnamen.
+// Ein ">" markiert das Fenster mit dem Tastaturfokus, "*" die Kandidaten für
+// --notifications.
+func listWindows(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) {
+	n := 0
+	fg := foregroundWindow()
+	scanWindows(root, walker, func(w winRef) bool {
+		n++
+		kind := w.kind
+		if kind == "" {
+			kind = "-"
+		}
+		name := w.node.name
+		if len([]rune(name)) > 40 {
+			name = string([]rune(name)[:39]) + "…"
+		}
+		if name == "" {
+			name = "(ohne Titel)"
+		}
+		mark := "  "
+		hwnd, _ := w.elem.Get_CurrentNativeWindowHandle()
+		if fg != 0 && uintptr(hwnd) == fg {
+			mark = "> "
+		} else if w.candidat {
+			mark = "* "
+		}
+		fmt.Printf("%s%3d  %-22s %-42s pid=%-6d %s\n", mark, w.index, kind, name, w.node.pid, w.process)
+		return true
+	})
+	fmt.Printf("\n%d Top-Level-Fenster, > = Vordergrund, * = Dialog/Tooltip/Toast/Popup\n", n)
+}
+
+func usage() {
+	fmt.Fprintln(os.Stderr, `Aufruf:
+  chen32.exe                        Fenster auflisten
+  chen32.exe --focused              Element mit Tastaturfokus und sein Fenster
+  chen32.exe --pick 3               Baum des Fensters Nr. 3
+  chen32.exe --text --pick 3        Text des Fensters Nr. 3
+  chen32.exe --watch --pick 3       Änderungen am Baum, 2s Takt, 10 Runden
+  chen32.exe --events --pick 3 60   Ereignisse eines Fensters, 60 Sekunden
+  chen32.exe --watch "Titel" 1 20   Takt und Rundenzahl einstellbar
+  chen32.exe "Titelteil" [tiefe] [sekunden]
+  chen32.exe --text "Titelteil" [tiefe] [sekunden]
+  chen32.exe --notifications [tiefe] [sekunden]
+  chen32.exe --find "Text" [tiefe] [sekunden]`)
+}
+
+func main() {
+	// COM im STA verlangt, dass alle Aufrufe auf dem Thread bleiben, der
+	// initialisiert hat. Ohne das liefert Go den Goroutine zwischen den
+	// Aufrufen an einen anderen Thread weiter, und Ereignisse stürzen ab.
+	runtime.LockOSThread()
+
+	if err := ole.CoInitializeEx(0, ole.COINIT_APARTMENTTHREADED); err != nil {
+		fmt.Fprintln(os.Stderr, "CoInitializeEx:", err)
+		os.Exit(1)
+	}
+	defer ole.CoUninitialize()
+
+	auto, err := wa.NewUIAutomation()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "NewUIAutomation:", err)
+		os.Exit(1)
+	}
+	defer auto.Release()
+
+	walker, err := wa.NewTreeWalker(auto)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "NewTreeWalker:", err)
+		os.Exit(1)
+	}
+	defer walker.Release()
+
+	root, err := auto.GetRootElement()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "GetRootElement:", err)
+		os.Exit(1)
+	}
+	defer root.Release()
+
+	if cache, err = createCacheRequest(auto); err != nil {
+		fmt.Fprintln(os.Stderr, "CreateCacheRequest:", err)
+		os.Exit(1)
+	}
+	defer cache.Release()
+	for _, id := range []wa.PROPERTYID{
+		wa.UIA_NamePropertyId,
+		wa.UIA_AutomationIdPropertyId,
+		wa.UIA_ClassNamePropertyId,
+		wa.UIA_ControlTypePropertyId,
+		wa.UIA_ProcessIdPropertyId,
+		wa.UIA_IsOffscreenPropertyId,
+	} {
+		if err := addCachedProperty(cache, id); err != nil {
+			fmt.Fprintln(os.Stderr, "AddProperty:", err)
+		}
+	}
+
+	args := os.Args[1:]
+	if len(args) == 0 || args[0] == "--windows" {
+		listWindows(root, walker)
+		return
+	}
+
+	switch args[0] {
+	case "--help", "-h":
+		usage()
+		return
+	case "--focused":
+		modeFocused(auto, root, walker)
+		return
+	case "--notifications":
+		depth, seconds := intArg(args, 1, 10), intArg(args, 2, 20)
+		modeNotifications(root, walker, depth, seconds)
+		return
+	case "--find":
+		if len(args) < 2 {
+			usage()
+			os.Exit(2)
+		}
+		needle := args[1]
+		depth, seconds := intArg(args, 2, 12), intArg(args, 3, 30)
+		modeFind(root, walker, needle, depth, seconds)
+		return
+	}
+
+	// Ab hier geht es um genau ein Fenster: per Nummer oder per Titelteil.
+	textMode := false
+	watchMode := false
+	if args[0] == "--text" {
+		textMode = true
+		args = args[1:]
+	}
+	if len(args) > 0 && args[0] == "--watch" {
+		watchMode = true
+		args = args[1:]
+	}
+	eventMode := false
+	if len(args) > 0 && args[0] == "--events" {
+		eventMode = true
+		args = args[1:]
+	}
+
+	var target *wa.IUIAutomationElement
+	if len(args) > 0 && args[0] == "--pick" {
+		if len(args) < 2 {
+			usage()
+			os.Exit(2)
+		}
+		index, err := strconv.Atoi(args[1])
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "keine Fensternummer:", args[1])
+			os.Exit(2)
+		}
+		target = findWindowByIndex(root, walker, index)
+		if target == nil {
+			fmt.Fprintf(os.Stderr, "kein Fenster mit Nummer %d\n", index)
+			os.Exit(2)
+		}
+		args = append(args[:1], args[2:]...)
+		args = args[1:]
+	} else {
+		if len(args) == 0 {
+			usage()
+			os.Exit(2)
+		}
+		needle := strings.ToLower(args[0])
+		for e, err := walker.GetFirstChildElement(root); err == nil && e != nil; {
+			if target == nil {
+				name, _ := e.Get_CurrentName()
+				class, _ := e.Get_CurrentCurrentClassName()
+				if strings.Contains(strings.ToLower(name), needle) || strings.Contains(strings.ToLower(class), needle) {
+					e.AddRef()
+					target = e
+				}
+			}
+			e = nextSibling(walker, e)
+		}
+		if target == nil {
+			fmt.Fprintf(os.Stderr, "kein Fenster mit %q gefunden\n", args[0])
+			os.Exit(2)
+		}
+		args = args[1:]
+	}
+	defer target.Release()
+
+	maxDepth := intArg(args, 0, 8)
+	seconds := intArg(args, 1, 20)
+	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
+
+	if eventMode {
+		secs := intArg(args, 0, 20)
+		modeEvents(auto, target, secs)
+		return
+	}
+
+	if watchMode {
+		interval := intArg(args, 0, 2)
+		runden := intArg(args, 1, 10)
+		depth := intArg(args, 2, 10)
+		modeWatch(target, walker, depth, interval, runden)
+		return
+	}
+
+	if tn, err := cachedNode(target); err == nil {
+		fmt.Printf("Fenster: %s\n\n", tn.line())
+	}
+
+	if textMode {
+		dumpText(target, walker, maxDepth, func() bool { return time.Now().After(deadline) })
+		if time.Now().After(deadline) {
+			fmt.Printf("\nZeitgrenze %ds erreicht, Baum unvollstaendig\n", seconds)
+		}
+		fmt.Printf("\n%d Knoten, Tiefe max %d\n", nodes, maxDepth)
+		return
+	}
+
+	truncated := ""
+	var walk func(e *wa.IUIAutomationElement, depth int)
+	walk = func(e *wa.IUIAutomationElement, depth int) {
+		if depth > maxDepth || truncated != "" {
+			return
+		}
+		child, err := walker.GetFirstChildElement(e)
+		if err != nil || child == nil {
+			return
+		}
+		for sib := 0; ; sib++ {
+			if time.Now().After(deadline) {
+				truncated = fmt.Sprintf("Zeitgrenze %ds erreicht, Baum unvollstaendig", seconds)
+				child.Release()
+				return
+			}
+			if sib > 5000 {
+				truncated = "Geschwistergrenze 5000 erreicht, Teilbaum unvollstaendig"
+				child.Release()
+				return
+			}
+			nodes++
+			if nd, err := cachedNode(child); err == nil {
+				fmt.Printf("%s%s\n", strings.Repeat("  ", depth), nd.line())
+			} else {
+				fmt.Printf("%s<unlesbar: %v>\n", strings.Repeat("  ", depth), err)
+			}
+			walk(child, depth+1)
+			child = nextSibling(walker, child)
+			if child == nil {
+				return
+			}
+		}
+	}
+	walk(target, 1)
+	if truncated != "" {
+		fmt.Println("\n" + truncated)
+	}
+	fmt.Printf("\n%d Knoten, Tiefe max %d\n", nodes, maxDepth)
+}
+
+// intArg liest eine Zahl aus den Argumenten, sonst den Vorgabewert.
+func intArg(args []string, i int, fallback int) int {
+	if i < len(args) {
+		if v, err := strconv.Atoi(args[i]); err == nil {
+			return v
+		}
+	}
+	return fallback
+}
