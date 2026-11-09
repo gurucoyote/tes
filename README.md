@@ -30,6 +30,13 @@ geprüft.
     ./chen32.exe --select NAME        # Eintrag auswählen
     ./chen32.exe --expand NAME        # aufklappen (--collapse für zu)
     ./chen32.exe --close "Notepad"    # Fenster schließen, Fokus bleibt wo er war
+    ./chen32.exe --patterns NAME      # welche Muster ein Element anbietet
+    ./chen32.exe --default NAME       # Vordergrundaktion der alten Schicht
+
+Vor einer Aktion lohnt --patterns: es sagt, ob drücken, umschalten oder
+auswählen der richtige Weg ist, statt es zu raten. Beispiel Excel: die
+Ansichts-Knöpfe unten rechts (Normal, Seitenlayout) bieten nur Toggle und die
+alte Schicht an, kein Invoke.
 
 Wichtig: die 64-Bit-Fassung (GOARCH=amd64) wird auf diesem Rechner vom Virenschutz
 (Securepoint Antivirus Pro) blockiert - sie startet nicht, WSL meldet "Invalid argument",

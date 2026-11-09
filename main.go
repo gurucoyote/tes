@@ -154,6 +154,8 @@ func usage() {
   chen32.exe --select NAME          Eintrag auswählen
   chen32.exe --expand|--collapse NAME   auf- oder zuklappen
   chen32.exe --close TITEL [--pick N]  Fenster schließen
+  chen32.exe --patterns NAME       welche Muster ein Element anbietet
+  chen32.exe --default NAME        Vordergrundaktion der alten Schicht
   chen32.exe --pick 3               Baum des Fensters Nr. 3
   chen32.exe --text --pick 3        Text des Fensters Nr. 3
   chen32.exe --watch --pick 3       Änderungen am Baum, 2s Takt, 10 Runden
@@ -289,6 +291,34 @@ func main() {
 			}
 		}
 		modeClose(root, walker, titel, index, dry)
+		return
+	case "--patterns":
+		if len(args) < 2 {
+			usage()
+			os.Exit(2)
+		}
+		nurIn := ""
+		if len(args) >= 4 && args[2] == "--in" {
+			nurIn = args[3]
+		}
+		modePatterns(root, walker, args[1], 14, nurIn)
+		return
+	case "--default":
+		if len(args) < 2 {
+			usage()
+			os.Exit(2)
+		}
+		dry, nurIn := false, ""
+		for i := 2; i < len(args); i++ {
+			switch {
+			case args[i] == "--dry-run":
+				dry = true
+			case args[i] == "--in" && i+1 < len(args):
+				nurIn = args[i+1]
+				i++
+			}
+		}
+		modeDefault(root, walker, args[1], dry, 14, nurIn)
 		return
 	case "--find":
 		if len(args) < 2 {

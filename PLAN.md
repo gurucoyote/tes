@@ -26,10 +26,10 @@ Erledigt am 09.11.2026
 
 Offen
   ValuePattern (Text schreiben) - zurückgestellt, siehe unten
-  LegacyIAccessible als Rückfall: Excels Ansichts-Knöpfe (Normal,
-  Seitenlayout) haben weder Invoke noch SelectionItem, melden beides sauber
-  als "Muster nicht vorhanden". Ob sie über LegacyIAccessible erreichbar sind,
-  ist offen.
+  Erledigt: --patterns nennt die Muster eines Elements, --default ruft die
+  Vordergrundaktion der alten Schicht (LegacyIAccessible) auf. Damit ist auch
+  der Fall erklärt, der zuerst wie eine Lücke aussah: Excels Ansichts-Knöpfe
+  bieten Toggle und LegacyIAccessible, kein Invoke.
   Zielbindung: --press nur innerhalb eines genannten Fensters oder Dialogs,
   damit ein gleichnamiger Knopf anderswo nicht getroffen wird
   Bestätigungspolitik: welche Muster dürfen ohne Rückfrage, welche nicht

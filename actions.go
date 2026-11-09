@@ -242,3 +242,70 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	}
 	fmt.Printf("Schließen ausgelöst. Vordergrund war 0x%x, jetzt 0x%x\n", fgVorher, foregroundWindow())
 }
+
+// musterTabelle ordnet die Kennungen den Namen zu, wie sie in der IDL stehen.
+// Wird für --patterns gebraucht: statt zu raten, welches Muster ein Element
+// anbietet, fragt chen alle bekannten ab und nennt die vorhandenen.
+var musterTabelle = []struct {
+	ID   int32
+	Name string
+}{
+	{10000, "Invoke (drücken)"},
+	{10001, "Selection (Mehrfachauswahl-Container)"},
+	{10002, "Value (Wert lesen/schreiben)"},
+	{10003, "RangeValue (Zahl/Schieber)"},
+	{10004, "Scroll"},
+	{10005, "ExpandCollapse (auf/zuklappen)"},
+	{10006, "Grid"},
+	{10007, "GridItem (Zelle im Raster)"},
+	{10008, "Table"},
+	{10009, "Window (schließen, Zustand)"},
+	{10010, "SelectionItem (Eintrag wählen)"},
+	{10011, "Dock"},
+	{10012, "Transform (verschieben, Größe)"},
+	{10013, "Element (Eltern, Geschwister)"},
+	{10014, "Text (TextPattern)"},
+	{10015, "Toggle (Haken, Umschalter)"},
+	{10016, "ItemContainer"},
+	{10017, "Document"},
+	{10018, "LegacyIAccessible (alte Schicht)"},
+	{10019, "Annotation"},
+	{10020, "Drag"},
+	{10021, "DropTarget"},
+	{10022, "TextChild"},
+	{10023, "Text2"},
+	{10024, "Styles"},
+	{10025, "Spreadsheet"},
+	{10026, "SpreadsheetItem"},
+	{10027, "TextEdit"},
+	{10028, "CustomNavigation"},
+}
+
+// modePatterns nennt die Muster, die ein Element anbietet.
+func modePatterns(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	name string, maxDepth int, nurIn string) {
+	elem, pfad, aehnlich := findElementByName(root, walker, name, maxDepth, nurIn, "")
+	if elem == nil {
+		fmt.Printf("Kein Element mit %q gefunden.\n", name)
+		for _, a := range aehnlich {
+			fmt.Printf("  ähnlich: %q\n", a)
+		}
+		return
+	}
+	nd, _ := cachedNode(elem)
+	fmt.Printf("Element: %s %q\n  bei: %s\n", nd.kind, nd.name, pfad)
+	fmt.Println("Muster:")
+	for _, m := range musterTabelle {
+		p, _ := currentPattern(elem, wa.PATTERNID(m.ID))
+		if p != nil {
+			fmt.Printf("  vorhanden: %s  (%d)\n", m.Name, m.ID)
+		}
+	}
+}
+
+// modeDefault ruft die Vordergrundaktion der alten Zugänglichkeitsschicht auf.
+func modeDefault(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	name string, dryRun bool, maxDepth int, nurIn string) {
+	handleAction(root, walker, "default", name, dryRun, maxDepth, nurIn, "",
+		10018, 1) // LegacyIAccessible.DoDefaultAction
+}
