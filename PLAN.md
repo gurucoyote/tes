@@ -110,6 +110,10 @@ Erledigt am 09.11.2026
   --excel liest Mappe, Blatt, aktive Zelle, Inhalt, Zahlenformat, Ausrichtung,
   Schrift, Füllung und den Gespeichert-Zustand über das Gitterfenster EXCEL7
   und das native Objektmodell - aus der 32-Bit-Binary.
+  --excel --sheets nennt die Blätter mit ihrem benutzten Bereich.
+  --excel --range A1:D4 liest einen Bereich Zelle für Zelle: Anzeige,
+  Zahlenformat und fett. Grenze 200 Zellen, damit die Laufzeit berechenbar
+  bleibt. Getestet an der Testkopie: ein Blatt, benutzter Bereich A1:AMJ1373.
 
 Offen
   benannte Bereiche (Namen statt A1:D4)
