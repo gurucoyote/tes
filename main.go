@@ -151,6 +151,7 @@ func usage() {
   chen32.exe --excel --sheets       Blätter der Mappe mit benutztem Bereich
   chen32.exe --excel --names        benannte Bereiche der Mappe
   chen32.exe --word                 Word: Dokument, Absatz am Cursor, Schrift
+  chen32.exe --makro skript.js      Makro ausfuehren (goja, nur Lesen + Dialoge)
   chen32.exe --excel --range A1:D4  Bereich lesen: Anzeige, Zahlenformat, fett
   chen32.exe --press OK [--in TITEL] Knopf drücken; --in beschränkt auf ein Fenster
   chen32.exe --press OK --dry-run   zeigt, was getroffen würde
@@ -357,6 +358,13 @@ func main() {
 			}
 		}
 		modeAttrs(root, walker, titel, index)
+		return
+	case "--makro":
+		if len(args) < 2 {
+			fmt.Println("Nutzung: chen32.exe --makro skript.js")
+			os.Exit(1)
+		}
+		modeMakro(root, walker, args[1])
 		return
 	case "--report":
 		tiefe, sekunden := intArg(args, 1, 8), intArg(args, 2, 20)

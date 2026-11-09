@@ -193,6 +193,35 @@ Testfälle
 
 ## Stufe 5 - Makros mit goja
 
+Stand 09.11.2026: die Engine steht und laeuft.
+
+  chen32.exe --makro skript.js
+
+Verben (bewusst nur Lesen und Dialoge, kein Schreiben):
+  log(text)                     Ausgabe
+  schlafen(ms)                  Pause, hoechstens 5 s je Aufruf
+  dialog_liste()                offene Dialoge mit Knoepfen, Text, Prozess
+  excel_bereich(adresse, mappe) Zellen mit Text, Zahlenformat, Farbe, fett
+  excel_blaetter(mappe)         Blaetter mit benutztem Bereich
+  word_dokument()               Dokument, Absatz am Cursor, Schrift
+
+Regeln nach dem Skill roderik-goja-automation, references/extending-macro-engine:
+LockOSThread und STA kommen aus main, Zeitlimit 60 s auf das ganze Makro,
+eval/Function/setTimeout/setInterval auf undefined gesetzt (Sandbox ohne
+Dateisystem und Shell), frische VM je Lauf.
+
+Erstes Makro: scripts/dialog-aufraeumen.js meldet die Dialoge und schlaegt fuer
+jeden den harmlosen Knopf vor, drueckt aber nichts. Erster Lauf fand sofort
+einen echten: "Moechten Sie eine neue Instanz von Excel starten?" mit Ja/Nein.
+
+Zwei Fallen, die Zeit gekostet haben:
+  Range.Rows liefert einen Bereich, die Anzahl steht in Rows.Count.
+  Range.Item(i, j) findet in der spaeten Bindung nichts; es geht ueber
+  Range.Cells.Item(n) mit einem laufenden Index.
+
+Noch offen: Druecken aus dem Makro (dialog_druecken mit Whitelist), Retry und
+Assert als Helfer, Ausgabe als JSON neben der Textausgabe.
+
 Ziel: Abläufe mit Bedingungen und Fehlerbehandlung, ohne Modellrunde dazwischen.
 
 Bauform: wie in ebenezer, nicht neu erfunden. Ein Aktionsregister mit
