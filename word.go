@@ -101,6 +101,7 @@ type schriftBefund struct {
 // modeWord liest die laufende Word-Anwendung: Dokument, Absatz am Cursor und
 // dessen Schriftformat. jsonAus true liefert dieselben Angaben als JSON.
 func modeWord(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, jsonAus bool) {
+	defer guardForeground()()
 	app, weg, err := wordAnwendung(root, walker)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Word nicht erreichbar:", err)

@@ -164,3 +164,25 @@ func sameAsForeground(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTre
 	})
 	return found
 }
+
+// guardForeground remembers the foreground window and puts it back if the work
+// moved it. Reads from Excel and Word were measured as non-disruptive
+// (2026-11-09: foreground unchanged for --excel, --mappe and --word), so they
+// need no gate. The guard is the safety net for everything else that might pull
+// a window forward without asking.
+func guardForeground() func() {
+	before := foregroundWindow()
+	return func() {
+		if before == 0 {
+			return
+		}
+		if foregroundWindow() == before {
+			return
+		}
+		if fokusZurueck(before) {
+			fmt.Println("foreground restored.")
+			return
+		}
+		fmt.Println("warning: foreground changed and could not be restored.")
+	}
+}

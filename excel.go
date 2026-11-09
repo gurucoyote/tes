@@ -425,6 +425,7 @@ func namenListe(app *ole.IDispatch) {
 // einen genannten Bereich.
 func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	bereich string, blaetter bool, namen bool, jsonAus bool, mappeWahl string) {
+	defer guardForeground()()
 	hwnd := findWindowByClass(root, walker, "XLMAIN")
 	if hwnd == 0 {
 		fmt.Fprintln(os.Stderr, "Kein Excel-Fenster offen (Klasse XLMAIN nicht gefunden).")
