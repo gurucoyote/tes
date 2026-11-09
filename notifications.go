@@ -319,7 +319,7 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 				neu := path + "/" + nd.kind
 				if strings.Contains(strings.ToLower(nd.name), lower) {
 					matches++
-					fmt.Printf("%s\n    bei: %s\n    Element: %s %q\n", w.header(), neu, nd.kind, nd.name)
+					fmt.Printf("%s\n    at: %s\n    element: %s %q\n", w.header(), neu, nd.kind, nd.name)
 				}
 				if !walk(child, depth+1, neu) {
 					child.Release()

@@ -28,7 +28,7 @@ func wordAnwendung(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 		if g := childWindowOfClass(hwnd, "_WwG"); g != 0 {
 			if d, _ := nativeDispatch(g); d != nil {
 				if app := sub(d, "Application"); app != nil {
-					return app, "Dokumentfenster _WwG", nil
+					return app, "document window _WwG", nil
 				}
 			}
 		}
