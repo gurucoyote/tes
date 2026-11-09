@@ -184,6 +184,78 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 		return vm.ToValue(liste)
 	})
 
+	// dialog_druecken drueckt genau den genannten Knopf, mit Fokuswaechter.
+	// Es gibt keine Namensaehnlichkeit: heisst der Knopf anders, wird nichts
+	// gedrueckt und das Makro sieht einen Fehler.
+	_ = vm.Set("dialog_druecken", func(call goja.FunctionCall) goja.Value {
+		name := strings.TrimSpace(call.Argument(0).String())
+		if name == "" {
+			panic(vm.NewGoError(fmt.Errorf("dialog_druecken: Knopfname fehlt")))
+		}
+		nurIn := ""
+		if arg := call.Argument(1); !goja.IsUndefined(arg) && !goja.IsNull(arg) {
+			nurIn = arg.String()
+		}
+		elem, pfad, aehnlich := findElementByName(k.root, k.walker, name, 10, nurIn, "Button")
+		if elem == nil {
+			hinweis := ""
+			if len(aehnlich) > 0 {
+				hinweis = " (ähnlich: " + strings.Join(aehnlich, ", ") + ")"
+			}
+			panic(vm.NewGoError(fmt.Errorf("dialog_druecken: kein Knopf %q%s", name, hinweis)))
+		}
+		defer elem.Release()
+		k.log("drücke " + name + " bei " + pfad)
+		if err := withFocusGuard(func() error {
+			_, e := patternMethod(elem, UIA_InvokePatternId, 0)
+			return e
+		}); err != nil {
+			panic(vm.NewGoError(fmt.Errorf("dialog_druecken: %w", err)))
+		}
+		return vm.ToValue(true)
+	})
+
+	// retry und assert als Helfer im Makro, wie in roderik.
+	_ = vm.Set("retry", func(call goja.FunctionCall) goja.Value {
+		fn, ok := goja.AssertFunction(call.Argument(0))
+		if !ok {
+			panic(vm.NewGoError(fmt.Errorf("retry: erste Angabe muss eine Funktion sein")))
+		}
+		versuche, pause := 3, 500
+		if arg := call.Argument(1); !goja.IsUndefined(arg) && !goja.IsNull(arg) {
+			obj := arg.ToObject(vm)
+			if v := obj.Get("versuche"); v != nil && !goja.IsUndefined(v) {
+				versuche = int(v.ToInteger())
+			}
+			if v := obj.Get("pause"); v != nil && !goja.IsUndefined(v) {
+				pause = int(v.ToInteger())
+			}
+		}
+		var letzter error
+		for i := 0; i < versuche; i++ {
+			if _, err := fn(goja.Undefined()); err == nil {
+				return vm.ToValue(true)
+			} else {
+				letzter = err
+			}
+			if i < versuche-1 {
+				time.Sleep(time.Duration(pause) * time.Millisecond)
+			}
+		}
+		panic(vm.NewGoError(fmt.Errorf("retry: nach %d Versuchen gescheitert: %v", versuche, letzter)))
+	})
+
+	_ = vm.Set("assert", func(call goja.FunctionCall) goja.Value {
+		if call.Argument(0).ToBoolean() {
+			return goja.Undefined()
+		}
+		meldung := "Zusicherung verletzt"
+		if arg := call.Argument(1); !goja.IsUndefined(arg) {
+			meldung = arg.String()
+		}
+		panic(vm.NewGoError(fmt.Errorf("assert: %s", meldung)))
+	})
+
 	_ = vm.Set("excel_bereich", func(call goja.FunctionCall) goja.Value {
 		bereich := call.Argument(0).String()
 		mappe := ""

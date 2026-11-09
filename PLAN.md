@@ -219,8 +219,17 @@ Zwei Fallen, die Zeit gekostet haben:
   Range.Item(i, j) findet in der spaeten Bindung nichts; es geht ueber
   Range.Cells.Item(n) mit einem laufenden Index.
 
-Noch offen: Druecken aus dem Makro (dialog_druecken mit Whitelist), Retry und
-Assert als Helfer, Ausgabe als JSON neben der Textausgabe.
+Nachgezogen am 09.11.2026: dialog_druecken(name, fenster) drueckt genau den
+genannten Knopf (keine Namensaehnlichkeit, Fokuswaechter, Bericht ueber den
+gefundenen Pfad), dazu retry(fn, {versuche, pause}) und assert(cond, meldung).
+
+Belegt an einem Testdialog (MessageBox "Fokusprobe"):
+  Dialoge: 1
+  - Fokusprobe | Testdialog aus dem Makro.
+  druecke OK bei [8] Dialog Fokusprobe pid=3292 {#32770} /Button
+  gedrueckt, Dialoge danach: 0
+
+Noch offen: Ausgabe als JSON neben der Textausgabe.
 
 Ziel: Abläufe mit Bedingungen und Fehlerbehandlung, ohne Modellrunde dazwischen.
 
