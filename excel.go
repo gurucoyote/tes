@@ -132,8 +132,124 @@ func sub(disp *ole.IDispatch, name string) *ole.IDispatch {
 	return v.ToIDispatch()
 }
 
-// modeExcel liest die aktive Zelle samt Format aus der laufenden Excel-Anwendung.
-func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) {
+// zellenBereich liest einen Bereich Zelle für Zelle. Ganze Blätter wären über
+// das Objektmodell schneller, aber Zelle für Zelle bleibt bei kleinen Bereichen
+// berechenbar und liefert je Zelle Anzeige und Format.
+func zellenBereich(sheet *ole.IDispatch, bereich string, maxZellen int) {
+	v, err := oleutil.GetProperty(sheet, "Range", bereich)
+	if err != nil || v == nil {
+		fmt.Println("Bereich nicht lesbar:", bereich)
+		return
+	}
+	r := v.ToIDispatch()
+	if r == nil {
+		fmt.Println("Bereich nicht lesbar:", bereich)
+		return
+	}
+	zeilen := propZahl(r, "Rows", "Count")
+	spalten := propZahl(r, "Columns", "Count")
+	fmt.Printf("Bereich %s: %d Zeilen, %d Spalten\n", bereich, zeilen, spalten)
+	if zeilen*spalten > maxZellen {
+		fmt.Printf("Zu groß (%d Zellen), Grenze ist %d. Bitte kleiner wählen.\n", zeilen*spalten, maxZellen)
+		return
+	}
+	for i := 1; i <= zeilen; i++ {
+		for j := 1; j <= spalten; j++ {
+			cv, err := oleutil.GetProperty(r, "Item", i, j)
+			if err != nil || cv == nil {
+				continue
+			}
+			c := cv.ToIDispatch()
+			if c == nil {
+				continue
+			}
+			text := prop(c, "Text")
+			format := prop(c, "NumberFormat")
+			fett := ""
+			if f := sub(c, "Font"); f != nil {
+				if prop(f, "Bold") == "ja" {
+					fett = "  fett"
+				}
+			}
+			fmt.Printf("  %s:%d  %q  %s%s\n", spalteName(j), i, text, format, fett)
+		}
+	}
+}
+
+// spalteName macht aus 1 ein A, aus 27 ein AA.
+func spalteName(n int) string {
+	s := ""
+	for n > 0 {
+		n--
+		s = string(rune('A'+n%26)) + s
+		n /= 26
+	}
+	return s
+}
+
+// propZahl liest eine Zahl aus einem Unterobjekt, etwa Rows.Count.
+func propZahl(disp *ole.IDispatch, objekt string, feld string) int {
+	o := sub(disp, objekt)
+	if o == nil {
+		return 0
+	}
+	v, err := oleutil.GetProperty(o, feld)
+	if err != nil || v == nil {
+		return 0
+	}
+	if n, ok := v.Value().(int32); ok {
+		return int(n)
+	}
+	if n, ok := v.Value().(int64); ok {
+		return int(n)
+	}
+	return 0
+}
+
+// blaetterListe zeigt die Blätter der aktiven Mappe mit ihrem benutzten Bereich.
+func blaetterListe(app *ole.IDispatch) {
+	mappe := sub(app, "ActiveWorkbook")
+	if mappe == nil {
+		fmt.Println("Keine Mappe offen.")
+		return
+	}
+	liste := sub(mappe, "Worksheets")
+	if liste == nil {
+		fmt.Println("Keine Blattliste lesbar.")
+		return
+	}
+	n := 0
+	if v, err := oleutil.GetProperty(liste, "Count"); err == nil && v != nil {
+		if k, ok := v.Value().(int32); ok {
+			n = int(k)
+		}
+	}
+	fmt.Printf("Blätter: %d\n", n)
+	for i := 1; i <= n; i++ {
+		v, err := oleutil.GetProperty(liste, "Item", i)
+		if err != nil || v == nil {
+			continue
+		}
+		ws := v.ToIDispatch()
+		if ws == nil {
+			continue
+		}
+		marke := ""
+		if a := sub(app, "ActiveSheet"); a != nil && prop(a, "Name") == prop(ws, "Name") {
+			marke = "  (aktiv)"
+		}
+		benutzt := ""
+		if u := sub(ws, "UsedRange"); u != nil {
+			benutzt = prop(u, "Address")
+		}
+		fmt.Printf("  %d. %s%s  benutzt: %s\n", i, prop(ws, "Name"), marke, benutzt)
+	}
+}
+
+// modeExcel liest die laufende Excel-Anwendung: aktive Zelle, Blätter oder
+// einen genannten Bereich.
+func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	bereich string, blaetter bool) {
 	hwnd := findWindowByClass(root, walker, "XLMAIN")
 	if hwnd == 0 {
 		fmt.Println("Kein Excel-Fenster offen (Klasse XLMAIN nicht gefunden).")
@@ -153,8 +269,24 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		fmt.Printf("Pfad:     %s\n", prop(wb, "FullName"))
 		fmt.Printf("Geändert: gespeichert=%s\n", prop(wb, "Saved"))
 	}
-	if ws := sub(app, "ActiveSheet"); ws != nil {
+	if blaetter {
+		blaetterListe(app)
+		return
+	}
+
+	ws := sub(app, "ActiveSheet")
+	if ws != nil {
 		fmt.Printf("Blatt:    %s\n", prop(ws, "Name"))
+	}
+
+	if bereich != "" {
+		if ws == nil {
+			fmt.Println("Kein Blatt lesbar.")
+			return
+		}
+		fmt.Println()
+		zellenBereich(ws, bereich, 200)
+		return
 	}
 
 	cell := sub(app, "ActiveCell")

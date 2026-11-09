@@ -148,6 +148,8 @@ func usage() {
   chen32.exe                        Fenster auflisten
   chen32.exe --focused              Element mit Tastaturfokus und sein Fenster
   chen32.exe --excel                aktive Zelle aus dem laufenden Excel lesen
+  chen32.exe --excel --sheets       Blätter der Mappe mit benutztem Bereich
+  chen32.exe --excel --range A1:D4  Bereich lesen: Anzeige, Zahlenformat, fett
   chen32.exe --press OK [--in TITEL] Knopf drücken; --in beschränkt auf ein Fenster
   chen32.exe --press OK --dry-run   zeigt, was getroffen würde
   chen32.exe --toggle NAME          Haken oder Umschalter betätigen
@@ -234,7 +236,17 @@ func main() {
 		modeFocused(auto, root, walker)
 		return
 	case "--excel":
-		modeExcel(root, walker)
+		bereich, blaetter := "", false
+		for i := 1; i < len(args); i++ {
+			switch {
+			case args[i] == "--sheets":
+				blaetter = true
+			case args[i] == "--range" && i+1 < len(args):
+				bereich = args[i+1]
+				i++
+			}
+		}
+		modeExcel(root, walker, bereich, blaetter)
 		return
 	case "--notifications":
 		depth, seconds := intArg(args, 1, 10), intArg(args, 2, 20)

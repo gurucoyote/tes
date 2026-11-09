@@ -112,8 +112,7 @@ Erledigt am 09.11.2026
   und das native Objektmodell - aus der 32-Bit-Binary.
 
 Offen
-  Bereich lesen (--excel-range A1:H20) für ganze Zeilen und Spalten
-  Blattliste und benannte Bereiche
+  benannte Bereiche (Namen statt A1:D4)
   Abgleich mit ebenezer: chen liest die Anzeige, ebenezer die Datei, chen
   meldet Abweichungen (ungespeicherte Änderungen, Formatdifferenzen)
   Word über denselben Weg (winword.py zeigt, dass es geht)
