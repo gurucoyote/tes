@@ -224,3 +224,9 @@ bestätigt ..." oder "Kontrolle: unbestätigt ...".
 Makro: dialog_druecken("OK", "Titel") gibt { gedrueckt, bestaetigt, befund }
 zurueck, damit das Makro den Erfolg pruefen kann statt ihn anzunehmen.
 Beispiel: scripts/dialog-bestaetigen.js
+
+Bestätigungspolitik für Aktionen, drei Stufen:
+  free    Haken, Auswahl, Auf-/Zuklappen wirken sofort
+  bound   Drücken, Schließen, Vordergrundaktion nur mit --in oder in Dialogen
+  locked  Namen mit Folge (speichern, löschen, senden, beenden) brauchen --yes
+Ablehnung: englischer Satz und Rückgabewert 3.

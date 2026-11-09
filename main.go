@@ -267,35 +267,38 @@ func main() {
 			usage()
 			os.Exit(2)
 		}
-		dry := false
-		nurIn := ""
+		dry, nurIn, yes := false, "", false
 		for i := 2; i < len(args); i++ {
 			switch {
 			case args[i] == "--dry-run":
 				dry = true
+			case args[i] == "--yes":
+				yes = true
 			case args[i] == "--in" && i+1 < len(args):
 				nurIn = args[i+1]
 				i++
 			}
 		}
-		modePress(root, walker, args[1], dry, 14, nurIn)
+		modePress(root, walker, args[1], dry, 14, nurIn, yes)
 		return
 	case "--toggle", "--select", "--expand", "--collapse":
 		if len(args) < 2 {
 			usage()
 			os.Exit(2)
 		}
-		dry, nurIn := false, ""
+		dry, nurIn, yes := false, "", false
 		for i := 2; i < len(args); i++ {
 			switch {
 			case args[i] == "--dry-run":
 				dry = true
+			case args[i] == "--yes":
+				yes = true
 			case args[i] == "--in" && i+1 < len(args):
 				nurIn = args[i+1]
 				i++
 			}
 		}
-		modeAction(root, walker, strings.TrimPrefix(args[0], "--"), args[1], dry, 14, nurIn)
+		modeAction(root, walker, strings.TrimPrefix(args[0], "--"), args[1], dry, 14, nurIn, yes)
 		return
 	case "--close":
 		if len(args) < 2 {
@@ -332,17 +335,19 @@ func main() {
 			usage()
 			os.Exit(2)
 		}
-		dry, nurIn := false, ""
+		dry, nurIn, yes := false, "", false
 		for i := 2; i < len(args); i++ {
 			switch {
 			case args[i] == "--dry-run":
 				dry = true
+			case args[i] == "--yes":
+				yes = true
 			case args[i] == "--in" && i+1 < len(args):
 				nurIn = args[i+1]
 				i++
 			}
 		}
-		modeDefault(root, walker, args[1], dry, 14, nurIn)
+		modeDefault(root, walker, args[1], dry, 14, nurIn, yes)
 		return
 	case "--word":
 		jsonAus := false

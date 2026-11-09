@@ -16,6 +16,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"syscall"
 	"time"
@@ -183,7 +184,7 @@ func findElementByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 // handleAction ist der gemeinsame Ablauf für alle Element-Aktionen.
 func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	wort string, name string, dryRun bool, maxDepth int, nurIn string, kind string,
-	patternID int32, methode int) {
+	patternID int32, methode int, yes bool) {
 	if strings.TrimSpace(name) == "" {
 		fmt.Printf("Bitte einen Namen angeben, etwa: --%s OK\n", wort)
 		return
@@ -202,6 +203,13 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	}
 	nd, _ := cachedNode(elem)
 	fmt.Printf("Gefunden: %s %q\n  bei: %s\n", nd.kind, nd.name, pfad)
+	allowed, stufe, grund := permission(patternID, nd.name, nurIn, targetInDialog(root, walker, pfad), yes)
+	if !allowed {
+		fmt.Println(grund)
+		elem.Release()
+		os.Exit(3)
+	}
+	fmt.Printf("policy: stage %s\n", stufe)
 	if dryRun {
 		fmt.Println("Trockenübung: nichts getan.")
 		return
@@ -225,23 +233,23 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 
 // modePress drückt einen Knopf, der so heißt wie angegeben.
 func modePress(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	name string, dryRun bool, maxDepth int, nurIn string) {
+	name string, dryRun bool, maxDepth int, nurIn string, yes bool) {
 	handleAction(root, walker, "press", name, dryRun, maxDepth, nurIn, "Button",
-		UIA_InvokePatternId, 0)
+		UIA_InvokePatternId, 0, yes)
 }
 
 // modeAction deckt die Muster ab, die ohne Tippen auskommen.
 func modeAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	wort string, name string, dryRun bool, maxDepth int, nurIn string) {
+	wort string, name string, dryRun bool, maxDepth int, nurIn string, yes bool) {
 	switch wort {
 	case "toggle":
-		handleAction(root, walker, wort, name, dryRun, maxDepth, nurIn, "", UIA_TogglePatternId, 0)
+		handleAction(root, walker, wort, name, dryRun, maxDepth, nurIn, "", UIA_TogglePatternId, 0, yes)
 	case "select":
-		handleAction(root, walker, wort, name, dryRun, maxDepth, nurIn, "", UIA_SelectionItemPatternId, 0)
+		handleAction(root, walker, wort, name, dryRun, maxDepth, nurIn, "", UIA_SelectionItemPatternId, 0, yes)
 	case "expand":
-		handleAction(root, walker, wort, name, dryRun, maxDepth, nurIn, "", UIA_ExpandCollapsePatternId, 0)
+		handleAction(root, walker, wort, name, dryRun, maxDepth, nurIn, "", UIA_ExpandCollapsePatternId, 0, yes)
 	case "collapse":
-		handleAction(root, walker, wort, name, dryRun, maxDepth, nurIn, "", UIA_ExpandCollapsePatternId, 1)
+		handleAction(root, walker, wort, name, dryRun, maxDepth, nurIn, "", UIA_ExpandCollapsePatternId, 1, yes)
 	}
 }
 
@@ -357,7 +365,7 @@ func modePatterns(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 
 // modeDefault ruft die Vordergrundaktion der alten Zugänglichkeitsschicht auf.
 func modeDefault(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	name string, dryRun bool, maxDepth int, nurIn string) {
+	name string, dryRun bool, maxDepth int, nurIn string, yes bool) {
 	handleAction(root, walker, "default", name, dryRun, maxDepth, nurIn, "",
-		10018, 1) // LegacyIAccessible.DoDefaultAction
+		10018, 1, yes) // LegacyIAccessible.DoDefaultAction
 }

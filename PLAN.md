@@ -43,7 +43,23 @@ Erledigt: --patterns nennt die Muster eines Elements, --default ruft die
   bieten Toggle und LegacyIAccessible, kein Invoke.
   Zielbindung: --press nur innerhalb eines genannten Fensters oder Dialogs,
   damit ein gleichnamiger Knopf anderswo nicht getroffen wird
-  Bestätigungspolitik: welche Muster dürfen ohne Rückfrage, welche nicht
+  Bestätigungspolitik: gebaut am 09.11.2026, drei Stufen nach Wirkung
+    free    Haken, Auswahl, Auf- und Zuklappen wirken sofort
+    bound   Drücken, Schließen und die Vordergrundaktion nur innerhalb eines
+            genannten Fensters (--in) oder in einem Dialog
+    locked  Namen mit Folge (speichern, löschen, senden, beenden, neu, nein,
+            abbrechen) brauchen zusätzlich --yes
+  Ablehnung endet mit Rückgabewert 3 und einem englischen Satz, was fehlt.
+  Code und Ausgabe dieser Stufe sind englisch (policy.go), die älteren Texte
+  folgen mit chen-9vd.
+
+  Belegt am 09.11.2026 an der Hakenprobe und an zwei Dialogen:
+    --toggle Testhaken            frei, bestätigt aus -> an
+    --press Zaehlen               abgelehnt, stage bound, exit 3
+    --press Zaehlen --in Hakenprobe   erlaubt, unbestätigt (Wirkung innen)
+    --press Loeschen --in ...     abgelehnt, stage locked
+    --press Loeschen --in ... --yes   erlaubt
+    --press OK (Dialog, ohne --in)    erlaubt, bestätigt, Fenster weg
   Rückmeldung: nach dem Drücken prüfen, ob die erwartete Änderung eingetreten
   ist (Dialog weg, Zelle anders), statt Erfolg anzunehmen
 
