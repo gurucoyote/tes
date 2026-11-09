@@ -61,6 +61,10 @@ Inhalt je Dialog
   welcher Knopf der Vorgabeknopf ist
   ob er eingebettet ist (Office) oder ein eigenes Fenster
 
+Erledigt am 09.11.2026: eingebettete Office-Dialoge erscheinen im Bericht
+(geprüft am echten Excel-Dialog "zwei Arbeitsmappen mit gleichem Namen"),
+Lesereihenfolge folgt jetzt der Lage auf dem Schirm statt dem Baum.
+
 Offen
   Vorgabeknopf: derzeit über den Namen (OK, Ja, Übernehmen). Die Eigenschaft
   dafür fehlt in der gespiegelten IDL; geraten wird nicht, nachdem die
@@ -79,8 +83,14 @@ Zusammenarbeit wie in geteilten tmux-Sitzungen.
 Ziel: "ist diese Zeile richtig formatiert?" für Word, Browser und alles, was
 ein TextPattern anbietet.
 
+Stand: gebaut am 09.11.2026 als --attrs [--pick N | TITEL]. Ohne Auswahl gilt
+die Zeile am Cursor (ExpandToEnclosingUnit), nicht das ganze Dokument. Geprüft
+an einem Word-Dokument: Schrift, Größe, Gewicht, kursiv, Unterstreichung.
+Offen: markierter Text als Ganzes (der Auswahlweg ist gebaut, aber nur mit
+leerer Auswahl getestet), und Abschnitts-Attribute wie Einzüge und Ausrichtung.
+
 Befehl
-  chen32.exe --attrs [--pick N] [--range start:ende]
+  chen32.exe --attrs [--pick N | TITEL]
 
 Umsetzung wie bei NVDA: alle benötigten Attribut-IDs vorher sammeln und in
 einem Aufruf holen (GetAttributeValues), nicht einzeln fragen. Attribute:

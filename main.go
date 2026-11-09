@@ -154,6 +154,7 @@ func usage() {
   chen32.exe --select NAME          Eintrag auswählen
   chen32.exe --expand|--collapse NAME   auf- oder zuklappen
   chen32.exe --close TITEL [--pick N]  Fenster schließen
+  chen32.exe --attrs [--pick N | TITEL]  Schriftformat der Auswahl oder des Textes
   chen32.exe --report [--json]     offene Dialoge: Text, Knöpfe, Vorgabeknopf
   chen32.exe --patterns NAME       welche Muster ein Element anbietet
   chen32.exe --default NAME        Vordergrundaktion der alten Schicht
@@ -320,6 +321,18 @@ func main() {
 			}
 		}
 		modeDefault(root, walker, args[1], dry, 14, nurIn)
+		return
+	case "--attrs":
+		titel, index := "", 0
+		for i := 1; i < len(args); i++ {
+			if args[i] == "--pick" && i+1 < len(args) {
+				index = intArg(args, i+1, 0)
+				i++
+			} else if !strings.HasPrefix(args[i], "--") {
+				titel = args[i]
+			}
+		}
+		modeAttrs(root, walker, titel, index)
 		return
 	case "--report":
 		tiefe, sekunden := intArg(args, 1, 8), intArg(args, 2, 20)
