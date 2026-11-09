@@ -38,8 +38,9 @@ Offen
 
 Testfälle
   1. Testdialog (PowerShell-MessageBox) mit OK schließen - bestanden
-  2. Excel-Dialog mit NetUIButton (Office-Dialog) - offen, Fokusverhalten
-     ist dort anders als beim klassischen Dialog
+  2. Excel-Dialog mit NetUIButton (Office-Dialog) - bestanden am 09.11.2026:
+     "Nein" auf "Möchten Sie eine neue Instanz von Excel starten?" wurde
+     gedrueckt, Fokus kam zurueck (0xa0b68 vorher wie nachher)
   3. Fall GuardX nachstellen: Fenster ohne Schaltfläche über WindowPattern.Close
 
 ## Stufe 2 - Dialogbericht
@@ -175,9 +176,8 @@ kein benanntes Item-Mitglied. GetActiveObject stuerzt aus der 32-Bit-Binary ab
 
 Offen
   (nichts)
-  Formate im Vergleichsskript mitvergleichen (Zahlenformat, fett, Farbe)
-  --find findet keine Zellinhalte: Excel legt Zellen nicht als benannte
-  Elemente in den Baum. Für Zellen gilt --excel.
+  Grenze, keine Aufgabe: --find findet keine Zellinhalte, weil Excel Zellen
+  nicht als benannte Elemente in den Baum legt. Fuer Zellen gilt --excel.
   der Fall "in Excel getippt, nicht gespeichert" ist geprüft: Martin schrieb
   "hier eintest" in H1160, chen meldete gespeichert=nein, der Abgleich zeigte
   "H1160 Schirm: hier eintest / Datei: (leer)". Dabei fiel ein Fehler auf:
