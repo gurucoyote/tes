@@ -148,7 +148,8 @@ func usage() {
   chen32.exe                        Fenster auflisten
   chen32.exe --focused              Element mit Tastaturfokus und sein Fenster
   chen32.exe --excel                aktive Zelle aus dem laufenden Excel lesen
-  chen32.exe --press OK [--dry-run] Knopf drücken, Fokus wird zurückgegeben
+  chen32.exe --press OK [--in TITEL] Knopf drücken; --in beschränkt auf ein Fenster
+  chen32.exe --press OK --dry-run   zeigt, was getroffen würde
   chen32.exe --pick 3               Baum des Fensters Nr. 3
   chen32.exe --text --pick 3        Text des Fensters Nr. 3
   chen32.exe --watch --pick 3       Änderungen am Baum, 2s Takt, 10 Runden
@@ -237,12 +238,17 @@ func main() {
 			os.Exit(2)
 		}
 		dry := false
-		for _, a := range args[2:] {
-			if a == "--dry-run" {
+		nurIn := ""
+		for i := 2; i < len(args); i++ {
+			switch {
+			case args[i] == "--dry-run":
 				dry = true
+			case args[i] == "--in" && i+1 < len(args):
+				nurIn = args[i+1]
+				i++
 			}
 		}
-		modePress(root, walker, args[1], dry, 8)
+		modePress(root, walker, args[1], dry, 8, nurIn)
 		return
 	case "--find":
 		if len(args) < 2 {

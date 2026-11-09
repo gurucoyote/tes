@@ -75,14 +75,18 @@ func withFocusGuard(tun func() error) error {
 // Teiltreffer: "OK" soll OK drücken und nicht Outlook. Wird nichts gefunden,
 // kommen die ähnlichen Namen als Hinweis zurück.
 func findButtonByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	name string, maxDepth int) (*wa.IUIAutomationElement, string, []string) {
+	name string, maxDepth int, nurIn string) (*wa.IUIAutomationElement, string, []string) {
 	want := strings.ToLower(strings.TrimSpace(name))
+	nurIn = strings.ToLower(strings.TrimSpace(nurIn))
 	var treffer *wa.IUIAutomationElement
 	var pfadText string
 	var aehnlich []string
 
 	scanWindows(root, walker, func(w winRef) bool {
 		if treffer != nil {
+			return true
+		}
+		if nurIn != "" && !strings.Contains(strings.ToLower(w.header()), nurIn) {
 			return true
 		}
 		var walk func(x *wa.IUIAutomationElement, depth int, pfad string) bool
@@ -129,14 +133,18 @@ func findButtonByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTre
 
 // modePress drückt einen Knopf, der so heißt wie angegeben.
 func modePress(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	name string, dryRun bool, maxDepth int) {
+	name string, dryRun bool, maxDepth int, nurIn string) {
 	if strings.TrimSpace(name) == "" {
 		fmt.Println("Bitte einen Knopfnamen angeben, etwa: --press OK")
 		return
 	}
-	elem, pfad, aehnlich := findButtonByName(root, walker, name, maxDepth)
+	elem, pfad, aehnlich := findButtonByName(root, walker, name, maxDepth, nurIn)
 	if elem == nil {
-		fmt.Printf("Kein Knopf mit %q gefunden.\n", name)
+		if nurIn != "" {
+			fmt.Printf("Kein Knopf mit %q in Fenstern, die %q enthalten.\n", name, nurIn)
+		} else {
+			fmt.Printf("Kein Knopf mit %q gefunden.\n", name)
+		}
 		for _, a := range aehnlich {
 			fmt.Printf("  ähnlich: %q\n", a)
 		}
