@@ -121,6 +121,17 @@ Makro, verglichen werden die Anzeigetexte je Zelle. Belegt in beide
 Richtungen: unverändert "stimmen überein", nach einer Änderung an der Datei
 "A1 Schirm: Eiji, A, N / Datei: Geaendert um 20 Uhr".
 
+Erledigt am 09.11.2026: der gespeicherte Stand, gegengelesen mit ebenezer.
+Martin schrieb "hier eintest" nach H1160 und speicherte. ebenezer liest aus
+der Datei: G1160 leer, H1160 "hier eintest", I1160 und J1160 leer, H1159
+"* Verkauf Fohlen, Kälber vom Vorjahr", H1161 "Drachenfest". Der Eintrag sitzt
+also an der richtigen Stelle, nicht verschoben, Nachbarzellen unberührt.
+
+Merke: Speichern per SendKeys geht schief. Das Fenster wird zwar aktiviert,
+aber die Tasten landen beim Terminal, das den Vordergrund zurückholt. Sicher
+ist der Weg über das laufende Excel-Objekt (GetActiveObject, Workbook.Save)
+mit vorheriger Prüfung des Mappennamens.
+
 Offen
   benannte Bereiche (Namen statt A1:D4)
   Formate mitvergleichen (Zahlenformat, fett), nicht nur Anzeigetexte
