@@ -1,20 +1,19 @@
 //go:build windows
 
-// chen liest den UIA-Baum von Windows-Fenstern und gibt ihn als Text aus.
+// chen reads the UIA tree of Windows windows and prints it as text.
 //
-// Aufruf:
+// Usage:
 //
-//	chen32.exe                          -> Fenster auflisten (Art, Prozess, PID)
-//	chen32.exe --pick 3                 -> Baum des Fensters Nr. 3
-//	chen32.exe --text --pick 3          -> Text des Fensters Nr. 3
-//	chen32.exe "Notepad" 6 25           -> Baum per Titelteil, Tiefe 6, 25 s
-//	chen32.exe --text "hermes" 8 40     -> Text per Titelteil
-//	chen32.exe --notifications          -> Dialoge, Tooltips, Toasts, Popups
-//	chen32.exe --find "Fehler"          -> Element mit diesem Namen suchen
+//	chen32.exe                          -> list windows (kind, process, PID)
+//	chen32.exe --pick 3                 -> tree of window number 3
+//	chen32.exe --text --pick 3          -> text of window number 3
+//	chen32.exe "Notepad" 6 25           -> tree by title part, depth 6, 25 s
+//	chen32.exe --text "hermes" 8 40     -> text by title part
+//	chen32.exe --notifications          -> dialogs, tooltips, toasts, popups
+//	chen32.exe --find "error"           -> find an element with this name
 //
-// Reiner Lesevorgang: nichts wird geklickt, getippt oder fokussiert.
-// Eigenschaften kommen aus einem Cache-Request, damit nicht jede Eigenschaft
-// einen eigenen prozessübergreifenden Aufruf kostet.
+// Read only by default: nothing is clicked, typed or focused. Properties come
+// from a cache request, so not every property costs a cross-process call.
 package main
 
 import (
@@ -240,24 +239,24 @@ func main() {
 		modeFocused(auto, root, walker)
 		return
 	case "--excel":
-		area, blaetter, namen, jsonAus, workbookChoice := "", false, false, false, ""
+		area, sheets, names, jsonOut, workbookChoice := "", false, false, false, ""
 		for i := 1; i < len(args); i++ {
 			switch {
 			case args[i] == "--sheets":
-				blaetter = true
+				sheets = true
 			case args[i] == "--names":
-				namen = true
+				names = true
 			case args[i] == "--json":
-				jsonAus = true
+				jsonOut = true
 			case args[i] == "--range" && i+1 < len(args):
 				area = args[i+1]
 				i++
-			case (args[i] == "--mappe" || args[i] == "--in") && i+1 < len(args):
+			case (args[i] == "--workbook" || args[i] == "--in") && i+1 < len(args):
 				workbookChoice = args[i+1]
 				i++
 			}
 		}
-		modeExcel(root, walker, area, blaetter, namen, jsonAus, workbookChoice)
+		modeExcel(root, walker, area, sheets, names, jsonOut, workbookChoice)
 		return
 	case "--notifications":
 		depth, seconds := intArg(args, 1, 10), intArg(args, 2, 20)
@@ -368,13 +367,13 @@ func main() {
 		modeDefault(root, walker, args[1], dry, 14, nurIn, yes)
 		return
 	case "--word":
-		jsonAus := false
+		jsonOut := false
 		for _, a := range args[1:] {
 			if a == "--json" {
-				jsonAus = true
+				jsonOut = true
 			}
 		}
-		modeWord(root, walker, jsonAus)
+		modeWord(root, walker, jsonOut)
 		return
 	case "--attrs":
 		titel, index := "", 0
@@ -388,28 +387,28 @@ func main() {
 		}
 		modeAttrs(root, walker, titel, index)
 		return
-	case "--makro":
+	case "--macro", "--makro":
 		if len(args) < 2 {
-			fmt.Println("usage: chen32.exe --makro script.js")
+			fmt.Println("usage: chen32.exe --macro script.js")
 			os.Exit(1)
 		}
-		jsonAus := false
+		jsonOut := false
 		for _, a := range args[2:] {
 			if a == "--json" {
-				jsonAus = true
+				jsonOut = true
 			}
 		}
-		modeMakro(root, walker, args[1], jsonAus)
+		modeMakro(root, walker, args[1], jsonOut)
 		return
 	case "--report":
 		depth, seconds := intArg(args, 1, 8), intArg(args, 2, 20)
-		jsonAus := false
+		jsonOut := false
 		for _, a := range args[1:] {
 			if a == "--json" {
-				jsonAus = true
+				jsonOut = true
 			}
 		}
-		modeReport(root, walker, depth, seconds, jsonAus)
+		modeReport(root, walker, depth, seconds, jsonOut)
 		return
 	case "--find":
 		if len(args) < 2 {

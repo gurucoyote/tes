@@ -32,7 +32,7 @@ geprüft.
     ./chen32.exe --close "Notepad"    # Fenster schließen, Fokus bleibt wo er war
     ./chen32.exe --excel --sheets     # Blätter mit benutztem Bereich
     ./chen32.exe --excel --range A1:D4  # Bereich: Anzeige, Zahlenformat, fett
-    ./chen32.exe --excel --mappe NAME # bei mehreren offenen Mappen die gemeinte
+    ./chen32.exe --excel --workbook NAME # bei mehreren offenen Mappen die gemeinte
     ./scripts/compare-ranges.sh A1:H1 A1374:H1374  # Original gegen Kopie
     ./scripts/compare-sheet.sh A1:D4      # Schirm gegen Datei (ebraucht ebenezer)
     ./chen32.exe --attrs              # Schrift der Zeile am Cursor oder der Auswahl

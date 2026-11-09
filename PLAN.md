@@ -210,7 +210,7 @@ Nebenbefund: ebenezer row-yank kopiert nur die erste Zelle der Zeile. Zelle
 für Zelle (yank/paste je Adresse) trägt Text und Zahlenformat, aber nicht die
 Füllfarbe.
 
-Erledigt am 09.11.2026: --excel --mappe NAME aktiviert eine genannte Mappe.
+Erledigt am 09.11.2026: --excel --workbook NAME aktiviert eine genannte Mappe.
 Ohne das las chen bei mehreren offenen Dateien immer die zuletzt aktive
 (beobachtet: zwei Testdateien offen, gelesen wurde die aeltere).
 
@@ -258,7 +258,7 @@ Testfälle
 
 Stand 09.11.2026: die Engine steht und laeuft.
 
-  chen32.exe --makro skript.js
+  chen32.exe --macro skript.js
 
 Verben (bewusst nur Lesen und Dialoge, kein Schreiben):
   log(text)                     Ausgabe
@@ -301,7 +301,7 @@ Beispiel: scripts/dialog-confirm.js.
 
 Nachgezogen am 09.11.2026: --json neben der Textausgabe.
   --word --json       Dokument, Absatz, Schrift als ein Objekt
-  --makro X --json    { "makro": ..., "logs": [...], "fehler": ... }
+  --macro X --json    { "makro": ..., "logs": [...], "fehler": ... }
 Im JSON-Betrieb sammelt das Makro still, damit stdout reines JSON bleibt;
 Fehler stehen im Feld fehler und der Rueckgabewert ist 1.
 

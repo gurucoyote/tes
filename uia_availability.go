@@ -34,7 +34,7 @@ func availabilityText(v int) string {
 	case 0:
 		return "no"
 	}
-	return "unbekannt"
+	return "unknown"
 }
 
 func encodingNote(e *wa.IUIAutomationElement) string {
