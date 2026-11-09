@@ -166,6 +166,7 @@ func usage() {
   chen32.exe --pick 3               tree of window number 3
   chen32.exe --text --pick 3        text of window number 3
   chen32.exe --watch --pick 3       tree changes, 2s interval, 10 rounds
+  chen32.exe ... --sink FILE        write the output to FILE (append) instead of the screen
   chen32.exe --events --pick 3 60   events of a window, 60 seconds
   chen32.exe --watch "title" 1 20   interval and round count adjustable
   chen32.exe "title part" [depth] [seconds]
@@ -177,6 +178,46 @@ func usage() {
 
 // buildVersion is set at build time (go build -ldflags "-X main.buildVersion=...")
 var buildVersion = "dev"
+
+// extractSink takes --sink PATH or --sink=PATH out of the arguments. The
+// output of every mode can then go to a file that an agent reads when it is
+// working anyway, instead of searching for dialogs in a loop.
+func extractSink(args []string) (string, []string) {
+	path := ""
+	rest := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--sink" && i+1 < len(args):
+			path = args[i+1]
+			i++
+		case args[i] == "--sink":
+			fmt.Fprintln(os.Stderr, "option --sink needs a file path")
+			os.Exit(2)
+		case strings.HasPrefix(args[i], "--sink="):
+			path = strings.TrimPrefix(args[i], "--sink=")
+		default:
+			rest = append(rest, args[i])
+		}
+	}
+	return path, rest
+}
+
+// openSink appends to the file instead of overwriting it and writes one header
+// line per run, so the file tells later which run produced which lines.
+func openSink(path string) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "sink not writable:", err)
+		os.Exit(2)
+	}
+	header := fmt.Sprintf("--- %s  %s\n", time.Now().Format(time.RFC3339), strings.Join(os.Args[1:], " "))
+	if _, err := f.WriteString(header); err != nil {
+		fmt.Fprintln(os.Stderr, "sink not writable:", err)
+		os.Exit(2)
+	}
+	os.Stdout = f
+	fmt.Fprintf(os.Stderr, "writing to %s (append)\n", path)
+}
 
 func main() {
 	// COM im STA verlangt, dass alle Aufrufe auf dem Thread bleiben, der
@@ -230,6 +271,10 @@ func main() {
 	}
 
 	args := os.Args[1:]
+	if sink, rest := extractSink(args); sink != "" {
+		openSink(sink)
+		args = rest
+	}
 	if len(args) == 0 || args[0] == "--windows" {
 		listWindows(root, walker)
 		return
@@ -454,14 +499,6 @@ func main() {
 		return
 	}
 
-	// Anything that still looks like an option here is a typo: it would
-	// otherwise be searched for as a window title and reported as missing.
-	if strings.HasPrefix(args[0], "-") && args[0] != "--pick" {
-		fmt.Fprintf(os.Stderr, "unknown option: %s\n", args[0])
-		usage()
-		os.Exit(2)
-	}
-
 	// From here it is about exactly one window: by number or by title part.
 	textMode := false
 	watchMode := false
@@ -477,6 +514,14 @@ func main() {
 	if len(args) > 0 && args[0] == "--events" {
 		eventMode = true
 		args = args[1:]
+	}
+
+	// Anything that still looks like an option here is a typo: it would
+	// otherwise be searched for as a window title and reported as missing.
+	if strings.HasPrefix(args[0], "-") && args[0] != "--pick" {
+		fmt.Fprintf(os.Stderr, "unknown option: %s\n", args[0])
+		usage()
+		os.Exit(2)
 	}
 
 	var target *wa.IUIAutomationElement

@@ -63,12 +63,17 @@ Erledigt am 10.11.2026
        Zelle mit farbiger Schrift.
      - colorFromNumber scheiterte an wissenschaftlicher Schreibweise
        (1.6777215e+07) und lieferte "#010000" statt "#FFFFFF".
+  8. --sink PFAD (auch --sink=PFAD): die Ausgabe geht in eine Datei statt auf
+     den Schirm, angehaengt mit einer Kopfzeile je Lauf, eine kurze Meldung auf
+     stderr nennt die Datei. Gilt fuer alle Modi, gebaut fuer --watch,
+     --events und --notifications. Belegt am 10.11.2026: Dialog offen,
+     "--notifications --sink dialoge.log" schrieb Titel, Knoepfe und Text in
+     die Datei und liess stdout leer; "--events Fokusprobe 6 --sink" fing
+     beim Schliessen des Dialogs zwei Struktur-Ereignisse ab.
 
 Offen
-  8. Kommentare im Go-Code sind noch deutsch (rund 120 Zeilen). Code-Doku,
+  9. Kommentare im Go-Code sind noch deutsch (rund 120 Zeilen). Code-Doku,
      also nach der Regel englisch, aber ohne Wirkung auf das Verhalten.
-  9. --watch --sink PFAD: Ereignisstrom in eine Datei schreiben, geplant als
-     Grundlage fuer die Zusammenarbeit wie in geteilten tmux-Sitzungen.
  10. --attrs mit markierter Auswahl: der Weg ist gebaut, aber nur mit leerer
      Auswahl geprueft. Abschnitts-Attribute (Einzuege, Ausrichtung) fehlen.
  11. Vorgabeknopf im Dialog nur ueber den Namen erkannt (OK, Ja, Uebernehmen);

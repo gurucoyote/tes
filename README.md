@@ -39,10 +39,16 @@ geprüft.
     ./chen32.exe --attrs --json       # dasselbe als JSON
     ./chen32.exe --excel --json       # aktive Zelle als JSON (ohne Bereich)
     ./chen32.exe --version            # Fassung (beim Bauen per -ldflags gesetzt)
+    ./chen32.exe --notifications --sink dialoge.log   # Ausgabe in eine Datei statt auf den Schirm
     ./chen32.exe --report             # offene Dialoge: Text, Knöpfe, Vorgabeknopf
     ./chen32.exe --report --json      # dasselbe als JSON für den Agenten
     ./chen32.exe --patterns NAME      # welche Muster ein Element anbietet
     ./chen32.exe --default NAME       # Vordergrundaktion der alten Schicht
+
+--sink PFAD (auch --sink=PFAD) haengt die Ausgabe an eine Datei an, statt sie
+auf den Schirm zu schreiben; je Lauf eine Kopfzeile mit Zeitpunkt und Aufruf,
+eine kurze Meldung auf stderr nennt die Datei. Gedacht fuer --watch, --events
+und --notifications, damit man Dialoge melden statt suchen kann.
 
 Ein unbekannter Schalter endet mit "unknown option", der Nutzungshilfe und
 Rückgabewert 2 - er wird nicht als Fenstertitel gesucht.
