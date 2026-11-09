@@ -132,9 +132,23 @@ aber die Tasten landen beim Terminal, das den Vordergrund zurückholt. Sicher
 ist der Weg über das laufende Excel-Objekt (GetActiveObject, Workbook.Save)
 mit vorheriger Prüfung des Mappennamens.
 
+Erledigt am 09.11.2026: Füll- und Schriftfarbe liest chen jetzt mit
+(--excel --range zeigt "füllung #BFBFBF schrift #000000"). Falle: Excel
+liefert die Farbe je nach Zelle als Double (VT_R8), nicht als Ganzzahl.
+
+Probe Zeilenkopie: Zeile 1 (A1 bis D1 mit Text, graue Füllung) mit ebenezer
+ans Tabellenende kopiert, in Excel geöffnet, mit chen beide Zeilen gelesen.
+Ergebnis: Text und Zahlenformat stimmen überein, die graue Füllung fehlt in
+der Kopie. ebenezer bestätigt es an der Datei selbst: A1 "fill light blue",
+A1374 nur "align H=left".
+
+Nebenbefund: ebenezer row-yank kopiert nur die erste Zelle der Zeile. Zelle
+für Zelle (yank/paste je Adresse) trägt Text und Zahlenformat, aber nicht die
+Füllfarbe.
+
 Offen
   benannte Bereiche (Namen statt A1:D4)
-  Formate mitvergleichen (Zahlenformat, fett), nicht nur Anzeigetexte
+  Formate im Vergleichsskript mitvergleichen (Zahlenformat, fett, Farbe)
   --find findet keine Zellinhalte: Excel legt Zellen nicht als benannte
   Elemente in den Baum. Für Zellen gilt --excel.
   der Fall "in Excel getippt, nicht gespeichert" ist geprüft: Martin schrieb

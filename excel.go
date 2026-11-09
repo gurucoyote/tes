@@ -138,10 +138,12 @@ func sub(disp *ole.IDispatch, name string) *ole.IDispatch {
 // das Objektmodell schneller, aber Zelle für Zelle bleibt bei kleinen Bereichen
 // berechenbar und liefert je Zelle Anzeige und Format.
 type zellWert struct {
-	Adresse string `json:"adresse"`
-	Text    string `json:"text"`
-	Format  string `json:"zahlenformat"`
-	Fett    bool   `json:"fett"`
+	Adresse  string `json:"adresse"`
+	Text     string `json:"text"`
+	Format   string `json:"zahlenformat"`
+	Fett     bool   `json:"fett"`
+	Fuellung string `json:"fuellung"`
+	Schrift  string `json:"schriftfarbe"`
 }
 
 type bereichDaten struct {
@@ -201,22 +203,71 @@ func zellenBereichLeise(sheet *ole.IDispatch, bereich string, maxZellen int, sam
 			// bei einem Bereich, der nicht bei A1 beginnt, falsch: H1160
 			// wurde als A1 gemeldet (gefunden am 09.11.2026).
 			adresse := strings.ReplaceAll(prop(c, "Address"), "$", "")
+			fuellung := farbeHex(c, "Interior")
+			schrift := farbeHex(c, "Font")
 			if !jsonAus {
 				fett := ""
 				if istFett {
 					fett = "  fett"
 				}
-				fmt.Printf("  %-6s %q  %s%s\n", adresse, text, format, fett)
+				fmt.Printf("  %-6s %q  %s%s  füllung %s  schrift %s\n",
+					adresse, text, format, fett, fuellung, schrift)
 			}
 			sammeln = append(sammeln, zellWert{
-				Adresse: adresse,
-				Text:    text,
-				Format:  format,
-				Fett:    istFett,
+				Adresse:  adresse,
+				Text:     text,
+				Format:   format,
+				Fett:     istFett,
+				Fuellung: fuellung,
+				Schrift:  schrift,
 			})
 		}
 	}
 	return sammeln
+}
+
+// farbeHex liest die Farbe eines Unterobjekts (Interior oder Font) und dreht
+// Excels BGR in die gewohnte Reihenfolge RRGGBB.
+func farbeHex(c *ole.IDispatch, objekt string) string {
+	o := sub(c, objekt)
+	if o == nil {
+		return "?"
+	}
+	if objekt == "Interior" {
+		if pv, perr := oleutil.GetProperty(o, "Pattern"); perr == nil && pv != nil {
+			if pn, ok := pv.Value().(int32); ok && pn == -4142 {
+				return "keine"
+			}
+		}
+	}
+	v, err := oleutil.GetProperty(o, "Color")
+	if err != nil || v == nil {
+		return "?"
+	}
+	// Excel liefert die Farbe je nach Zelle als Ganzzahl oder als Double
+	// (VT_R8, gefunden am 09.11.2026: 1.6777215e+07 statt 16777215).
+	var n int64
+	switch w := v.Value().(type) {
+	case int32:
+		n = int64(w)
+	case int64:
+		n = w
+	case float64:
+		n = int64(w)
+	default:
+		return "?"
+	}
+	if n < 0 { // automatisch oder Systemfarbe
+		switch n {
+		case -4105, -4142, -16776961:
+			return "automatisch"
+		}
+		return fmt.Sprintf("%d", n)
+	}
+	r := n & 0xFF
+	g := (n >> 8) & 0xFF
+	b := (n >> 16) & 0xFF
+	return fmt.Sprintf("#%02X%02X%02X", r, g, b)
 }
 
 // spalteName macht aus 1 ein A, aus 27 ein AA.
