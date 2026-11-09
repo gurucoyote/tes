@@ -28,6 +28,54 @@ Deutsch bleiben nur Daten: die Liste gefaehrlicher Knopfnamen in policy.go und
 Klassennamen aus Windows (NUIDialog, XLMAIN, EXCEL7) sowie Werte, die Excel
 selbst liefert (Standard, automatisch).
 
+## Runde 2 - Kanten (10.11.2026)
+
+Gefunden beim Durchprobieren der Binärdatei, nicht beim Lesen des Plans.
+Reihenfolge nach Nutzen.
+
+Erledigt am 10.11.2026
+  1. Unbekannter Schalter. --version, --sink, --quatsch landeten als
+     Fenstertitel in der Suche und meldeten "no window ... found". Jetzt:
+     "unknown option: X", Nutzungshilfe, Rueckgabewert 2. Gilt auch fuer
+     unbekannte Unteroptionen von --excel und --attrs.
+  2. Stilles Ignorieren von --json. --excel --json ohne Bereich und
+     --attrs --json druckten weiter Menschen-Text. Jetzt liefern beide JSON:
+     --excel die aktive Zelle (workbook, path, sheet, saved, address, text,
+     value, numberFormat, alignment, font, fill), --excel --sheets die
+     Blattliste, --excel --names Anzahl und Liste, --attrs window, text und
+     die Schriftmerkmale.
+  3. --report mit fremden Schaltern. --report --press OK wurde stumm
+     verschluckt. Jetzt nennt chen den Schalter und verweist auf
+     --press NAME [--in TITEL], Rueckgabewert 2. Fuer depth und seconds
+     nimmt --report Zahlen, alles andere wird abgelehnt.
+  4. --version. Gibt "chen32 dev" aus; gesetzt beim Bauen mit
+     -ldflags "-X main.buildVersion=...".
+  5. Doppelte Ueberschrift in --attrs. Der Block heisst jetzt
+     "font attributes:", die Merkmale darunter (font, size, weight, italic,
+     subscript, superscript, strikethrough, underline).
+  6. Doku-Drift. PLAN nannte die Makro-Verben noch deutsch, Stufe 4 fuehrte
+     Word als offen, obwohl es fertig ist. Mitgezogen.
+  7. Beim Umbau zwei echte Fehler gefunden und behoben:
+     - Jeder Vergleich gegen "ja" war falsch, weil prop() "yes" liefert.
+       Folge: "saved" stand immer auf false, "bold" ebenfalls, und die
+       TextPattern-Verfuegbarkeit meldete immer einen Hinweis. Behoben,
+       gegengeprueft an einer gespeicherten Datei (saved=true) und an einer
+       Zelle mit farbiger Schrift.
+     - colorFromNumber scheiterte an wissenschaftlicher Schreibweise
+       (1.6777215e+07) und lieferte "#010000" statt "#FFFFFF".
+
+Offen
+  8. Kommentare im Go-Code sind noch deutsch (rund 120 Zeilen). Code-Doku,
+     also nach der Regel englisch, aber ohne Wirkung auf das Verhalten.
+  9. --watch --sink PFAD: Ereignisstrom in eine Datei schreiben, geplant als
+     Grundlage fuer die Zusammenarbeit wie in geteilten tmux-Sitzungen.
+ 10. --attrs mit markierter Auswahl: der Weg ist gebaut, aber nur mit leerer
+     Auswahl geprueft. Abschnitts-Attribute (Einzuege, Ausrichtung) fehlen.
+ 11. Vorgabeknopf im Dialog nur ueber den Namen erkannt (OK, Ja, Uebernehmen);
+     die Eigenschaft fehlt in der gespiegelten IDL.
+ 12. Kette Bericht und Handlung in einem Aufruf (report --press), nachdem
+     Punkt 3 das stille Ignorieren abgestellt hat.
+
 ## Stufe 1 - Aktionen (begonnen)
 
 Ziel: der kleinste Satz von Handlungen, der die Fälle aus dem Alltag abdeckt.
@@ -197,7 +245,7 @@ ist der Weg über das laufende Excel-Objekt (GetActiveObject, Workbook.Save)
 mit vorheriger Prüfung des Mappennamens.
 
 Erledigt am 09.11.2026: Füll- und Schriftfarbe liest chen jetzt mit
-(--excel --range zeigt "füllung #BFBFBF schrift #000000"). Falle: Excel
+(--excel --range zeigt "fill #BFBFBF font #000000"). Falle: Excel
 liefert die Farbe je nach Zelle als Double (VT_R8), nicht als Ganzzahl.
 
 Probe Zeilenkopie: Zeile 1 (A1 bis D1 mit Text, graue Füllung) mit ebenezer
@@ -238,15 +286,16 @@ kein benanntes Item-Mitglied. GetActiveObject stuerzt aus der 32-Bit-Binary ab
 (0xc0000005), deshalb der Fensterweg.
 
 Offen
-  (nichts)
-  Grenze, keine Aufgabe: --find findet keine Zellinhalte, weil Excel Zellen
-  nicht als benannte Elemente in den Baum legt. Fuer Zellen gilt --excel.
-  der Fall "in Excel getippt, nicht gespeichert" ist geprüft: Martin schrieb
-  "hier eintest" in H1160, chen meldete gespeichert=nein, der Abgleich zeigte
-  "H1160 Schirm: hier eintest / Datei: (leer)". Dabei fiel ein Fehler auf:
-  selbst gerechnete Adressen stimmten nicht, wenn der Bereich nicht bei A1
-  beginnt (H1160 wurde als A1 gemeldet). Adressen kommen jetzt von Excel.
-  Word über denselben Weg (winword.py zeigt, dass es geht)
+  (nichts) - Word ist ueber denselben Weg erledigt (--word, siehe oben).
+
+Grenze, keine Aufgabe: --find findet keine Zellinhalte, weil Excel Zellen
+nicht als benannte Elemente in den Baum legt. Fuer Zellen gilt --excel.
+
+Belegt: der Fall "in Excel getippt, nicht gespeichert" ist geprüft. Martin
+schrieb "hier eintest" in H1160, chen meldete saved=no, der Abgleich zeigte
+"H1160 Schirm: hier eintest / Datei: (leer)". Dabei fiel ein Fehler auf:
+selbst gerechnete Adressen stimmten nicht, wenn der Bereich nicht bei A1
+beginnt (H1160 wurde als A1 gemeldet). Adressen kommen jetzt von Excel.
 
 Testfälle
   1. Zelle mit Sonderformat (Datum, Währung, Prozent)
@@ -262,11 +311,11 @@ Stand 09.11.2026: die Engine steht und laeuft.
 
 Verben (bewusst nur Lesen und Dialoge, kein Schreiben):
   log(text)                     Ausgabe
-  schlafen(ms)                  Pause, hoechstens 5 s je Aufruf
+  sleep(ms)                     Pause, hoechstens 5 s je Aufruf
   dialogList()                offene Dialoge mit Knoepfen, Text, Prozess
-  excel_bereich(adresse, mappe) Zellen mit Text, Zahlenformat, Farbe, fett
-  excel_blaetter(mappe)         Blaetter mit benutztem Bereich
-  word_dokument()               Dokument, Absatz am Cursor, Schrift
+  excelRange(address, workbook) Zellen mit Text, Zahlenformat, Farbe, fett
+  excelSheets(workbook)         Blaetter mit benutztem Bereich
+  wordDocument()                Dokument, Absatz am Cursor, Schrift
 
 Regeln nach dem Skill roderik-goja-automation, references/extending-macro-engine:
 LockOSThread und STA kommen aus main, Zeitlimit 60 s auf das ganze Makro,
@@ -293,9 +342,8 @@ Belegt an einem Testdialog (MessageBox "Fokusprobe"):
   gedrueckt, Dialoge danach: 0
 
 Nachgezogen am 09.11.2026: dialogPress liefert ein Objekt
-{ gedrueckt, bestaetigt, befund } statt true. Damit ist die Erfolgskontrolle im
-Makro, also die Zusicherung: var r = dialogPress("OK"); assert(r.bestaetigt,
-r.befund). Belegt an einer MessageBox (bestätigt, Fenster weg) und an einem
+die Erfolgskontrolle im Makro: var r = dialogPress("OK"); assert(r.confirmed,
+r.finding) - die Rueckgabe ist { pressed, confirmed, finding }. Belegt an einer MessageBox (bestätigt, Fenster weg) und an einem
 Knopf mit Wirkung nur im Fenster (bestaetigt false, assert wirft).
 Beispiel: scripts/dialog-confirm.js.
 

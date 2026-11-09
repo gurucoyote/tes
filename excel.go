@@ -137,32 +137,32 @@ func sub(disp *ole.IDispatch, name string) *ole.IDispatch {
 // zellenBereich liest einen Bereich Zelle für Zelle. Ganze Blätter wären über
 // das Objektmodell schneller, aber Zelle für Zelle bleibt bei kleinen Bereichen
 // berechenbar und liefert je Zelle Anzeige und Format.
-type zellWert struct {
-	Adresse  string `json:"address"`
-	Text     string `json:"text"`
-	Wert     string `json:"value"`
-	Format   string `json:"numberFormat"`
-	Fett     bool   `json:"bold"`
-	Fuellung string `json:"fill"`
-	Schrift  string `json:"fontColor"`
+type cellValue struct {
+	Address      string `json:"address"`
+	Text         string `json:"text"`
+	Value        string `json:"value"`
+	NumberFormat string `json:"numberFormat"`
+	Bold         bool   `json:"bold"`
+	Fill         string `json:"fill"`
+	FontColor    string `json:"fontColor"`
 }
 
 type areaData struct {
-	Mappe       string     `json:"workbook"`
-	Pfad        string     `json:"path"`
-	Blatt       string     `json:"sheet"`
-	Gespeichert bool       `json:"saved"`
-	Bereich     string     `json:"range"`
-	Zellen      []zellWert `json:"cells"`
+	Workbook string      `json:"workbook"`
+	Path     string      `json:"path"`
+	Sheet    string      `json:"sheet"`
+	Saved    bool        `json:"saved"`
+	Range    string      `json:"range"`
+	Cells    []cellValue `json:"cells"`
 }
 
-func cellRange(sheet *ole.IDispatch, area string, maxZellen int, collect []zellWert) []zellWert {
+func cellRange(sheet *ole.IDispatch, area string, maxZellen int, collect []cellValue) []cellValue {
 	return cellRangeQuiet(sheet, area, maxZellen, collect, false)
 }
 
 // zellenBereichLeise sammelt die Zellen; bei json=true ohne Ausgabe je Zelle,
 // damit stdout reines JSON bleibt.
-func cellRangeQuiet(sheet *ole.IDispatch, area string, maxZellen int, collect []zellWert, jsonAus bool) []zellWert {
+func cellRangeQuiet(sheet *ole.IDispatch, area string, maxZellen int, collect []cellValue, jsonAus bool) []cellValue {
 	v, err := oleutil.GetProperty(sheet, "Range", area)
 	if err != nil || v == nil {
 		fmt.Println("range not readable:", area)
@@ -199,7 +199,7 @@ func cellRangeQuiet(sheet *ole.IDispatch, area string, maxZellen int, collect []
 			format := prop(c, "NumberFormat")
 			istFett := false
 			if f := sub(c, "Font"); f != nil {
-				if prop(f, "Bold") == "ja" {
+				if prop(f, "Bold") == "yes" {
 					istFett = true
 				}
 			}
@@ -217,14 +217,14 @@ func cellRangeQuiet(sheet *ole.IDispatch, area string, maxZellen int, collect []
 				fmt.Printf("  %-6s %q  %s%s  fill %s  font %s\n",
 					adresse, text, format, bold, fuellung, font)
 			}
-			collect = append(collect, zellWert{
-				Adresse:  adresse,
-				Text:     text,
-				Wert:     rawValue,
-				Format:   format,
-				Fett:     istFett,
-				Fuellung: fuellung,
-				Schrift:  font,
+			collect = append(collect, cellValue{
+				Address:      adresse,
+				Text:         text,
+				Value:        rawValue,
+				NumberFormat: format,
+				Bold:         istFett,
+				Fill:         fuellung,
+				FontColor:    font,
 			})
 		}
 	}
@@ -344,7 +344,7 @@ func propZahl(disp *ole.IDispatch, objekt string, feld string) int {
 }
 
 // blaetterListe zeigt die Blätter der aktiven Mappe mit ihrem benutzten Bereich.
-func blaetterListe(app *ole.IDispatch) {
+func blaetterListe(app *ole.IDispatch, jsonOut bool) {
 	workbook := sub(app, "ActiveWorkbook")
 	if workbook == nil {
 		fmt.Println("no workbook open.")
@@ -361,7 +361,16 @@ func blaetterListe(app *ole.IDispatch) {
 			n = int(k)
 		}
 	}
-	fmt.Printf("sheets: %d\n", n)
+	if !jsonOut {
+		fmt.Printf("sheets: %d\n", n)
+	}
+	type sheetInfo struct {
+		Index  int    `json:"index"`
+		Name   string `json:"name"`
+		Active bool   `json:"active"`
+		Used   string `json:"used"`
+	}
+	var rows []sheetInfo
 	for i := 1; i <= n; i++ {
 		v, err := oleutil.GetProperty(liste, "Item", i)
 		if err != nil || v == nil {
@@ -373,19 +382,31 @@ func blaetterListe(app *ole.IDispatch) {
 		}
 		marke := ""
 		if a := sub(app, "ActiveSheet"); a != nil && prop(a, "Name") == prop(ws, "Name") {
-			marke = "  (aktiv)"
+			marke = "  (active)"
 		}
 		benutzt := ""
 		if u := sub(ws, "UsedRange"); u != nil {
 			benutzt = prop(u, "Address")
 		}
+		if jsonOut {
+			rows = append(rows, sheetInfo{Index: i, Name: prop(ws, "Name"), Active: marke != "", Used: benutzt})
+			continue
+		}
 		fmt.Printf("  %d. %s%s  used: %s\n", i, prop(ws, "Name"), marke, benutzt)
+	}
+	if jsonOut {
+		if rows == nil {
+			rows = []sheetInfo{}
+		}
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetEscapeHTML(false)
+		_ = enc.Encode(map[string]any{"workbook": prop(sub(app, "ActiveWorkbook"), "Name"), "sheets": rows})
 	}
 }
 
 // namenListe zeigt die benannten Bereiche der Mappe. Ein Name laesst sich
 // danach direkt als Bereich verwenden: --excel --range "MeinBereich".
-func namenListe(app *ole.IDispatch) {
+func namenListe(app *ole.IDispatch, jsonOut bool) {
 	workbook := sub(app, "ActiveWorkbook")
 	if workbook == nil {
 		fmt.Println("no workbook open.")
@@ -402,7 +423,14 @@ func namenListe(app *ole.IDispatch) {
 		return
 	}
 	n, _ := v.Value().(int32)
-	fmt.Printf("named ranges: %d\n", n)
+	type nameInfo struct {
+		Name     string `json:"name"`
+		RefersTo string `json:"refersTo"`
+	}
+	var rows []nameInfo
+	if !jsonOut {
+		fmt.Printf("named ranges: %d\n", n)
+	}
 	for i := 1; i <= int(n); i++ {
 		// Die Namensliste hat kein benanntes Item-Mitglied; ueber spaete
 		// Bindung ist der einzelne Eintrag nicht erreichbar (belegt am
@@ -417,7 +445,19 @@ func namenListe(app *ole.IDispatch) {
 		if def == nil {
 			continue
 		}
+		if jsonOut {
+			rows = append(rows, nameInfo{Name: prop(def, "Name"), RefersTo: prop(def, "RefersTo")})
+			continue
+		}
 		fmt.Printf("  %-24s %s\n", prop(def, "Name"), prop(def, "RefersTo"))
+	}
+	if jsonOut {
+		if rows == nil {
+			rows = []nameInfo{}
+		}
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetEscapeHTML(false)
+		_ = enc.Encode(map[string]any{"workbook": prop(sub(app, "ActiveWorkbook"), "Name"), "count": n, "names": rows})
 	}
 }
 
@@ -466,11 +506,11 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		fmt.Printf("modified: saved=%s\n", prop(workbook, "Saved"))
 	}
 	if blaetter {
-		blaetterListe(app)
+		blaetterListe(app, jsonAus)
 		return
 	}
 	if namen {
-		namenListe(app)
+		namenListe(app, jsonAus)
 		return
 	}
 
@@ -484,25 +524,67 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 			fmt.Println("no sheet readable.")
 			return
 		}
-		var cells []zellWert
+		var cells []cellValue
 		if !jsonAus {
 			fmt.Println()
 		}
 		cells = cellRangeQuiet(ws, area, 200, cells, jsonAus)
 		if jsonAus {
 			d := areaData{
-				Mappe:       prop(workbook, "Name"),
-				Pfad:        prop(workbook, "FullName"),
-				Blatt:       prop(ws, "Name"),
-				Gespeichert: prop(workbook, "Saved") == "ja",
-				Bereich:     area,
-				Zellen:      cells,
+				Workbook: prop(workbook, "Name"),
+				Path:     prop(workbook, "FullName"),
+				Sheet:    prop(ws, "Name"),
+				Saved:    prop(workbook, "Saved") == "yes",
+				Range:    area,
+				Cells:    cells,
 			}
 			enc := json.NewEncoder(os.Stdout)
 			enc.SetEscapeHTML(false)
 			if err := enc.Encode(d); err != nil {
 				fmt.Println("json error:", err)
 			}
+		}
+		return
+	}
+
+	// JSON without a range: the state of the active cell, so a calling script
+	// never has to parse the human layout.
+	if jsonAus && area == "" {
+		cell := sub(app, "ActiveCell")
+		if cell == nil {
+			fmt.Fprintln(os.Stderr, "active cell not readable.")
+			os.Exit(1)
+		}
+		state := map[string]any{
+			"workbook":     prop(workbook, "Name"),
+			"path":         prop(workbook, "FullName"),
+			"sheet":        prop(ws, "Name"),
+			"saved":        prop(workbook, "Saved") == "yes",
+			"address":      prop(cell, "Address"),
+			"text":         prop(cell, "Text"),
+			"value":        prop(cell, "Formula"),
+			"numberFormat": prop(cell, "NumberFormat"),
+			"alignment":    prop(cell, "HorizontalAlignment"),
+		}
+		if f := sub(cell, "Font"); f != nil {
+			state["font"] = map[string]any{
+				"name":   prop(f, "Name"),
+				"size":   prop(f, "Size"),
+				"bold":   prop(f, "Bold"),
+				"italic": prop(f, "Italic"),
+				"color":  colorFromNumber(prop(f, "Color")),
+			}
+		}
+		if in := sub(cell, "Interior"); in != nil {
+			state["fill"] = map[string]any{
+				"pattern": prop(in, "Pattern"),
+				"color":   colorFromNumber(prop(in, "Color")),
+			}
+		}
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetEscapeHTML(false)
+		if err := enc.Encode(state); err != nil {
+			fmt.Println("json error:", err)
 		}
 		return
 	}

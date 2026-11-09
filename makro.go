@@ -93,7 +93,7 @@ func excelBereichDaten(app *ole.IDispatch, area string) (map[string]interface{},
 	return map[string]interface{}{
 		"mappe":       prop(workbook, "Name"),
 		"blatt":       prop(ws, "Name"),
-		"gespeichert": prop(workbook, "Saved") == "ja",
+		"gespeichert": prop(workbook, "Saved") == "yes",
 		"bereich":     area,
 		"zellen":      cells,
 	}, nil
@@ -349,7 +349,7 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 			"weg":         via,
 			"dokument":    prop(doc, "Name"),
 			"pfad":        prop(doc, "FullName"),
-			"gespeichert": prop(doc, "Saved") == "ja",
+			"gespeichert": prop(doc, "Saved") == "yes",
 			"absatz":      paragraphAtCursor(app),
 		}
 		if sel := sub(app, "Selection"); sel != nil {
@@ -398,7 +398,7 @@ func zahl(disp *ole.IDispatch, name string) int {
 // fettVon liest den Fettdruck einer Zelle.
 func boldOf(c *ole.IDispatch) bool {
 	if f := sub(c, "Font"); f != nil {
-		return prop(f, "Bold") == "ja"
+		return prop(f, "Bold") == "yes"
 	}
 	return false
 }

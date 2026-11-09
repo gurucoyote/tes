@@ -40,8 +40,8 @@ func availabilityText(v int) string {
 func encodingNote(e *wa.IUIAutomationElement) string {
 	tp := availabilityText(patternAvailability(e, UIA_IsTextPatternAvailablePropertyId))
 	vp := availabilityText(patternAvailability(e, UIA_IsValuePatternAvailablePropertyId))
-	if tp == "ja" && vp == "ja" {
+	if tp == "yes" && vp == "yes" {
 		return ""
 	}
-	return " (TextPattern erlaubt: " + tp + ", ValuePattern erlaubt: " + vp + ")"
+	return " (TextPattern available: " + tp + ", ValuePattern available: " + vp + ")"
 }

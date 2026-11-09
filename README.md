@@ -34,12 +34,18 @@ geprüft.
     ./chen32.exe --excel --range A1:D4  # Bereich: Anzeige, Zahlenformat, fett
     ./chen32.exe --excel --workbook NAME # bei mehreren offenen Mappen die gemeinte
     ./scripts/compare-ranges.sh A1:H1 A1374:H1374  # Original gegen Kopie
-    ./scripts/compare-sheet.sh A1:D4      # Schirm gegen Datei (ebraucht ebenezer)
+    ./scripts/compare-sheet.sh A1:D4      # Schirm gegen Datei (braucht ebenezer)
     ./chen32.exe --attrs              # Schrift der Zeile am Cursor oder der Auswahl
+    ./chen32.exe --attrs --json       # dasselbe als JSON
+    ./chen32.exe --excel --json       # aktive Zelle als JSON (ohne Bereich)
+    ./chen32.exe --version            # Fassung (beim Bauen per -ldflags gesetzt)
     ./chen32.exe --report             # offene Dialoge: Text, Knöpfe, Vorgabeknopf
     ./chen32.exe --report --json      # dasselbe als JSON für den Agenten
     ./chen32.exe --patterns NAME      # welche Muster ein Element anbietet
     ./chen32.exe --default NAME       # Vordergrundaktion der alten Schicht
+
+Ein unbekannter Schalter endet mit "unknown option", der Nutzungshilfe und
+Rückgabewert 2 - er wird nicht als Fenstertitel gesucht.
 
 Vor einer Aktion lohnt --patterns: es sagt, ob drücken, umschalten oder
 auswählen der richtige Weg ist, statt es zu raten. Beispiel Excel: die

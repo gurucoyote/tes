@@ -14,7 +14,9 @@ package main
 // Gelesen wird die aktuelle Auswahl; gibt es keine, der ganze Dokumentbereich.
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -30,12 +32,12 @@ var fontAttributes = []struct {
 }{
 	{40005, "font"},
 	{40006, "size"},
-	{40007, "Gewicht"},
-	{40014, "kursiv"},
-	{40016, "tiefgestellt"},
-	{40017, "hochgestellt"},
-	{40026, "durchgestrichen"},
-	{40030, "Unterstreichung"},
+	{40007, "weight"},
+	{40014, "italic"},
+	{40016, "subscript"},
+	{40017, "superscript"},
+	{40026, "strikethrough"},
+	{40030, "underline"},
 }
 
 // findeTextKind sucht das erste Kindelement mit TextPattern.
@@ -190,14 +192,14 @@ func describeAttribute(id int32, v ole.VARIANT) string {
 		case n >= 400:
 			return fmt.Sprintf("normal (%d)", n)
 		default:
-			return fmt.Sprintf("dünn (%d)", n)
+			return fmt.Sprintf("thin (%d)", n)
 		}
 	case 40030: // Unterstreichung
 		n, _ := v.Value().(int32)
 		if n == 0 {
 			return "none"
 		}
-		return fmt.Sprintf("ja (Art %d)", n)
+		return fmt.Sprintf("yes (kind %d)", n)
 	case 40026: // durchgestrichen
 		n, _ := v.Value().(int32)
 		if n == 0 {
@@ -221,7 +223,7 @@ func describeAttribute(id int32, v ole.VARIANT) string {
 
 // modeAttrs liest die Schriftmerkmale des fokussierten Textes bzw. Dokuments.
 func modeAttrs(root *wa.IUIAutomationElement,
-	walker *wa.IUIAutomationTreeWalker, titel string, index int) {
+	walker *wa.IUIAutomationTreeWalker, titel string, index int, jsonOut bool) {
 	var ziel *wa.IUIAutomationElement
 	var header string
 	if index == 0 && titel == "" {
@@ -315,8 +317,26 @@ func modeAttrs(root *wa.IUIAutomationElement,
 	if len(ersteZeile) > 100 {
 		ersteZeile = ersteZeile[:100] + "..."
 	}
+	if jsonOut {
+		attrs := map[string]string{}
+		for _, a := range fontAttributes {
+			v, hr := rangeAttribut(rng, a.ID)
+			if hr != 0 {
+				attrs[a.Name] = fmt.Sprintf("error 0x%08x", uint32(hr))
+				continue
+			}
+			attrs[a.Name] = describeAttribute(a.ID, v)
+			ole.VariantClear(&v)
+		}
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetEscapeHTML(false)
+		if err := enc.Encode(map[string]any{"window": header, "text": ersteZeile, "font": attrs}); err != nil {
+			fmt.Println("json error:", err)
+		}
+		return
+	}
 	fmt.Printf("text: %q\n", ersteZeile)
-	fmt.Println("font:")
+	fmt.Println("font attributes:")
 	for _, a := range fontAttributes {
 		v, hr := rangeAttribut(rng, a.ID)
 		if hr != 0 {

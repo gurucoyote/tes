@@ -146,7 +146,7 @@ func usage() {
 	fmt.Fprintln(os.Stderr, `usage:
   chen32.exe                        list windows
   chen32.exe --focused              element with the keyboard focus and its window
-  chen32.exe --excel                read the active cell from the running Excel
+  chen32.exe --excel [--json]       read the active cell from the running Excel
   chen32.exe --excel --sheets       sheets of the workbook with the used range
   chen32.exe --excel --names        named ranges of the workbook
   chen32.exe --word                 Word: document, paragraph at the cursor, font
@@ -159,7 +159,7 @@ func usage() {
   chen32.exe --select NAME          select an item
   chen32.exe --expand|--collapse NAME   expand or collapse
   chen32.exe --close TITLE [--pick N]   close a window
-  chen32.exe --attrs [--pick N | TITLE]  font of the selection or of the text
+  chen32.exe --attrs [--pick N | TITLE] [--json]  font of the selection or of the text
   chen32.exe --report [--json]      open dialogs: text, buttons, default button
   chen32.exe --patterns NAME        which patterns an element offers
   chen32.exe --default NAME         legacy default action
@@ -170,9 +170,13 @@ func usage() {
   chen32.exe --watch "title" 1 20   interval and round count adjustable
   chen32.exe "title part" [depth] [seconds]
   chen32.exe --text "title part" [depth] [seconds]
+  chen32.exe --version              print the version
   chen32.exe --notifications [depth] [seconds]
   chen32.exe --find "text" [depth] [seconds]`)
 }
+
+// buildVersion is set at build time (go build -ldflags "-X main.buildVersion=...")
+var buildVersion = "dev"
 
 func main() {
 	// COM im STA verlangt, dass alle Aufrufe auf dem Thread bleiben, der
@@ -234,6 +238,9 @@ func main() {
 	switch args[0] {
 	case "--help", "-h":
 		usage()
+		return
+	case "--version":
+		fmt.Printf("chen32 %s\n", buildVersion)
 		return
 	case "--focused":
 		modeFocused(auto, root, walker)
@@ -376,16 +383,22 @@ func main() {
 		modeWord(root, walker, jsonOut)
 		return
 	case "--attrs":
-		titel, index := "", 0
+		titel, index, jsonOut := "", 0, false
 		for i := 1; i < len(args); i++ {
-			if args[i] == "--pick" && i+1 < len(args) {
+			switch {
+			case args[i] == "--json":
+				jsonOut = true
+			case args[i] == "--pick" && i+1 < len(args):
 				index = intArg(args, i+1, 0)
 				i++
-			} else if !strings.HasPrefix(args[i], "--") {
+			case strings.HasPrefix(args[i], "--"):
+				fmt.Fprintf(os.Stderr, "unknown option: %s\n", args[i])
+				os.Exit(2)
+			default:
 				titel = args[i]
 			}
 		}
-		modeAttrs(root, walker, titel, index)
+		modeAttrs(root, walker, titel, index, jsonOut)
 		return
 	case "--macro", "--makro":
 		if len(args) < 2 {
@@ -401,11 +414,31 @@ func main() {
 		modeMakro(root, walker, args[1], jsonOut)
 		return
 	case "--report":
-		depth, seconds := intArg(args, 1, 8), intArg(args, 2, 20)
+		depth, seconds := 8, 20
 		jsonOut := false
+		numbers := 0
 		for _, a := range args[1:] {
-			if a == "--json" {
+			switch {
+			case a == "--json":
 				jsonOut = true
+			case strings.HasPrefix(a, "--"):
+				// Reported instead of silently dropped: --press next to
+				// --report used to be ignored without a word.
+				fmt.Fprintf(os.Stderr, "--report does not take %s\n", a)
+				fmt.Fprintln(os.Stderr, "to act on a dialog use: --press NAME [--in TITLE]")
+				os.Exit(2)
+			default:
+				n, err := strconv.Atoi(a)
+				if err != nil {
+					fmt.Fprintf(os.Stderr, "--report takes numbers for depth and seconds, not %q\n", a)
+					os.Exit(2)
+				}
+				numbers++
+				if numbers == 1 {
+					depth = n
+				} else {
+					seconds = n
+				}
 			}
 		}
 		modeReport(root, walker, depth, seconds, jsonOut)
@@ -421,7 +454,15 @@ func main() {
 		return
 	}
 
-	// Ab hier geht es um genau ein Fenster: per Nummer oder per Titelteil.
+	// Anything that still looks like an option here is a typo: it would
+	// otherwise be searched for as a window title and reported as missing.
+	if strings.HasPrefix(args[0], "-") && args[0] != "--pick" {
+		fmt.Fprintf(os.Stderr, "unknown option: %s\n", args[0])
+		usage()
+		os.Exit(2)
+	}
+
+	// From here it is about exactly one window: by number or by title part.
 	textMode := false
 	watchMode := false
 	if args[0] == "--text" {
@@ -493,9 +534,9 @@ func main() {
 
 	if watchMode {
 		interval := intArg(args, 0, 2)
-		runden := intArg(args, 1, 10)
+		rounds := intArg(args, 1, 10)
 		depth := intArg(args, 2, 10)
-		modeWatch(target, walker, depth, interval, runden)
+		modeWatch(target, walker, depth, interval, rounds)
 		return
 	}
 

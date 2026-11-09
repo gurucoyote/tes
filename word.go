@@ -9,6 +9,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"unsafe"
 
@@ -80,18 +81,18 @@ func paragraphAtCursor(app *ole.IDispatch) string {
 
 // wordBefund ist die Ausgabe von --word in der Maschinenform.
 type wordBefund struct {
-	Weg         string       `json:"via"`
-	Dokument    string       `json:"document"`
-	Pfad        string       `json:"path"`
-	Gespeichert bool         `json:"saved"`
-	Absatz      string       `json:"paragraph"`
-	Schrift     *fontFinding `json:"font,omitempty"`
+	Weg       string       `json:"via"`
+	Dokument  string       `json:"document"`
+	Path      string       `json:"path"`
+	Saved     bool         `json:"saved"`
+	Absatz    string       `json:"paragraph"`
+	FontColor *fontFinding `json:"font,omitempty"`
 }
 
 type fontFinding struct {
 	Name          string `json:"name"`
 	Groesse       string `json:"size"`
-	Fett          bool   `json:"bold"`
+	Bold          bool   `json:"bold"`
 	Kursiv        bool   `json:"italic"`
 	Unterstrichen string `json:"underline"`
 	Farbe         string `json:"color"`
@@ -118,22 +119,22 @@ func modeWord(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		return
 	}
 	befund.Dokument = prop(doc, "Name")
-	befund.Pfad = prop(doc, "FullName")
-	befund.Gespeichert = prop(doc, "Saved") == "ja"
+	befund.Path = prop(doc, "FullName")
+	befund.Saved = prop(doc, "Saved") == "yes"
 	befund.Absatz = paragraphAtCursor(app)
 
 	if sel := sub(app, "Selection"); sel != nil {
 		if font := sub(sel, "Font"); font != nil {
-			befund.Schrift = &fontFinding{
+			befund.FontColor = &fontFinding{
 				Name:          prop(font, "Name"),
 				Groesse:       prop(font, "Size"),
-				Fett:          jaNein(prop(font, "Bold")) == "ja",
-				Kursiv:        jaNein(prop(font, "Italic")) == "ja",
+				Bold:          jaNein(prop(font, "Bold")) == "yes",
+				Kursiv:        jaNein(prop(font, "Italic")) == "yes",
 				Unterstrichen: unterstreichung(prop(font, "Underline")),
 				Farbe:         colorFromNumber(prop(font, "Color")),
 			}
 			if p := sub(sel, "ParagraphFormat"); p != nil {
-				befund.Schrift.Ausrichtung = alignment(prop(p, "Alignment"))
+				befund.FontColor.Ausrichtung = alignment(prop(p, "Alignment"))
 			}
 		}
 	}
@@ -145,21 +146,21 @@ func modeWord(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	fmt.Println("application reached via:", via)
 	fmt.Println()
 	fmt.Printf("document: %s\n", befund.Dokument)
-	fmt.Printf("path:     %s\n", befund.Pfad)
+	fmt.Printf("path:     %s\n", befund.Path)
 	fmt.Printf("modified: saved=%s\n", jaNein(prop(doc, "Saved")))
 	if befund.Absatz == "" {
 		fmt.Println("paragraph at the cursor is empty.")
 		return
 	}
 	fmt.Printf("paragraph: %q\n", kuerzen(befund.Absatz, 160))
-	sch := befund.Schrift
+	sch := befund.FontColor
 	if sch == nil {
 		return
 	}
 	fmt.Println("font:")
 	fmt.Printf("  %-16s %s\n", "name:", sch.Name)
 	fmt.Printf("  %-16s %s pt\n", "size:", sch.Groesse)
-	fmt.Printf("  %-16s %s\n", "bold:", jaNeinBool(sch.Fett))
+	fmt.Printf("  %-16s %s\n", "bold:", jaNeinBool(sch.Bold))
 	fmt.Printf("  %-16s %s\n", "italic:", jaNeinBool(sch.Kursiv))
 	fmt.Printf("  %-16s %s\n", "underline:", sch.Unterstrichen)
 	fmt.Printf("  %-16s %s\n", "color:", sch.Farbe)
@@ -225,12 +226,21 @@ func alignment(value string) string {
 
 // farbeAusZahl dreht Words BGR in RRGGBB.
 func colorFromNumber(value string) string {
+	// Excel hands out some colours as double (16777215) and prints them in
+	// scientific notation; Word hands out integers. Both are BGR.
 	var n int
-	if _, err := fmt.Sscanf(value, "%d", &n); err != nil {
-		return value
+	if _, err := fmt.Sscanf(value, "%d", &n); err != nil || n == 0 || strings.ContainsAny(value, "eE.") {
+		if f, ferr := strconv.ParseFloat(value, 64); ferr == nil {
+			n = int(f)
+		} else if err != nil {
+			return value
+		}
 	}
 	if n < 0 {
-		return "automatisch"
+		return "automatic"
+	}
+	if n > 0xFFFFFF {
+		n &= 0xFFFFFF
 	}
 	return fmt.Sprintf("#%02X%02X%02X", n&0xFF, (n>>8)&0xFF, (n>>16)&0xFF)
 }
