@@ -55,11 +55,15 @@ Erledigt: --patterns nennt die Muster eines Elements, --default ruft die
 
   Belegt am 09.11.2026 an der Hakenprobe und an zwei Dialogen:
     --toggle Testhaken            frei, bestätigt aus -> an
-    --press Zaehlen               abgelehnt, stage bound, exit 3
-    --press Zaehlen --in Hakenprobe   erlaubt, unbestätigt (Wirkung innen)
-    --press Loeschen --in ...     abgelehnt, stage locked
-    --press Loeschen --in ... --yes   erlaubt
+    --press Zählen               abgelehnt, stage bound, exit 3
+    --press Zählen --in Hakenprobe   erlaubt, unbestätigt (Wirkung innen)
+    --press Löschen --in ...     abgelehnt, stage locked
+    --press Löschen --in ... --yes   erlaubt
     --press OK (Dialog, ohne --in)    erlaubt, bestätigt, Fenster weg
+
+  Die Probenskripte in scripts/windows-proben schreiben deutsche Knopfnamen
+  mit echten Umlauten und brauchen dafür ein UTF-8-BOM, sonst liest
+  PowerShell 5 das Skript als ANSI und der Name kommt verstümmelt im Baum an.
   Rückmeldung: nach dem Drücken prüfen, ob die erwartete Änderung eingetreten
   ist (Dialog weg, Zelle anders), statt Erfolg anzunehmen
 
