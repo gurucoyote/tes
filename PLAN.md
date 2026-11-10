@@ -72,14 +72,19 @@ Erledigt am 10.11.2026
      beim Schliessen des Dialogs zwei Struktur-Ereignisse ab.
 
 Offen
-  9. Kommentare im Go-Code sind noch deutsch (rund 120 Zeilen). Code-Doku,
-     also nach der Regel englisch, aber ohne Wirkung auf das Verhalten.
  10. --attrs mit markierter Auswahl: der Weg ist gebaut, aber nur mit leerer
      Auswahl geprueft. Abschnitts-Attribute (Einzuege, Ausrichtung) fehlen.
- 11. Vorgabeknopf im Dialog nur ueber den Namen erkannt (OK, Ja, Uebernehmen);
-     die Eigenschaft fehlt in der gespiegelten IDL.
+ 11. Vorgabeknopf im Dialog nur ueber den Namen erkannt (OK, Ja, Uebernehmen).
+     Es gibt keine UIA-Eigenschaft dafuer (im mingw-Header nicht vorhanden,
+     die Vermutung 30099 war still falsch). Der Weg ist der Zustandsbit der
+     alten Schicht: LegacyIAccessible CurrentState, Bit STATE_SYSTEM_DEFAULT
+     (0x00010000), vorher an einem echten Dialog zu messen.
  12. Kette Bericht und Handlung in einem Aufruf (report --press), nachdem
      Punkt 3 das stille Ignorieren abgestellt hat.
+
+Erledigt aus dieser Liste
+  9. Kommentare im Go-Code sind englisch (chen-ez9); es steht nur noch ein
+     deutsches Plan-Zitat in makro.go, weil es ein Zitat ist.
 
 ## Aufzeichnung und Wiedergabe (Konzept, 10.11.2026)
 
@@ -361,6 +366,31 @@ select dreimal hintereinander.
 Nebenwirkung, bewusst in Kauf genommen: der Alt-Tastendruck geht an das gerade
 vordere Fenster; er öffnet dort höchstens kurz die Menüleiste.
 
+## Qualitätskontrolle per Bild (Idee, 10.11.2026)
+
+Frage: sieht das Word-Dokument wirklich so aus, wie es soll? Ein Bild eines
+einzelnen Fensters beantwortet das, ohne dass ein Mensch hinschaut. Das ist
+kein Steuerweg - Aktionen laufen weiter über UIA, nie über Pixel.
+
+Geplant: chen32.exe --shot [--in TITEL | --pick N] [--out PFAD] [--json]
+  - Ziel ist genau ein Fenster, per demselben Trefferweg wie die Aktionen.
+  - Ausgabe als PNG (Go-Bildpaket, keine Fremdbibliothek), Standardname
+    mit Fenstertitel und Zeitstempel unter /root/.hermes/cache/shots/.
+  - Aufnahme über PrintWindow mit PW_RENDERFULLCONTENT (2): holt das Fenster
+    auch dann, wenn es verdeckt ist. Grenze: Oberflächen mit
+    Grafikbeschleunigung (Office, Browser) liefern damit oft ein leeres oder
+    schwarzes Bild - das ist zu messen, nicht anzunehmen.
+  - Rückfall erst danach: Fenster nach vorn holen und den Bildschirmauschnitt
+    kopieren (BitBlt). Das braucht den Vordergrund, also --yes, und ist damit
+    ausdrücklich der schlechtere Weg.
+  - Kontrolle im Befehl selbst: Bild nicht leer, nicht einfarbig, Größe passt
+    zum Fenster. Gemeldet wird Pfad, Maße und ob der Inhalt plausibel ist.
+  - Vergleich zweier Aufnahmen (--shot --diff ALT) als späterer Ausbau: gleiche
+    Maße und gleicher Inhalt heißt unverändert.
+
+Damit gilt weiter: "Screenshots als Grundlage" bleibt draußen - das Bild ist
+Ergebnis einer Prüfung, nicht Eingabe einer Aktion.
+
 ## Stufe 2 - Dialogbericht
 
 Ziel: ein Bericht je offenem Dialog, den ein Mensch oder ein Agent in zwei
@@ -578,6 +608,6 @@ wegdrücken, den Rest stehen lassen und berichten.
 ## Was bewusst nicht gebaut wird
 
   Klicken nach Koordinaten
-  Screenshots als Grundlage
+  Screenshots als Grundlage für Aktionen (als Prüfbild erlaubt, siehe oben)
   Eigene Prüflogik für xlsx (das ist ebenezers Aufgabe)
   Zweite Makro-Engine mit eigenem Regelwerk
