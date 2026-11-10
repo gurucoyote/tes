@@ -28,6 +28,7 @@ geprüft.
     ./chen32.exe --press OK --dry-run # nur zeigen, was getroffen würde
     ./chen32.exe --report --press 1   # Dialog 1 aus dem Bericht: Vorgabeknopf drücken
     ./chen32.exe --report --states    # je Knopf den MSAA-Zustand (Diagnose)
+    ./chen32.exe --shot --in Word --out '\\wsl.localhost\golang\root\bild.png'  # Prüfbild
     ./chen32.exe --report --press "Ja"  # Knopf nach Namen, Bericht und Handlung in einem
     ./chen32.exe --toggle NAME        # Haken oder Umschalter betätigen
     ./chen32.exe --select NAME        # Eintrag auswählen
@@ -190,6 +191,27 @@ Hintergrundlauf vor einer Aktion prüfen kann, ob der Nutzer gerade woanders arb
 
 Der Weg über die UIA-Schnittstelle GetFocusedElement stürzt in der 32-Bit-Fassung mit
 einer Zugriffsverletzung ab; deshalb die Abfrage über Windows direkt.
+
+## Prüfbild eines Fensters: --shot
+
+    ./chen32.exe --shot [--in TITEL | --pick N] [--out PFAD] [--json]
+
+Ein Bild, um zu prüfen, ob ein Dokument so aussieht wie erwartet. Kein
+Steuerweg: Aktionen laufen über UIA, nie über Pixel.
+
+Aufgenommen wird mit PrintWindow und PW_RENDERFULLCONTENT, das Fenster wird
+dafür nicht nach vorn geholt. chen prüft danach, ob das Bild etwas trägt
+(nicht leer, nicht einfarbig, Größe passt) und sagt es: "plausible" oder
+"not plausible" mit Begründung. Ohne --out landet das Bild im temporären
+Ordner des Windows-Benutzers; für ein Bild, das bleiben soll, einen Pfad nach
+WSL geben.
+
+Aus einem Makro: shot({in: "Word", out: "\\wsl.localhost\golang\root\bild.png"})
+liefert dasselbe Ergebnis als Objekt (path, width, height, colors, plausible).
+
+Gemessen am 10.11.2026: Word, Excel und eine WinForms-Probe liefern alle ein
+brauchbares Bild (1295x767 für die Office-Fenster), der Rückfall über BitBlt
+war nicht nötig.
 
 ## Vorgabeknopf im Bericht
 

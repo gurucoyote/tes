@@ -495,6 +495,9 @@ func main() {
 		}
 		modeMacro(root, walker, args[1], jsonOut)
 		return
+	case "--shot":
+		modeShot(root, walker, args[1:])
+		return
 	case "--report":
 		depth, seconds := 8, 20
 		jsonOut := false

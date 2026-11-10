@@ -308,6 +308,30 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		panic(vm.NewGoError(fmt.Errorf("assert: %s", message)))
 	})
 
+	// shot({in: "Word", out: "/pfad.png"}) photographs one window and returns
+	// path, size, colour count and whether the picture looks plausible - the
+	// same result the command line prints. A check picture, not a control path.
+	_ = vm.Set("shot", func(call goja.FunctionCall) goja.Value {
+		if len(call.Arguments) < 1 {
+			panic(vm.NewGoError(fmt.Errorf("shot: object with in or pick missing")))
+		}
+		obj := call.Argument(0).ToObject(vm)
+		title := strings.TrimSpace(obj.Get("in").String())
+		out := strings.TrimSpace(obj.Get("out").String())
+		index := 0
+		if v := obj.Get("pick"); v != nil && !goja.IsUndefined(v) && !goja.IsNull(v) {
+			index = int(v.ToInteger())
+		}
+		res, err := takeShot(k.root, k.walker, title, index, out)
+		if err != nil {
+			panic(vm.NewGoError(err))
+		}
+		raw, _ := json.Marshal(res)
+		var m map[string]interface{}
+		_ = json.Unmarshal(raw, &m)
+		return vm.ToValue(m)
+	})
+
 	_ = vm.Set("excelRange", func(call goja.FunctionCall) goja.Value {
 		area := call.Argument(0).String()
 		workbook := ""

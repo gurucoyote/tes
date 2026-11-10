@@ -383,9 +383,14 @@ Geplant: chen32.exe --shot [--in TITEL | --pick N] [--out PFAD] [--json]
   - Ausgabe als PNG (Go-Bildpaket, keine Fremdbibliothek), Standardname
     mit Fenstertitel und Zeitstempel unter /root/.hermes/cache/shots/.
   - Aufnahme über PrintWindow mit PW_RENDERFULLCONTENT (2): holt das Fenster
-    auch dann, wenn es verdeckt ist. Grenze: Oberflächen mit
-    Grafikbeschleunigung (Office, Browser) liefern damit oft ein leeres oder
-    schwarzes Bild - das ist zu messen, nicht anzunehmen.
+    auch dann, wenn es verdeckt ist. Gemessen am 10.11.2026: Word, Excel und
+    eine WinForms-Probe liefern alle ein vollständiges Bild (1295x767), auch
+    ohne dass das Fenster vorn stand. Die erwartete Grenze bei Office trat
+    nicht auf; der BitBlt-Rückfall bleibt deshalb ungebaut, bis ein Fall ihn
+    verlangt.
+  - Die Kopfdaten des Bitmap (BITMAPINFOHEADER) müssen 40 Bytes haben: size,
+    width, height (32 Bit), planes und bitCount (16 Bit), dann 6 mal 32 Bit.
+    Mit falschem Aufbau scheitert CreateDIBSection mit einer Größe von 44.
   - Rückfall erst danach: Fenster nach vorn holen und den Bildschirmauschnitt
     kopieren (BitBlt). Das braucht den Vordergrund, also --yes, und ist damit
     ausdrücklich der schlechtere Weg.
