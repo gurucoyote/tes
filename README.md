@@ -192,6 +192,37 @@ Hintergrundlauf vor einer Aktion prüfen kann, ob der Nutzer gerade woanders arb
 Der Weg über die UIA-Schnittstelle GetFocusedElement stürzt in der 32-Bit-Fassung mit
 einer Zugriffsverletzung ab; deshalb die Abfrage über Windows direkt.
 
+## Tippen: --type (strengste Stufe)
+
+    ./chen32.exe --type "Meier" --field "Name" --in "Tabellenprobe" --yes
+    ./chen32.exe --type "Meier" --field "Name" --in Word --dry-run   # nur prüfen
+    ./chen32.exe --type "Meier" --field "id:Body" --in Word --yes    # Feld über AutomationId
+
+Tippen ist die strengste Stufe (stage type) und läuft nur über ValuePattern;
+den Wert liest chen danach zurück und vergleicht ihn. Verweigert wird, ohne
+Ausnahme und auch mit --yes:
+
+- ein Feld ohne Namen oder ein Aufruf ohne benanntes Fenster (--in oder --pick)
+- Passwortfelder (IsPassword der Elementeigenschaft)
+- Feldnamen, die nach Geheimnis klingen (Passwort, Pin, Token, Schlüssel, API-Key)
+- Felder ohne ValuePattern (dann wäre das Ergebnis nicht prüfbar)
+- schreibgeschützte Felder, leerer Text, mehr als 2000 Zeichen
+
+Der eingetippte Text erscheint nie in der Ausgabe, nur die Zeichenzahl, das
+Feld, das Fenster und das Ergebnis. Ohne --dry-run verlangt jeder Aufruf --yes.
+
+Ist der Name der einer Beschriftung, nimmt chen das Feld rechts daneben, wenn
+genau eines in Frage kommt; bei mehreren Kandidaten wird verweigert. Ein Name
+mit id: davor trifft die AutomationId statt des Namens.
+
+Aus einem Makro: typeInto({field: "Name", text: "Meier", in: "Tabellenprobe",
+yes: true}) liefert {field, window, chars, confirmed, finding}; eine Verweigerung
+bricht das Makro mit einem Fehler ab.
+
+Grenze: es gibt keinen Tastaturweg, also kein Tippen in Word-Dokumente oder in
+Anwendungen ohne ValuePattern. Das ist Absicht: Tastatureingaben landen dort, wo
+der Fokus gerade steht, und heben das Fenster nach vorn.
+
 ## Lesereihenfolge
 
 Der Dialogbericht liest in Lesereihenfolge, nicht in der Reihenfolge, in der der

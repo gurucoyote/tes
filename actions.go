@@ -216,6 +216,14 @@ func findElementByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, maxDepth int, onlyIn string, kind string) (*wa.IUIAutomationElement, string, []string, string, int32) {
 	want := strings.ToLower(strings.TrimSpace(name))
+	// "id:Body" matches the automation id instead of the name. Word's document
+	// body is an Edit called "1-Seiteninhalt", which changes with the page
+	// number; its id Body does not (measured 10.11.2026).
+	wantID := false
+	if strings.HasPrefix(want, "id:") {
+		wantID = true
+		want = strings.TrimPrefix(want, "id:")
+	}
 	onlyIn = strings.ToLower(strings.TrimSpace(onlyIn))
 	var matches *wa.IUIAutomationElement
 	var pathText string
@@ -258,7 +266,14 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 				via := path + "/" + nd.kind
 				if kind == "" || nd.kind == kind {
 					kand := strings.ToLower(strings.TrimSpace(nd.name))
-					if kand == want {
+					if wantID && strings.ToLower(strings.TrimSpace(nd.autoID)) == want {
+						child.AddRef()
+						matches = child
+						pathText = w.header() + " " + via
+						windowTitle, windowPID = w.node.name, w.node.pid
+						return false
+					}
+					if !wantID && kand == want {
 						child.AddRef()
 						matches = child
 						pathText = w.header() + " " + via

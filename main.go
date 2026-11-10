@@ -189,6 +189,20 @@ var filterText string
 // provider hands out its children.
 var readingOrder bool
 
+// windowTitleByIndex returns the title of the window with that number from the
+// window list, so --pick can be used wherever a window name is wanted.
+func windowTitleByIndex(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, index int) string {
+	title := ""
+	scanWindows(root, walker, func(w winRef) bool {
+		if w.index == index {
+			title = w.node.name
+			return false
+		}
+		return true
+	})
+	return title
+}
+
 // inReadingOrder sorts siblings by position; see orderIndices for the rule.
 func inReadingOrder(in []*wa.IUIAutomationElement) []*wa.IUIAutomationElement {
 	pos := make([]positioned, len(in))
@@ -391,6 +405,42 @@ func main() {
 			}
 		}
 		modePress(root, walker, args[1], dry, 14, onlyIn, yes)
+		return
+	case "--type":
+		// chen32.exe --type "Text" --in "Fenster" [--pick N] [--yes] [--dry-run]
+		// The field is named with --field, or it is the field in the window.
+		if len(args) < 2 {
+			usage()
+			os.Exit(2)
+		}
+		text := args[1]
+		field, onlyIn := "", ""
+		dry, yes := false, false
+		for i := 2; i < len(args); i++ {
+			switch {
+			case args[i] == "--dry-run":
+				dry = true
+			case args[i] == "--yes":
+				yes = true
+			case args[i] == "--in" && i+1 < len(args):
+				onlyIn = args[i+1]
+				i++
+			case args[i] == "--field" && i+1 < len(args):
+				field = args[i+1]
+				i++
+			case args[i] == "--pick" && i+1 < len(args):
+				if n, err := strconv.Atoi(args[i+1]); err == nil {
+					if title := windowTitleByIndex(root, walker, n); title != "" {
+						onlyIn = title
+					}
+				}
+				i++
+			default:
+				fmt.Fprintf(os.Stderr, "--type does not take %s\n", args[i])
+				os.Exit(2)
+			}
+		}
+		modeType(root, walker, text, field, onlyIn, yes, dry)
 		return
 	case "--toggle", "--select", "--expand", "--collapse":
 		if len(args) < 2 {

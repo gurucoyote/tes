@@ -31,6 +31,7 @@ const (
 	stageLocked
 	stageDisruptive
 	stageBackground
+	stageType
 )
 
 func (s stage) String() string {
@@ -43,6 +44,8 @@ func (s stage) String() string {
 		return "locked"
 	case stageBackground:
 		return "background"
+	case stageType:
+		return "type"
 	}
 	return "disruptive"
 }
@@ -65,6 +68,63 @@ func stageForPattern(patternID int32) stage {
 		return stageFree
 	}
 	return stageBound
+}
+
+// secretWords mark fields whose content is a secret. Typing there is refused
+// outright - not even --yes opens that door. The rule is a guard, not proof:
+// a field can be a secret without carrying one of these words.
+var secretWords = []string{
+	"passwort", "password", "passphrase", "kennwort", "geheim",
+	"pin", "token", "schlüssel", "schluessel", "api key", "apikey", "secret",
+}
+
+// maxTypeChars caps one typing call: a long dump belongs in the document, not
+// in a command line that is repeated by hand.
+const maxTypeChars = 2000
+
+// isSecretName reports whether the element name points at a secret field.
+func isSecretName(name string) bool {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	for _, w := range secretWords {
+		if strings.Contains(lower, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// permissionType is the policy for typing. It is the strictest stage:
+//
+//   - the field must be named and the window must be named
+//   - the field must offer ValuePattern and must not be read only
+//   - a password or secret field is refused, with or without --yes
+//   - empty text and more than maxTypeChars are refused
+//   - --yes is required, always
+//
+// The caller reads the value back afterwards; this function only decides
+// whether typing may start.
+func permissionType(name, targetWindow string, isPassword, hasValue, readOnly bool, chars int, yes bool) (bool, stage, string) {
+	switch {
+	case strings.TrimSpace(name) == "":
+		return false, stageType, "refused: typing needs a named field"
+	case strings.TrimSpace(targetWindow) == "":
+		return false, stageType, "refused: typing needs a named window (--in TITLE), never a search over everything"
+	case isPassword:
+		return false, stageType, fmt.Sprintf("refused: %q is a password field. chen does not type into password fields, not even with --yes.", name)
+	case isSecretName(name):
+		return false, stageType, fmt.Sprintf("refused: %q looks like a secret field. chen does not type into it, not even with --yes.", name)
+	case !hasValue:
+		return false, stageType, fmt.Sprintf("refused: %q offers no ValuePattern, so the text could not be set and read back. Typing stays on fields that can be verified.", name)
+	case readOnly:
+		return false, stageType, fmt.Sprintf("refused: %q is read only.", name)
+	case chars == 0:
+		return false, stageType, "refused: empty text"
+	case chars > maxTypeChars:
+		return false, stageType, fmt.Sprintf("refused: %d characters is more than the limit of %d per call", chars, maxTypeChars)
+	case !yes:
+		return false, stageType, fmt.Sprintf("refused: typing is stage type and always needs --yes (%d characters into %q in %q)", chars, name, targetWindow)
+	}
+	return true, stageType, ""
 }
 
 // isDangerousName reports whether the element name carries a consequence.

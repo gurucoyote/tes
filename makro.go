@@ -311,6 +311,32 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 	// shot({in: "Word", out: "/pfad.png"}) photographs one window and returns
 	// path, size, colour count and whether the picture looks plausible - the
 	// same result the command line prints. A check picture, not a control path.
+	// typeInto({field: "Name", text: "Meier", in: "Fenster", yes: true}) sets a
+	// field through ValuePattern and reads it back. The strict policy of the
+	// command line applies unchanged: named field, named window, no password or
+	// secret field, and yes must be true.
+	_ = vm.Set("typeInto", func(call goja.FunctionCall) goja.Value {
+		if len(call.Arguments) < 1 {
+			panic(vm.NewGoError(fmt.Errorf("typeInto: object with field, text and in missing")))
+		}
+		obj := call.Argument(0).ToObject(vm)
+		field := strings.TrimSpace(obj.Get("field").String())
+		text := obj.Get("text").String()
+		window := strings.TrimSpace(obj.Get("in").String())
+		yes := false
+		if v := obj.Get("yes"); v != nil && !goja.IsUndefined(v) && !goja.IsNull(v) {
+			yes = v.ToBoolean()
+		}
+		res, err := typeChecked(k.root, k.walker, text, field, window, yes, false)
+		if err != nil {
+			panic(vm.NewGoError(err))
+		}
+		raw, _ := json.Marshal(res)
+		var m map[string]interface{}
+		_ = json.Unmarshal(raw, &m)
+		return vm.ToValue(m)
+	})
+
 	_ = vm.Set("shot", func(call goja.FunctionCall) goja.Value {
 		if len(call.Arguments) < 1 {
 			panic(vm.NewGoError(fmt.Errorf("shot: object with in or pick missing")))

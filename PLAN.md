@@ -161,7 +161,10 @@ Erledigt am 09.11.2026
   Eingebettete Dialoge werden in --notifications erkannt (NUIDialog)
 
 Offen
-  ValuePattern (Text schreiben) - zurückgestellt, siehe unten
+  ValuePattern (Text schreiben) - entschieden und gebaut am 10.11.2026,
+     Ticket chen-raz: --type und typeInto, nur ueber ValuePattern, Wert wird
+     zurueckgelesen, nie Passwort-/Geheimfelder, immer benanntes Feld und
+     benanntes Fenster, immer --yes, nie Tastatureingabe
   Erledigt am 09.11.2026: Erfolgskontrolle nach jeder Aktion. chen liest den
 Musterzustand vorher und nachher (Haken an/aus, auf/zu, ausgewaehlt) und
 vergleicht die Fensterlage (Anzahl und Titel). Gemeldet wird

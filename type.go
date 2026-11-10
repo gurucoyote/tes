@@ -1,0 +1,261 @@
+//go:build windows
+
+package main
+
+// Typing into a field, behind the strictest stage.
+//
+// Decided 2026-11-10 with Martin: chen may type, but never quietly. The text is
+// set through ValuePattern, read back and compared - so a typing action is
+// always a verified action. No keyboard emulation: that would raise the window
+// and type wherever the focus happens to be, which is exactly the failure this
+// policy exists to prevent.
+//
+// What is refused outright: unnamed fields, unnamed windows, password fields,
+// fields that look like secrets, read-only fields, empty text, and more than
+// maxTypeChars in one call.
+
+import (
+	"fmt"
+	"os"
+	"syscall"
+	"unsafe"
+
+	"github.com/go-ole/go-ole"
+	wa "github.com/hnakamur/w32uiautomation"
+)
+
+// UIA_ValuePatternId methods after IUnknown: SetValue 0, get_CurrentValue 1,
+// get_CurrentIsReadOnly 2 (mingw-w64 uiautomationclient.h).
+
+// valuePatternOf returns the ValuePattern pointer, or nil when the element does
+// not offer it.
+func valuePatternOf(e *wa.IUIAutomationElement) uintptr {
+	p, _ := currentPattern(e, wa.PATTERNID(wa.UIA_ValuePatternId))
+	if p == nil {
+		return 0
+	}
+	return uintptr(unsafe.Pointer(p))
+}
+
+func valueCall(p uintptr, method int, arg uintptr) (uintptr, error) {
+	vtbl := *(*uintptr)(unsafe.Pointer(p))
+	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+method)*unsafe.Sizeof(uintptr(0))))
+	hr, _, _ := syscall.Syscall(fn, 2, p, arg, 0)
+	if hr != 0 {
+		return hr, fmt.Errorf("value call %d failed (HRESULT 0x%08x)", method, uint32(hr))
+	}
+	return 0, nil
+}
+
+// valueRead returns the current value of the field.
+func valueRead(p uintptr) (string, error) {
+	var b *uint16
+	if _, err := valueCall(p, 1, uintptr(unsafe.Pointer(&b))); err != nil {
+		return "", err
+	}
+	if b == nil {
+		return "", nil
+	}
+	s := ole.BstrToString(b)
+	ole.SysFreeString((*int16)(unsafe.Pointer(b)))
+	return s, nil
+}
+
+// valueIsReadOnly asks the pattern whether the field accepts a value.
+func valueIsReadOnly(p uintptr) bool {
+	var ro int32
+	if _, err := valueCall(p, 2, uintptr(unsafe.Pointer(&ro))); err != nil {
+		return true // unknown counts as read only: do not write
+	}
+	return ro != 0
+}
+
+// valueSet writes the text through the pattern.
+func valueSet(p uintptr, text string) error {
+	b := ole.SysAllocString(text)
+	defer ole.SysFreeString((*int16)(unsafe.Pointer(b)))
+	_, err := valueCall(p, 0, uintptr(unsafe.Pointer(b)))
+	return err
+}
+
+// isPasswordField asks the element itself whether it hides its content.
+func isPasswordField(e *wa.IUIAutomationElement) bool {
+	var out int32
+	hr, _, _ := syscall.Syscall(e.VTable().Get_CurrentIsPassword, 2,
+		uintptr(unsafe.Pointer(e)), uintptr(unsafe.Pointer(&out)), 0)
+	if hr != 0 {
+		// Unknown is treated as a password field: refusing is the safe side.
+		return true
+	}
+	return out != 0
+}
+
+// editableFieldBeside looks for the editable field next to a label: same window,
+// vertically overlapping, standing to the right. It returns nil and a note when
+// there is none or more than one candidate.
+func editableFieldBeside(label *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) (*wa.IUIAutomationElement, string) {
+	lr, err := label.Get_CurrentBoundingRectangle()
+	if err != nil {
+		return nil, ""
+	}
+	// Walk from the window, not from the label: the label has no children.
+	top := label
+	top.AddRef()
+	for hops := 0; hops < 12; hops++ {
+		parent, perr := walker.GetParentElement(top)
+		if perr != nil || parent == nil {
+			break
+		}
+		nd, _ := cachedNode(parent)
+		top.Release()
+		top = parent
+		if nd.kind == "Window" {
+			break
+		}
+	}
+	defer top.Release()
+
+	var found *wa.IUIAutomationElement
+	ambiguous := false
+	var walk func(e *wa.IUIAutomationElement, depth int)
+	walk = func(e *wa.IUIAutomationElement, depth int) {
+		if depth > 10 || ambiguous {
+			return
+		}
+		for c, cerr := walker.GetFirstChildElement(e); cerr == nil && c != nil; {
+			nd, _ := cachedNode(c)
+			cr, rerr := c.Get_CurrentBoundingRectangle()
+			overlaps := rerr == nil &&
+				cr.Top < lr.Bottom && cr.Bottom > lr.Top &&
+				cr.Left > lr.Left && cr.Left-lr.Right < 200
+			if nd.kind == "Edit" && overlaps && valuePatternOf(c) != 0 {
+				if found != nil {
+					ambiguous = true
+				} else {
+					c.AddRef()
+					found = c
+				}
+			}
+			walk(c, depth+1)
+			next, nerr := walker.GetNextSiblingElement(c)
+			c.Release()
+			if nerr != nil {
+				break
+			}
+			c = next
+		}
+	}
+	walk(top, 0)
+	if ambiguous {
+		if found != nil {
+			found.Release()
+		}
+		return nil, "more than one field next to it, name the field itself"
+	}
+	return found, ""
+}
+
+// modeType sets a field to the given text. The text is never printed; the
+// output names the field, the window and the number of characters.
+func modeType(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	text, name, onlyIn string, yes, dryRun bool) {
+	if _, err := typeChecked(root, walker, text, name, onlyIn, yes, dryRun); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+}
+
+// typeResult is what a typing call reports; the typed text itself never appears.
+type typeResult struct {
+	Field     string `json:"field"`
+	Window    string `json:"window"`
+	Chars     int    `json:"chars"`
+	Confirmed bool   `json:"confirmed"`
+	Finding   string `json:"finding"`
+	DryRun    bool   `json:"dryRun,omitempty"`
+}
+
+// typeChecked is the core the command line and the macro share: policy, then
+// set the value, then read it back. Every refusal is an error, never a shrug.
+func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	text, name, onlyIn string, yes, dryRun bool) (typeResult, error) {
+	// A label and its field often share the name (the field is called after its
+	// text). Look for an editable field first, then for anything, and when the
+	// hit turns out to be a label, take the field to its right.
+	elem, header, similar, windowTitle, _ := findElementByNameFull(root, walker, name, 14, onlyIn, "Edit")
+	if elem == nil {
+		elem, header, similar, windowTitle, _ = findElementByNameFull(root, walker, name, 14, onlyIn, "")
+	}
+	if elem != nil && valuePatternOf(elem) == 0 {
+		if field, why := editableFieldBeside(elem, walker); field != nil {
+			elem.Release()
+			elem = field
+			header = "field next to " + name
+		} else if why != "" {
+			similar = append(similar, why)
+		}
+	}
+	if elem == nil {
+		msg := fmt.Sprintf("no field %q found", name)
+		for _, s := range similar {
+			msg += "\n  similar: " + s
+		}
+		return typeResult{}, fmt.Errorf("%s", msg)
+	}
+	defer elem.Release()
+
+	// The window the field was found in: for the policy and for the act line.
+	scope := windowTitle
+	if scope == "" {
+		scope = onlyIn
+	}
+
+	chars := len([]rune(text))
+	pattern := valuePatternOf(elem)
+	hasValue := pattern != 0
+	readOnly := hasValue && valueIsReadOnly(pattern)
+	password := isPasswordField(elem)
+
+	ok, st, message := permissionType(name, scope, password, hasValue, readOnly, chars, yes)
+	if !ok {
+		return typeResult{}, fmt.Errorf("%s\nat: %s", message, header)
+	}
+
+	fmt.Printf("at: %s\n", header)
+	res := typeResult{Field: name, Window: scope, Chars: chars}
+	if dryRun {
+		res.DryRun = true
+		res.Confirmed = false
+		res.Finding = fmt.Sprintf("would type %d characters (stage %s), not typed", chars, st)
+		fmt.Println("would type", chars, "characters (stage "+st.String()+"), not typed")
+		return res, nil
+	}
+
+	before, _ := valueRead(pattern)
+	if err := valueSet(pattern, text); err != nil {
+		fmt.Printf("act: type %q window=%q chars=%d stage=%s result=error\n", name, scope, chars, st)
+		return res, fmt.Errorf("typing failed: %w", err)
+	}
+	after, err := valueRead(pattern)
+	switch {
+	case err != nil:
+		res.Finding = "value not readable after typing: " + err.Error()
+	case after == text:
+		res.Confirmed = true
+		res.Finding = fmt.Sprintf("value now holds the %d characters", chars)
+	case before == after:
+		res.Finding = "value unchanged"
+	default:
+		res.Finding = fmt.Sprintf("value changed but does not match what was typed (%d characters in the field)", len([]rune(after)))
+	}
+	result := "not confirmed"
+	if res.Confirmed {
+		result = "confirmed"
+	}
+	fmt.Printf("check: %s - %s\n", result, res.Finding)
+	fmt.Printf("act: type %q window=%q chars=%d stage=%s result=%s\n", name, scope, chars, st, result)
+	if !res.Confirmed {
+		return res, fmt.Errorf("typing not confirmed: %s", res.Finding)
+	}
+	return res, nil
+}
