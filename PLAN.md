@@ -323,6 +323,34 @@ Drei Fehler fielen beim Messen auf (eigene Tickets):
   - --close meldete einmal Erfolg, weil während der Kontrolle ein fremdes
     Fenster ("Programmumschaltung") verschwand, das Ziel aber blieb.
 
+### Fokus zurückholen (gelöst am 10.11.2026)
+
+Gemessen mit einem Debug-Schalter (CHEN_DEBUG_RESTORE=1), der die Rückgabewerte
+der Windows-Aufrufe ausgibt:
+
+  SetForegroundWindow                     Rückgabe 0, GetLastError sagt "success"
+  AttachThreadInput an den Vordergrund-   Rückgabe 0 (hilft nicht)
+  Thread, dann SetForegroundWindow
+  synthetischer Alt-Tastendruck, dann     Rückgabe 1, Fenster kam zurück
+  SetForegroundWindow
+
+Also: nicht die Sperrzeit und nicht die Reihenfolge war das Problem, sondern
+Windows verweigert den Vordergrundwechsel, bis der Prozess als Eingabe-Eigner
+gilt. Ein Alt-Tastendruck (keybd_event, VK_MENU) verschafft ihm das.
+
+chen versucht in dieser Reihenfolge (SetForegroundWindow, Attach an den
+Vordergrund-Thread, Alt plus SetForegroundWindow, SwitchToThisWindow) und
+wiederholt das bis zu zwei Sekunden, weil die Zielanwendung den Fokus nach dem
+Aufruf noch einmal holt. Der Wächter beobachtet den Wechsel bis zu 800 ms;
+vorher schlief er blind 250 ms und prüfte einmal.
+
+Belegt: zehn Aktionen (5x select, 3x toggle, 2x press) auf verdeckte Fenster,
+danach war der Vordergrund zehnmal wieder das Terminal. Vorher scheiterte
+select dreimal hintereinander.
+
+Nebenwirkung, bewusst in Kauf genommen: der Alt-Tastendruck geht an das gerade
+vordere Fenster; er öffnet dort höchstens kurz die Menüleiste.
+
 ## Stufe 2 - Dialogbericht
 
 Ziel: ein Bericht je offenem Dialog, den ein Mensch oder ein Agent in zwei

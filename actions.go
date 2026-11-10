@@ -38,6 +38,7 @@ var (
 	procIsWindow          = user32.NewProc("IsWindow")
 	procAttachThreadInput = user32.NewProc("AttachThreadInput")
 	procSwitchToWindow    = user32.NewProc("SwitchToThisWindow")
+	procKeybdEvent        = user32.NewProc("keybd_event")
 	procGetCurrentThread  = kernel32.NewProc("GetCurrentThreadId")
 )
 
@@ -67,57 +68,93 @@ func patternMethod(e *wa.IUIAutomationElement, patternID int32, method int) (uin
 	return 0, nil
 }
 
-// Restoring the focus puts the window back in front. SetForegroundWindow alone
-// often is not enough: Windows allows it only to the process that owns the
-// foreground or has just received input. Proven on 09.11.2026 on an Office
-// dialog that pulled the foreground to itself and did not give it back.
-// Hence two stages: first attach the input queues (that grants the
-// permission), then SwitchToThisWindow as the last resort.
+// Restoring the focus puts the window back in front. A single attempt is not
+// enough, and plain SetForegroundWindow is refused by Windows: the call
+// returns 0 while GetLastError reports success (measured 10.11.2026). Only a
+// synthetic ALT press right before it makes the process count as the input
+// owner and the call return 1. Hence a loop for up to two seconds through four
+// ways in this order: SetForegroundWindow, attach to the current foreground
+// thread, ALT + SetForegroundWindow, SwitchToThisWindow.
 func restoreFocus(target uintptr) bool {
 	if target == 0 {
 		return false
 	}
-	if foregroundWindow() == target {
-		return true
-	}
-	procSetForeground.Call(target)
-	time.Sleep(80 * time.Millisecond)
-	if foregroundWindow() == target {
-		return true
-	}
-	var pid uint32
-	targetTid, _, _ := procGetWindowThread.Call(target, uintptr(unsafe.Pointer(&pid)))
+	deadline := time.Now().Add(2 * time.Second)
 	ownTid, _, _ := procGetCurrentThread.Call()
-	if targetTid != 0 {
-		procAttachThreadInput.Call(ownTid, targetTid, 1)
-		procSetForeground.Call(target)
-		procAttachThreadInput.Call(ownTid, targetTid, 0)
-		time.Sleep(80 * time.Millisecond)
+	debug := os.Getenv("CHEN_DEBUG_RESTORE") != ""
+	attempt := 0
+	for {
 		if foregroundWindow() == target {
 			return true
 		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		attempt++
+		r, _, e := procSetForeground.Call(target)
+		if debug {
+			fmt.Printf("restore %d: SetForegroundWindow ret=%d err=%v\n", attempt, r, e)
+		}
+		time.Sleep(60 * time.Millisecond)
+		if foregroundWindow() == target {
+			return true
+		}
+		var pid uint32
+		front := foregroundWindow()
+		frontTid, _, _ := procGetWindowThread.Call(front, uintptr(unsafe.Pointer(&pid)))
+		if front != 0 && frontTid != 0 {
+			procAttachThreadInput.Call(ownTid, frontTid, 1)
+			ar, _, ae := procSetForeground.Call(target)
+			procAttachThreadInput.Call(ownTid, frontTid, 0)
+			if debug {
+				fmt.Printf("restore %d: attach(front tid %d)+SetForegroundWindow ret=%d err=%v\n", attempt, frontTid, ar, ae)
+			}
+			time.Sleep(60 * time.Millisecond)
+			if foregroundWindow() == target {
+				return true
+			}
+		}
+		procKeybdEvent.Call(0x12, 0, 0, 0)
+		procKeybdEvent.Call(0x12, 0, 2, 0)
+		time.Sleep(30 * time.Millisecond)
+		r, _, e = procSetForeground.Call(target)
+		if debug {
+			fmt.Printf("restore %d: alt+SetForegroundWindow ret=%d err=%v\n", attempt, r, e)
+		}
+		time.Sleep(60 * time.Millisecond)
+		if foregroundWindow() == target {
+			return true
+		}
+		procSwitchToWindow.Call(target, 1)
+		time.Sleep(120 * time.Millisecond)
 	}
-	procSwitchToWindow.Call(target, 1)
-	time.Sleep(80 * time.Millisecond)
-	return foregroundWindow() == target
 }
 
-// withFocusGuard runs the action and gives the focus back afterwards.
+// withFocusGuard runs the action and gives the focus back afterwards. It
+// watches for up to two seconds, because the target application often takes
+// the foreground only after the call returned.
 func withFocusGuard(tun func() error) error {
 	before := foregroundWindow()
 	err := tun()
 	if before == 0 {
 		return err
 	}
-	time.Sleep(250 * time.Millisecond)
-	now := foregroundWindow()
-	if now == before {
+	changed := false
+	deadline := time.Now().Add(800 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		if foregroundWindow() != before {
+			changed = true
+			break
+		}
+		time.Sleep(40 * time.Millisecond)
+	}
+	if !changed {
 		return err
 	}
 	if restoreFocus(before) {
 		fmt.Println("focus restored.")
 	} else {
-		fmt.Println("warning: focus stayed with the target, restoring it failed.")
+		fmt.Printf("warning: focus stayed with the target, restoring it failed (wanted 0x%x, now 0x%x).\n", before, foregroundWindow())
 	}
 	return err
 }
