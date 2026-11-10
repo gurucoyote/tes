@@ -27,6 +27,7 @@ geprüft.
     ./chen32.exe --press OK           # Knopf mit genau diesem Namen drücken
     ./chen32.exe --press OK --dry-run # nur zeigen, was getroffen würde
     ./chen32.exe --report --press 1   # Dialog 1 aus dem Bericht: Vorgabeknopf drücken
+    ./chen32.exe --report --states    # je Knopf den MSAA-Zustand (Diagnose)
     ./chen32.exe --report --press "Ja"  # Knopf nach Namen, Bericht und Handlung in einem
     ./chen32.exe --toggle NAME        # Haken oder Umschalter betätigen
     ./chen32.exe --select NAME        # Eintrag auswählen
@@ -189,6 +190,19 @@ Hintergrundlauf vor einer Aktion prüfen kann, ob der Nutzer gerade woanders arb
 
 Der Weg über die UIA-Schnittstelle GetFocusedElement stürzt in der 32-Bit-Fassung mit
 einer Zugriffsverletzung ab; deshalb die Abfrage über Windows direkt.
+
+## Vorgabeknopf im Bericht
+
+Ein Knopf gilt als Vorgabe, wenn sein MSAA-Zustand das Bit STATE_SYSTEM_DEFAULT
+(0x100) trägt - gelesen über die alte Schicht (LegacyIAccessible
+get_CurrentState). Erst wenn kein Knopf im Dialog das Bit setzt, greift die
+Namensliste (OK, Ja, Yes, Übernehmen, Anwenden). Der Bericht sagt, woher die
+Vorgabe stammt: "[default by state]" oder "[default by name]".
+
+Gemessen am 10.11.2026 an einer MessageBox mit Vorgabe "Nein": Nein trägt
+0x100 und wird erkannt, "Ja" trägt es nicht und wird nicht mehr fälschlich
+markiert. --report --press drückt genau diesen Knopf. --states zeigt den
+Zustand jedes Knopfes zur Kontrolle.
 
 ## Ereignisse statt Polling: --events
 

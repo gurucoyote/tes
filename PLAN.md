@@ -74,11 +74,12 @@ Erledigt am 10.11.2026
 Offen
  10. --attrs mit markierter Auswahl: der Weg ist gebaut, aber nur mit leerer
      Auswahl geprueft. Abschnitts-Attribute (Einzuege, Ausrichtung) fehlen.
- 11. Vorgabeknopf im Dialog nur ueber den Namen erkannt (OK, Ja, Uebernehmen).
-     Es gibt keine UIA-Eigenschaft dafuer (im mingw-Header nicht vorhanden,
-     die Vermutung 30099 war still falsch). Der Weg ist der Zustandsbit der
-     alten Schicht: LegacyIAccessible CurrentState, Bit STATE_SYSTEM_DEFAULT
-     (0x00010000), vorher an einem echten Dialog zu messen.
+ 11. erledigt am 10.11.2026: Vorgabeknopf ueber STATE_SYSTEM_DEFAULT (0x100),
+     gelesen ueber LegacyIAccessible get_CurrentState (Methodenindex 8 nach dem
+     mingw-Header). Erst wenn kein Knopf das Bit setzt, gilt die Namensliste.
+     Die erste Annahme 0x10000 war falsch - das ist OFFSCREEN; die Messung an
+     einer MessageBox mit Vorgabe "Nein" hat es gezeigt. Neu: --states zeigt
+     den Zustand je Knopf, der Bericht nennt "by state" oder "by name".
  12. Kette Bericht und Handlung in einem Aufruf (report --press), nachdem
      Punkt 3 das stille Ignorieren abgestellt hat.
 

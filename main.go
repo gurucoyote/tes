@@ -509,6 +509,8 @@ func main() {
 				jsonOut = true
 			case a == "--yes":
 				pressYes = true
+			case a == "--states":
+				debugStates = true
 			case a == "--dry-run":
 				pressDry = true
 			case a == "--press":

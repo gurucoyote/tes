@@ -14,7 +14,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
+	"unsafe"
 
 	wa "github.com/hnakamur/w32uiautomation"
 )
@@ -25,10 +27,12 @@ import (
 // Therefore for now through the name, and that openly stated.
 
 type button struct {
-	Name    string `json:"name"`
-	Kind    string `json:"kind"`
-	Default bool   `json:"default"`
-	Pattern string `json:"pattern"`
+	Name      string `json:"name"`
+	Kind      string `json:"kind"`
+	Default   bool   `json:"default"`
+	DefaultBy string `json:"defaultBy,omitempty"`
+	State     uint32 `json:"state,omitempty"`
+	Pattern   string `json:"pattern"`
 }
 
 type dialog struct {
@@ -42,16 +46,44 @@ type dialog struct {
 	Fields    []string `json:"fields,omitempty"`
 }
 
-// isDefault queries the attribute; if the provider does not know it, the usual
-// name counts as a hint.
-func isDefault(e *wa.IUIAutomationElement, name string) bool {
+// debugStates shows the MSAA state of every button; a switch, because an
+// environment variable from WSL does not reach the Windows process.
+var debugStates bool
+
+// legacyState reads the MSAA state of an element through the old layer.
+// Vtable order from mingw-w64 uiautomationclient.h: Select 0, DoDefaultAction 1,
+// SetValue 2, get_CurrentChildId 3, get_CurrentName 4, get_CurrentValue 5,
+// get_CurrentDescription 6, get_CurrentRole 7, get_CurrentState 8.
+func legacyState(e *wa.IUIAutomationElement) (uint32, error) {
+	p, hr := currentPattern(e, wa.PATTERNID(UIA_LegacyPatternId))
+	if p == nil {
+		return 0, fmt.Errorf("no legacy pattern (HRESULT 0x%08x)", uint32(hr))
+	}
+	vtbl := *(*uintptr)(unsafe.Pointer(p))
+	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+8)*unsafe.Sizeof(uintptr(0))))
+	var state uint32
+	hr, _, _ = syscall.Syscall(fn, 2, uintptr(unsafe.Pointer(p)), uintptr(unsafe.Pointer(&state)), 0)
+	if hr != 0 {
+		return 0, fmt.Errorf("state call failed (HRESULT 0x%08x)", uint32(hr))
+	}
+	return state, nil
+}
+
+// stateSystemDefault is STATE_SYSTEM_DEFAULT from oleacc.h: the button that
+// Enter presses.
+const stateSystemDefault = 0x00000100 // measured: 0x10000 is OFFSCREEN
+
+// isDefault says whether this is the default button and how it was decided.
+// The state bit is the truth where the provider sets it; the usual names are
+// only the fallback, because "OK" is not always the default.
+func isDefaultByName(name string) (bool, string) {
 	n := strings.ToLower(strings.TrimSpace(name))
 	for _, k := range []string{"ok", "ja", "yes", "übernehmen", "anwenden"} {
 		if n == k {
-			return true
+			return true, "name"
 		}
 	}
-	return false
+	return false, ""
 }
 
 // patternName says in one word how the element is operated.
@@ -133,12 +165,18 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 			case "Button":
 				list = append(list, item{
 					kind: "button",
-					k: button{
-						Name:    strings.TrimSpace(cnd.name),
-						Kind:    cnd.class,
-						Default: isDefault(child, cnd.name),
-						Pattern: patternName(child),
-					},
+					k: func() button {
+						def, by := isDefaultByName(cnd.name)
+						st, _ := legacyState(child)
+						return button{
+							Name:      strings.TrimSpace(cnd.name),
+							Kind:      cnd.class,
+							Default:   def,
+							DefaultBy: by,
+							State:     st,
+							Pattern:   patternName(child),
+						}
+					}(),
 					top: r.Top, left: r.Left,
 				})
 			case "Edit":
@@ -171,6 +209,28 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		case "field":
 			d.Fields = append(d.Fields, p.text)
 		}
+	}
+	// One answer per dialog: when any button carries the state bit, the name
+	// guessing is dropped entirely - otherwise "Ja" and the real default both
+	// looked like defaults (measured 10.11.2026).
+	anyState := false
+	for _, b := range d.Buttons {
+		if b.State&stateSystemDefault != 0 {
+			anyState = true
+			break
+		}
+	}
+	for i := range d.Buttons {
+		b := &d.Buttons[i]
+		if anyState {
+			b.Default = b.State&stateSystemDefault != 0
+			b.DefaultBy = ""
+			if b.Default {
+				b.DefaultBy = "state"
+			}
+			continue
+		}
+		b.Default, b.DefaultBy = isDefaultByName(b.Name)
 	}
 	return d
 }
@@ -238,7 +298,14 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 			for _, k := range d.Buttons {
 				extra := ""
 				if k.Default {
-					extra += " [default]"
+					extra += " [default"
+					if k.DefaultBy != "" {
+						extra += " by " + k.DefaultBy
+					}
+					extra += "]"
+				}
+				if debugStates || os.Getenv("CHEN_BUTTON_STATES") != "" {
+					extra += fmt.Sprintf(" state=0x%08x", k.State)
 				}
 				if k.Pattern != "" {
 					extra += " (" + k.Pattern + ")"
