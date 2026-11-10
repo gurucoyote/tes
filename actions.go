@@ -131,6 +131,12 @@ func restoreFocus(target uintptr) bool {
 	}
 }
 
+// ancestorDialogHandle walks up from an element to the enclosing dialog or
+// window element and returns its native handle. A dialog inside a window does
+// not change the window set when it closes, so its own handle has to be
+// watched; without that a pressed OK looked like "not confirmed" (measured
+// 10.11.2026 on an Excel dialog).
+
 // withFocusGuard runs the action and gives the focus back afterwards. It
 // watches for up to two seconds, because the target application often takes
 // the foreground only after the call returned.
@@ -179,6 +185,20 @@ func patternMethodArg(e *wa.IUIAutomationElement, patternID int32, method int, a
 		return hr, fmt.Errorf("call failed (HRESULT 0x%08x)", uint32(hr))
 	}
 	return 0, nil
+}
+
+// elementGone is the witness for elements that simply disappear: a dialog
+// button that was pressed takes its dialog with it, while the enclosing window
+// stays and the window set does not change (measured 10.11.2026 on an Excel
+// dialog). Searching for the name again is cheap and needs no handle.
+func elementGone(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	name, kind string, maxDepth int, onlyIn string) (bool, string) {
+	el, _, _, _, _ := findElementByNameFull(root, walker, name, maxDepth, onlyIn, kind)
+	if el == nil {
+		return true, "element gone: " + name
+	}
+	el.Release()
+	return false, ""
 }
 
 // findElementByName searches for an element with exactly this name. An empty
@@ -314,6 +334,11 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 		})
 		if err == nil {
 			confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, windowsBefore, titleBefore)
+			if !confirmed {
+				if gone, msg := elementGone(root, walker, nd.name, nd.kind, maxDepth, onlyIn); gone {
+					confirmed, finding = true, msg
+				}
+			}
 			if confirmed {
 				fmt.Println("check: confirmed -", finding, "(legacy layer)")
 				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "confirmed", "via legacy layer: "+finding)
@@ -327,7 +352,8 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 				}
 				fmt.Println("legacy layer had no effect; raising the window and using the pattern.")
 			} else {
-				fmt.Println("check: not confirmed -", finding, "(legacy layer, no readable state)")
+				fmt.Println("check: not confirmed -", finding, "(legacy layer, no readable state).")
+				fmt.Println("For a dialog button this usually means the old layer did nothing; repeat with --yes to raise the window.")
 				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "not confirmed", "via legacy layer: "+finding)
 				return
 			}
@@ -349,6 +375,11 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	}
 	fmt.Printf("done. foreground was 0x%x, now 0x%x\n", fgBefore, foregroundWindow())
 	confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, windowsBefore, titleBefore)
+	if !confirmed {
+		if gone, msg := elementGone(root, walker, nd.name, nd.kind, maxDepth, onlyIn); gone {
+			confirmed, finding = true, msg
+		}
+	}
 	if confirmed {
 		fmt.Println("check: confirmed -", finding)
 		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "confirmed", finding)

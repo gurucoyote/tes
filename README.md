@@ -34,6 +34,12 @@ geprüft.
     ./chen32.exe --excel --range A1:D4  # Bereich: Anzeige, Zahlenformat, fett
     ./chen32.exe --excel --workbook NAME # bei mehreren offenen Mappen die gemeinte
     ./scripts/compare-ranges.sh A1:H1 A1374:H1374  # Original gegen Kopie
+    ./scripts/compare-sheet.sh A1:D4                # Bildschirm gegen gespeicherte Datei
+
+Eine Mappe, die aus WSL geöffnet wurde, landet in der geschützten Ansicht -
+dort erreicht chen das Excel-Objekt nicht. Einmal "Bearbeitung aktivieren"
+drücken, dann liest chen normal. compare-sheet übersetzt den Windows-Pfad
+(\\wsl.localhost\<distro>\...) selbst in den WSL-Pfad.
     ./scripts/compare-sheet.sh A1:D4      # Schirm gegen Datei (braucht ebenezer)
     ./chen32.exe --attrs              # Schrift der Zeile am Cursor oder der Auswahl
     ./chen32.exe --attrs --json       # dasselbe als JSON

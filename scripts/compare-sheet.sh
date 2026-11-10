@@ -25,7 +25,10 @@ trap 'rm -f "$SCREEN" "$FILE" "$LEFT" "$RIGHT"' EXIT
 FILEPATH="${2:-}"
 if [ -z "$FILEPATH" ]; then
 	WIN=$(jq -r '.path' "$SCREEN")
-	FILEPATH=$(printf '%s\n' "$WIN" | sed 's|^[Cc]:|/mnt/c|; s|\\\\|/|g; s|\\|/|g')
+	# chen reports a Windows path. A workbook opened from WSL comes as
+	# \\wsl.localhost\<distro>\<rest>, and inside WSL that path is /<rest>.
+	FILEPATH=$(printf '%s\n' "$WIN" |
+		sed 's|^[\\/]*wsl\.localhost[/\\][^/\\]*|/|; s|^[\\/]*wsl\$[/\\][^/\\]*|/|; s|^[Cc]:|/mnt/c|; s|\\\\|/|g; s|\\|/|g; s|^//*|/|')
 fi
 if [ ! -f "$FILEPATH" ]; then
 	echo "file not found: $FILEPATH" >&2
