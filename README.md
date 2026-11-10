@@ -213,6 +213,10 @@ Ohne --pick bleiben structure und property still (auf dem ganzen Desktop waren
 es 252 Zeilen in 30 Sekunden Lärm); mit --pick auf ein Fenster kommen sie dazu.
 --filter TEXT engt auf Titel oder Prozess ein und wirkt auf die Dialoge.
 
+Die Datei wird angehängt, nie überschrieben; für Dauerbetrieb einen Pfad unter
+/root/.hermes/cache/events/ nehmen und alte Dateien selbst entsorgen. chen
+schreibt nie unter /mnt/c und rät keinen Pfad.
+
 
 UIA kann Ereignisse melden, statt dass wir den Baum im Takt abfragen. Registriert
 werden zwei Handler: Namensänderungen (UIA_PropertyChangedEventId 20001 mit
