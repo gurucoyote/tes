@@ -319,7 +319,7 @@ func main() {
 			usage()
 			os.Exit(2)
 		}
-		dry, nurIn, yes := false, "", false
+		dry, onlyIn, yes := false, "", false
 		for i := 2; i < len(args); i++ {
 			switch {
 			case args[i] == "--dry-run":
@@ -327,18 +327,18 @@ func main() {
 			case args[i] == "--yes":
 				yes = true
 			case args[i] == "--in" && i+1 < len(args):
-				nurIn = args[i+1]
+				onlyIn = args[i+1]
 				i++
 			}
 		}
-		modePress(root, walker, args[1], dry, 14, nurIn, yes)
+		modePress(root, walker, args[1], dry, 14, onlyIn, yes)
 		return
 	case "--toggle", "--select", "--expand", "--collapse":
 		if len(args) < 2 {
 			usage()
 			os.Exit(2)
 		}
-		dry, nurIn, yes := false, "", false
+		dry, onlyIn, yes := false, "", false
 		for i := 2; i < len(args); i++ {
 			switch {
 			case args[i] == "--dry-run":
@@ -346,18 +346,18 @@ func main() {
 			case args[i] == "--yes":
 				yes = true
 			case args[i] == "--in" && i+1 < len(args):
-				nurIn = args[i+1]
+				onlyIn = args[i+1]
 				i++
 			}
 		}
-		modeAction(root, walker, strings.TrimPrefix(args[0], "--"), args[1], dry, 14, nurIn, yes)
+		modeAction(root, walker, strings.TrimPrefix(args[0], "--"), args[1], dry, 14, onlyIn, yes)
 		return
 	case "--close":
 		if len(args) < 2 {
 			usage()
 			os.Exit(2)
 		}
-		titel, index, dry := "", 0, false
+		title, index, dry := "", 0, false
 		for i := 1; i < len(args); i++ {
 			switch {
 			case args[i] == "--dry-run":
@@ -366,45 +366,45 @@ func main() {
 				index = intArg(args, i+1, 0)
 				i++
 			case !strings.HasPrefix(args[i], "--"):
-				titel = args[i]
+				title = args[i]
 			}
 		}
-		modeClose(root, walker, titel, index, dry)
+		modeClose(root, walker, title, index, dry)
 		return
 	case "--check":
 		if len(args) < 2 {
 			usage()
 			os.Exit(2)
 		}
-		nurIn, yes := "", false
+		onlyIn, yes := "", false
 		for i := 2; i < len(args); i++ {
 			switch {
 			case args[i] == "--yes":
 				yes = true
 			case args[i] == "--in" && i+1 < len(args):
-				nurIn = args[i+1]
+				onlyIn = args[i+1]
 				i++
 			}
 		}
-		modeCheck(root, walker, args[1], 14, nurIn, yes)
+		modeCheck(root, walker, args[1], 14, onlyIn, yes)
 		return
 	case "--patterns":
 		if len(args) < 2 {
 			usage()
 			os.Exit(2)
 		}
-		nurIn := ""
+		onlyIn := ""
 		if len(args) >= 4 && args[2] == "--in" {
-			nurIn = args[3]
+			onlyIn = args[3]
 		}
-		modePatterns(root, walker, args[1], 14, nurIn)
+		modePatterns(root, walker, args[1], 14, onlyIn)
 		return
 	case "--default":
 		if len(args) < 2 {
 			usage()
 			os.Exit(2)
 		}
-		dry, nurIn, yes := false, "", false
+		dry, onlyIn, yes := false, "", false
 		for i := 2; i < len(args); i++ {
 			switch {
 			case args[i] == "--dry-run":
@@ -412,11 +412,11 @@ func main() {
 			case args[i] == "--yes":
 				yes = true
 			case args[i] == "--in" && i+1 < len(args):
-				nurIn = args[i+1]
+				onlyIn = args[i+1]
 				i++
 			}
 		}
-		modeDefault(root, walker, args[1], dry, 14, nurIn, yes)
+		modeDefault(root, walker, args[1], dry, 14, onlyIn, yes)
 		return
 	case "--word":
 		jsonOut := false
@@ -428,7 +428,7 @@ func main() {
 		modeWord(root, walker, jsonOut)
 		return
 	case "--attrs":
-		titel, index, jsonOut := "", 0, false
+		title, index, jsonOut := "", 0, false
 		for i := 1; i < len(args); i++ {
 			switch {
 			case args[i] == "--json":
@@ -440,10 +440,10 @@ func main() {
 				fmt.Fprintf(os.Stderr, "unknown option: %s\n", args[i])
 				os.Exit(2)
 			default:
-				titel = args[i]
+				title = args[i]
 			}
 		}
-		modeAttrs(root, walker, titel, index, jsonOut)
+		modeAttrs(root, walker, title, index, jsonOut)
 		return
 	case "--macro", "--makro":
 		if len(args) < 2 {
@@ -456,7 +456,7 @@ func main() {
 				jsonOut = true
 			}
 		}
-		modeMakro(root, walker, args[1], jsonOut)
+		modeMacro(root, walker, args[1], jsonOut)
 		return
 	case "--report":
 		depth, seconds := 8, 20

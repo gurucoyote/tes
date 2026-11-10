@@ -20,7 +20,7 @@ import (
 // wordAnwendung holt die laufende Word-Instanz. Word traegt sich in die
 // laufende Objekttabelle ein, deshalb reicht GetActiveObject - anders als bei
 // Excel, wo nur das Gitterfenster das Objekt herausgibt.
-func wordAnwendung(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) (*ole.IDispatch, string, error) {
+func wordApplication(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) (*ole.IDispatch, string, error) {
 	hwnd := findWindowByClass(root, walker, "OpusApp")
 	if hwnd != 0 {
 		// Wie bei Excel: das native Objektmodell am Dokumentfenster abholen.
@@ -80,95 +80,95 @@ func paragraphAtCursor(app *ole.IDispatch) string {
 }
 
 // wordBefund ist die Ausgabe von --word in der Maschinenform.
-type wordBefund struct {
-	Weg       string       `json:"via"`
-	Dokument  string       `json:"document"`
+type wordFinding struct {
+	Via       string       `json:"via"`
+	Document  string       `json:"document"`
 	Path      string       `json:"path"`
 	Saved     bool         `json:"saved"`
-	Absatz    string       `json:"paragraph"`
+	Paragraph string       `json:"paragraph"`
 	FontColor *fontFinding `json:"font,omitempty"`
 }
 
 type fontFinding struct {
 	Name          string `json:"name"`
-	Groesse       string `json:"size"`
+	Size          string `json:"size"`
 	Bold          bool   `json:"bold"`
-	Kursiv        bool   `json:"italic"`
+	Italic        bool   `json:"italic"`
 	Unterstrichen string `json:"underline"`
-	Farbe         string `json:"color"`
-	Ausrichtung   string `json:"alignment"`
+	Color         string `json:"color"`
+	Alignment     string `json:"alignment"`
 }
 
 // modeWord liest die laufende Word-Anwendung: Dokument, Absatz am Cursor und
 // dessen Schriftformat. jsonAus true liefert dieselben Angaben als JSON.
-func modeWord(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, jsonAus bool) {
+func modeWord(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, jsonOut bool) {
 	defer guardForeground()()
-	app, via, err := wordAnwendung(root, walker)
+	app, via, err := wordApplication(root, walker)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "word not reachable:", err)
 		return
 	}
-	befund := wordBefund{Weg: via}
+	finding := wordFinding{Via: via}
 	doc := sub(app, "ActiveDocument")
 	if doc == nil {
-		if jsonAus {
-			writeJSON(befund)
+		if jsonOut {
+			writeJSON(finding)
 			return
 		}
 		fmt.Println("no document open.")
 		return
 	}
-	befund.Dokument = prop(doc, "Name")
-	befund.Path = prop(doc, "FullName")
-	befund.Saved = prop(doc, "Saved") == "yes"
-	befund.Absatz = paragraphAtCursor(app)
+	finding.Document = prop(doc, "Name")
+	finding.Path = prop(doc, "FullName")
+	finding.Saved = prop(doc, "Saved") == "yes"
+	finding.Paragraph = paragraphAtCursor(app)
 
 	if sel := sub(app, "Selection"); sel != nil {
 		if font := sub(sel, "Font"); font != nil {
-			befund.FontColor = &fontFinding{
+			finding.FontColor = &fontFinding{
 				Name:          prop(font, "Name"),
-				Groesse:       prop(font, "Size"),
-				Bold:          jaNein(prop(font, "Bold")) == "yes",
-				Kursiv:        jaNein(prop(font, "Italic")) == "yes",
-				Unterstrichen: unterstreichung(prop(font, "Underline")),
-				Farbe:         colorFromNumber(prop(font, "Color")),
+				Size:          prop(font, "Size"),
+				Bold:          yesNo(prop(font, "Bold")) == "yes",
+				Italic:        yesNo(prop(font, "Italic")) == "yes",
+				Unterstrichen: underline(prop(font, "Underline")),
+				Color:         colorFromNumber(prop(font, "Color")),
 			}
 			if p := sub(sel, "ParagraphFormat"); p != nil {
-				befund.FontColor.Ausrichtung = alignment(prop(p, "Alignment"))
+				finding.FontColor.Alignment = alignment(prop(p, "Alignment"))
 			}
 		}
 	}
 
-	if jsonAus {
-		writeJSON(befund)
+	if jsonOut {
+		writeJSON(finding)
 		return
 	}
 	fmt.Println("application reached via:", via)
 	fmt.Println()
-	fmt.Printf("document: %s\n", befund.Dokument)
-	fmt.Printf("path:     %s\n", befund.Path)
-	fmt.Printf("modified: saved=%s\n", jaNein(prop(doc, "Saved")))
-	if befund.Absatz == "" {
+	fmt.Printf("document: %s\n", finding.Document)
+	fmt.Printf("path:     %s\n", finding.Path)
+	fmt.Printf("modified: saved=%s\n", yesNo(prop(doc, "Saved")))
+	if finding.Paragraph == "" {
 		fmt.Println("paragraph at the cursor is empty.")
 		return
 	}
-	fmt.Printf("paragraph: %q\n", kuerzen(befund.Absatz, 160))
-	sch := befund.FontColor
+	fmt.Printf("paragraph: %q\n", truncate(finding.Paragraph, 160))
+	sch := finding.FontColor
 	if sch == nil {
 		return
 	}
 	fmt.Println("font:")
 	fmt.Printf("  %-16s %s\n", "name:", sch.Name)
-	fmt.Printf("  %-16s %s pt\n", "size:", sch.Groesse)
-	fmt.Printf("  %-16s %s\n", "bold:", jaNeinBool(sch.Bold))
-	fmt.Printf("  %-16s %s\n", "italic:", jaNeinBool(sch.Kursiv))
+	fmt.Printf("  %-16s %s pt\n", "size:", sch.Size)
+	fmt.Printf("  %-16s %s\n", "bold:", yesNoBool(sch.Bold))
+	fmt.Printf("  %-16s %s\n", "italic:", yesNoBool(sch.Italic))
 	fmt.Printf("  %-16s %s\n", "underline:", sch.Unterstrichen)
-	fmt.Printf("  %-16s %s\n", "color:", sch.Farbe)
-	fmt.Printf("  %-16s %s\n", "alignment:", sch.Ausrichtung)
+	fmt.Printf("  %-16s %s\n", "color:", sch.Color)
+	fmt.Printf("  %-16s %s\n", "alignment:", sch.Alignment)
 }
 
 // jaNeinBool ist die Gegenrichtung von jaNein fuer die Textausgabe.
-func jaNeinBool(w bool) string {
+func yesNoBool(w bool) string {
 	if w {
 		return "yes"
 	}
@@ -176,7 +176,7 @@ func jaNeinBool(w bool) string {
 }
 
 // jaNein uebersetzt Words Wahrheitswerte. Word liefert -1 fuer wahr, nicht 1.
-func jaNein(value string) string {
+func yesNo(value string) string {
 	switch value {
 	case "-1", "1", "true":
 		return "yes"
@@ -188,7 +188,7 @@ func jaNein(value string) string {
 
 // kuerzen schneidet lange Texte fuer die Ausgabe ab und macht die weichen
 // Zeilenumbrueche von Word lesbar.
-func kuerzen(text string, laenge int) string {
+func truncate(text string, laenge int) string {
 	text = strings.ReplaceAll(text, "\v", " / ")
 	text = strings.ReplaceAll(text, "\r", " ")
 	if len(text) <= laenge {
@@ -198,28 +198,28 @@ func kuerzen(text string, laenge int) string {
 }
 
 // unterstreichung uebersetzt den Zahlenwert von Font.Underline. 0 ist keine,
-// 9999999 bedeutet "gemischt".
-func unterstreichung(value string) string {
+// 9999999 bedeutet "mixed".
+func underline(value string) string {
 	switch value {
 	case "0", "":
 		return "no"
 	case "9999999":
-		return "gemischt"
+		return "mixed"
 	}
-	return "ja (" + value + ")"
+	return "yes (" + value + ")"
 }
 
 // ausrichtung uebersetzt ParagraphFormat.Alignment.
 func alignment(value string) string {
 	switch value {
 	case "0":
-		return "links"
+		return "left"
 	case "1":
-		return "zentriert"
+		return "center"
 	case "2":
-		return "rechts"
+		return "right"
 	case "3":
-		return "Blocksatz"
+		return "justified"
 	}
 	return value
 }

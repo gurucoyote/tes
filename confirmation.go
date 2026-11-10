@@ -91,22 +91,22 @@ func stateText(patternID int32, value int) string {
 // fensterStand sammelt eine billige Kennung der offenen Fenster: Anzahl und
 // Titel. Aendert sich das, hat die Aktion etwas bewegt.
 func windowSet(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) (int, string) {
-	titel := []string{}
+	title := []string{}
 	scanWindows(root, walker, func(w winRef) bool {
 		nd, _ := cachedNode(w.elem)
-		titel = append(titel, nd.name)
+		title = append(title, nd.name)
 		return true
 	})
-	return len(titel), strings.Join(titel, "|")
+	return len(title), strings.Join(title, "|")
 }
 
 // bestaetigeAktion sieht nach, ob die Aktion gewirkt hat, und beschreibt es.
 func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	elem *wa.IUIAutomationElement, patternID int32, stateBefore int,
-	windowsBefore int, titelVorher string) (bool, string) {
+	windowsBefore int, titleBefore string) (bool, string) {
 
 	ende := time.Now().Add(confirmationWait)
-	var letzter string
+	var last string
 	for {
 		// 1. Musterzustand: bei Haken, Aufklappen und Auswahl ist das die
 		//    direkte Antwort auf die Frage.
@@ -115,13 +115,13 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 			if jetzt >= 0 && jetzt != stateBefore {
 				return true, fmt.Sprintf("%s -> %s", stateText(patternID, stateBefore), stateText(patternID, jetzt))
 			}
-			letzter = "state stayed " + stateText(patternID, stateBefore)
+			last = "state stayed " + stateText(patternID, stateBefore)
 		}
 		// 2. Fensterlage: ein Dialog, der zugeht, oder ein Fenster, das
 		//    aufgeht, aendert Anzahl oder Titel.
-		count, titel := windowSet(root, walker)
-		if count != windowsBefore || titel != titelVorher {
-			hinzu, via := unterschied(titelVorher, titel)
+		count, title := windowSet(root, walker)
+		if count != windowsBefore || title != titleBefore {
+			hinzu, via := difference(titleBefore, title)
 			switch {
 			case hinzu != "" && via != "":
 				return true, "window gone: " + via + ", new: " + hinzu
@@ -132,22 +132,22 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 			}
 			return true, "window set changed"
 		}
-		letzter = "window set unchanged"
+		last = "window set unchanged"
 		if time.Now().After(ende) {
-			return false, letzter
+			return false, last
 		}
 		time.Sleep(confirmationStep)
 	}
 }
 
 // unterschied nennt die neu hinzugekommenen und die verschwundenen Titel.
-func unterschied(vorher, nachher string) (hinzu, via string) {
+func difference(before, after string) (hinzu, via string) {
 	alt := map[string]bool{}
-	for _, t := range strings.Split(vorher, "|") {
+	for _, t := range strings.Split(before, "|") {
 		alt[t] = true
 	}
 	neu := map[string]bool{}
-	for _, t := range strings.Split(nachher, "|") {
+	for _, t := range strings.Split(after, "|") {
 		neu[t] = true
 	}
 	var h, w []string

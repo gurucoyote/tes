@@ -156,13 +156,13 @@ type areaData struct {
 	Cells    []cellValue `json:"cells"`
 }
 
-func cellRange(sheet *ole.IDispatch, area string, maxZellen int, collect []cellValue) []cellValue {
-	return cellRangeQuiet(sheet, area, maxZellen, collect, false)
+func cellRange(sheet *ole.IDispatch, area string, maxCells int, collect []cellValue) []cellValue {
+	return cellRangeQuiet(sheet, area, maxCells, collect, false)
 }
 
 // zellenBereichLeise sammelt die Zellen; bei json=true ohne Ausgabe je Zelle,
 // damit stdout reines JSON bleibt.
-func cellRangeQuiet(sheet *ole.IDispatch, area string, maxZellen int, collect []cellValue, jsonAus bool) []cellValue {
+func cellRangeQuiet(sheet *ole.IDispatch, area string, maxCells int, collect []cellValue, jsonOut bool) []cellValue {
 	v, err := oleutil.GetProperty(sheet, "Range", area)
 	if err != nil || v == nil {
 		fmt.Println("range not readable:", area)
@@ -175,11 +175,11 @@ func cellRangeQuiet(sheet *ole.IDispatch, area string, maxZellen int, collect []
 	}
 	rows := propZahl(r, "Rows", "Count")
 	columns := propZahl(r, "Columns", "Count")
-	if !jsonAus {
+	if !jsonOut {
 		fmt.Printf("range %s: %d rows, %d columns\n", area, rows, columns)
 	}
-	if rows*columns > maxZellen {
-		fmt.Printf("too large (%d cells), limit is %d. Choose a smaller range.\n", rows*columns, maxZellen)
+	if rows*columns > maxCells {
+		fmt.Printf("too large (%d cells), limit is %d. Choose a smaller range.\n", rows*columns, maxCells)
 		return collect
 	}
 	for i := 1; i <= rows; i++ {
@@ -197,33 +197,33 @@ func cellRangeQuiet(sheet *ole.IDispatch, area string, maxZellen int, collect []
 			// die ebenfalls den Rohwert kennt (Anzeige waere formatiert).
 			rawValue := prop(c, "Value")
 			format := prop(c, "NumberFormat")
-			istFett := false
+			isBold := false
 			if f := sub(c, "Font"); f != nil {
 				if prop(f, "Bold") == "yes" {
-					istFett = true
+					isBold = true
 				}
 			}
 			// Die Adresse kommt von Excel selbst. Selbst gerechnet wäre sie
 			// bei einem Bereich, der nicht bei A1 beginnt, falsch: H1160
 			// wurde als A1 gemeldet (gefunden am 09.11.2026).
-			adresse := strings.ReplaceAll(prop(c, "Address"), "$", "")
-			fuellung := colorHex(c, "Interior")
+			address := strings.ReplaceAll(prop(c, "Address"), "$", "")
+			fill := colorHex(c, "Interior")
 			font := colorHex(c, "Font")
-			if !jsonAus {
+			if !jsonOut {
 				bold := ""
-				if istFett {
-					bold = "  fett"
+				if isBold {
+					bold = "  bold"
 				}
 				fmt.Printf("  %-6s %q  %s%s  fill %s  font %s\n",
-					adresse, text, format, bold, fuellung, font)
+					address, text, format, bold, fill, font)
 			}
 			collect = append(collect, cellValue{
-				Address:      adresse,
+				Address:      address,
 				Text:         text,
 				Value:        rawValue,
 				NumberFormat: format,
-				Bold:         istFett,
-				Fill:         fuellung,
+				Bold:         isBold,
+				Fill:         fill,
 				FontColor:    font,
 			})
 		}
@@ -235,11 +235,11 @@ func cellRangeQuiet(sheet *ole.IDispatch, area string, maxZellen int, collect []
 // immer die zuletzt aktive Mappe, auch wenn eine andere gemeint ist
 // (beobachtet am 09.11.2026: zwei Testdateien offen, chen las die aeltere).
 func activateWorkbook(app *ole.IDispatch, name string) error {
-	liste := sub(app, "Workbooks")
-	if liste == nil {
+	list := sub(app, "Workbooks")
+	if list == nil {
 		return fmt.Errorf("no workbook list")
 	}
-	v, err := oleutil.GetProperty(liste, "Count")
+	v, err := oleutil.GetProperty(list, "Count")
 	if err != nil || v == nil {
 		return fmt.Errorf("no workbook list")
 	}
@@ -250,11 +250,11 @@ func activateWorkbook(app *ole.IDispatch, name string) error {
 		// 09.11.2026: "Mitglied nicht gefunden"). Deshalb nur die Anzahl -
 		// ein Name laesst sich trotzdem direkt als Bereich lesen, weil Excel
 		// ihn in Range() selbst aufloest: --excel --range "MeinName".
-		eintrag, err := oleutil.GetProperty(liste, "Item", int32(i))
-		if err != nil || eintrag == nil {
+		entry, err := oleutil.GetProperty(list, "Item", int32(i))
+		if err != nil || entry == nil {
 			continue
 		}
-		wb := eintrag.ToIDispatch()
+		wb := entry.ToIDispatch()
 		if wb == nil {
 			continue
 		}
@@ -303,7 +303,7 @@ func colorHex(c *ole.IDispatch, objekt string) string {
 	if n < 0 { // automatisch oder Systemfarbe
 		switch n {
 		case -4105, -4142, -16776961:
-			return "automatisch"
+			return "automatic"
 		}
 		return fmt.Sprintf("%d", n)
 	}
@@ -325,12 +325,12 @@ func columnName(n int) string {
 }
 
 // propZahl liest eine Zahl aus einem Unterobjekt, etwa Rows.Count.
-func propZahl(disp *ole.IDispatch, objekt string, feld string) int {
+func propZahl(disp *ole.IDispatch, objekt string, field string) int {
 	o := sub(disp, objekt)
 	if o == nil {
 		return 0
 	}
-	v, err := oleutil.GetProperty(o, feld)
+	v, err := oleutil.GetProperty(o, field)
 	if err != nil || v == nil {
 		return 0
 	}
@@ -344,19 +344,19 @@ func propZahl(disp *ole.IDispatch, objekt string, feld string) int {
 }
 
 // blaetterListe zeigt die Blätter der aktiven Mappe mit ihrem benutzten Bereich.
-func blaetterListe(app *ole.IDispatch, jsonOut bool) {
+func sheetList(app *ole.IDispatch, jsonOut bool) {
 	workbook := sub(app, "ActiveWorkbook")
 	if workbook == nil {
 		fmt.Println("no workbook open.")
 		return
 	}
-	liste := sub(workbook, "Worksheets")
-	if liste == nil {
+	list := sub(workbook, "Worksheets")
+	if list == nil {
 		fmt.Println("sheet list not readable.")
 		return
 	}
 	n := 0
-	if v, err := oleutil.GetProperty(liste, "Count"); err == nil && v != nil {
+	if v, err := oleutil.GetProperty(list, "Count"); err == nil && v != nil {
 		if k, ok := v.Value().(int32); ok {
 			n = int(k)
 		}
@@ -372,7 +372,7 @@ func blaetterListe(app *ole.IDispatch, jsonOut bool) {
 	}
 	var rows []sheetInfo
 	for i := 1; i <= n; i++ {
-		v, err := oleutil.GetProperty(liste, "Item", i)
+		v, err := oleutil.GetProperty(list, "Item", i)
 		if err != nil || v == nil {
 			continue
 		}
@@ -406,18 +406,18 @@ func blaetterListe(app *ole.IDispatch, jsonOut bool) {
 
 // namenListe zeigt die benannten Bereiche der Mappe. Ein Name laesst sich
 // danach direkt als Bereich verwenden: --excel --range "MeinBereich".
-func namenListe(app *ole.IDispatch, jsonOut bool) {
+func nameList(app *ole.IDispatch, jsonOut bool) {
 	workbook := sub(app, "ActiveWorkbook")
 	if workbook == nil {
 		fmt.Println("no workbook open.")
 		return
 	}
-	liste := sub(workbook, "Names")
-	if liste == nil {
+	list := sub(workbook, "Names")
+	if list == nil {
 		fmt.Println("name list not readable.")
 		return
 	}
-	v, err := oleutil.GetProperty(liste, "Count")
+	v, err := oleutil.GetProperty(list, "Count")
 	if err != nil || v == nil {
 		fmt.Println("name list not readable.")
 		return
@@ -437,11 +437,11 @@ func namenListe(app *ole.IDispatch, jsonOut bool) {
 		// 09.11.2026: "Mitglied nicht gefunden"). Deshalb nur die Anzahl -
 		// ein Name laesst sich trotzdem direkt als Bereich lesen, weil Excel
 		// ihn in Range() selbst aufloest: --excel --range "MeinName".
-		eintrag, err := oleutil.GetProperty(liste, "Item", int32(i))
-		if err != nil || eintrag == nil {
+		entry, err := oleutil.GetProperty(list, "Item", int32(i))
+		if err != nil || entry == nil {
 			continue
 		}
-		def := eintrag.ToIDispatch()
+		def := entry.ToIDispatch()
 		if def == nil {
 			continue
 		}
@@ -464,14 +464,14 @@ func namenListe(app *ole.IDispatch, jsonOut bool) {
 // modeExcel liest die laufende Excel-Anwendung: aktive Zelle, Blätter oder
 // einen genannten Bereich.
 func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	area string, blaetter bool, namen bool, jsonAus bool, workbookChoice string) {
+	area string, blaetter bool, namen bool, jsonOut bool, workbookChoice string) {
 	defer guardForeground()()
 	hwnd := findWindowByClass(root, walker, "XLMAIN")
 	if hwnd == 0 {
 		fmt.Fprintln(os.Stderr, "no Excel window open (class XLMAIN not found).")
 		return
 	}
-	if !jsonAus {
+	if !jsonOut {
 		fmt.Printf("excel window: 0x%x\n\n", hwnd)
 	}
 
@@ -489,7 +489,7 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		fmt.Println("no connection to the running application:", via)
 		return
 	}
-	if !jsonAus {
+	if !jsonOut {
 		fmt.Println("application reached via:", via)
 	}
 
@@ -500,22 +500,22 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		}
 	}
 	workbook := sub(app, "ActiveWorkbook")
-	if workbook != nil && !jsonAus {
+	if workbook != nil && !jsonOut {
 		fmt.Printf("workbook: %s\n", prop(workbook, "Name"))
 		fmt.Printf("path:     %s\n", prop(workbook, "FullName"))
 		fmt.Printf("modified: saved=%s\n", prop(workbook, "Saved"))
 	}
 	if blaetter {
-		blaetterListe(app, jsonAus)
+		sheetList(app, jsonOut)
 		return
 	}
 	if namen {
-		namenListe(app, jsonAus)
+		nameList(app, jsonOut)
 		return
 	}
 
 	ws := sub(app, "ActiveSheet")
-	if ws != nil && !jsonAus {
+	if ws != nil && !jsonOut {
 		fmt.Printf("sheet:    %s\n", prop(ws, "Name"))
 	}
 
@@ -525,11 +525,11 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 			return
 		}
 		var cells []cellValue
-		if !jsonAus {
+		if !jsonOut {
 			fmt.Println()
 		}
-		cells = cellRangeQuiet(ws, area, 200, cells, jsonAus)
-		if jsonAus {
+		cells = cellRangeQuiet(ws, area, 200, cells, jsonOut)
+		if jsonOut {
 			d := areaData{
 				Workbook: prop(workbook, "Name"),
 				Path:     prop(workbook, "FullName"),
@@ -549,7 +549,7 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 
 	// JSON without a range: the state of the active cell, so a calling script
 	// never has to parse the human layout.
-	if jsonAus && area == "" {
+	if jsonOut && area == "" {
 		cell := sub(app, "ActiveCell")
 		if cell == nil {
 			fmt.Fprintln(os.Stderr, "active cell not readable.")

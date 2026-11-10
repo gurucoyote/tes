@@ -384,7 +384,7 @@ Zwei Fallen, die Zeit gekostet haben:
 
 Nachgezogen am 09.11.2026: dialogPress(name, fenster) drueckt genau den
 genannten Knopf (keine Namensaehnlichkeit, Fokuswaechter, Bericht ueber den
-gefundenen Pfad), dazu retry(fn, {versuche, pause}) und assert(cond, meldung).
+gefundenen Pfad), dazu retry(fn, {attempts, pause}) und assert(cond, message).
 
 Belegt an einem Testdialog (MessageBox "Fokusprobe"):
   Dialoge: 1

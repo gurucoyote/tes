@@ -146,19 +146,19 @@ func describe(n snapNode) string {
 func modeWatch(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth, interval, rounds int) {
 	deadline := func() bool { return false }
-	vorher := snapshot(target, walker, maxDepth, deadline)
-	fmt.Printf("baseline: %d nodes, then only changes every %ds\n\n", len(vorher), interval)
+	before := snapshot(target, walker, maxDepth, deadline)
+	fmt.Printf("baseline: %d nodes, then only changes every %ds\n\n", len(before), interval)
 	gesamt := 0
 	for r := 1; r <= rounds; r++ {
 		time.Sleep(time.Duration(interval) * time.Second)
 		jetzt := snapshot(target, walker, maxDepth, deadline)
 		stamp := time.Now().Format("15:04:05")
-		n := diffSnapshots(vorher, jetzt, stamp)
+		n := diffSnapshots(before, jetzt, stamp)
 		if n > 0 {
 			fmt.Println()
 		}
 		gesamt += n
-		vorher = jetzt
+		before = jetzt
 	}
 	fmt.Printf("%d rounds, %d changes in total\n", rounds, gesamt)
 }

@@ -91,25 +91,25 @@ func permission(patternID int32, name, targetWindow string, inDialog bool, inFro
 		return false, stageDisruptive, fmt.Sprintf(
 			"refused: %q is not in the foreground window; acting would raise that window. Bring it forward yourself, or repeat with --yes.", name)
 	}
-	stufe := stageForPattern(patternID)
+	stage := stageForPattern(patternID)
 	if isDangerousName(name) {
-		stufe = stageLocked
+		stage = stageLocked
 	}
-	switch stufe {
+	switch stage {
 	case stageFree:
-		return true, stufe, ""
+		return true, stage, ""
 	case stageLocked:
 		if yes {
-			return true, stufe, ""
+			return true, stage, ""
 		}
-		return false, stufe, fmt.Sprintf(
+		return false, stage, fmt.Sprintf(
 			"refused: %q is a consequential action (stage locked). Repeat with --yes if you really mean it.", name)
 	}
 	// stageBound
 	if targetWindow != "" || inDialog {
-		return true, stufe, ""
+		return true, stage, ""
 	}
-	return false, stufe, fmt.Sprintf(
+	return false, stage, fmt.Sprintf(
 		"refused: %q needs a window binding (stage bound). Name the window with --in \"title\", or use --dry-run to look first.", name)
 }
 
@@ -117,9 +117,9 @@ func permission(patternID int32, name, targetWindow string, inDialog bool, inFro
 // path text carries the window header, so a dialog title found in it is enough.
 func targetInDialog(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, path string) bool {
 	deadline := time.Now().Add(1500 * time.Millisecond)
-	dialogs := sammleDialoge(root, walker, 2, func() bool { return time.Now().After(deadline) })
+	dialogs := collectDialogs(root, walker, 2, func() bool { return time.Now().After(deadline) })
 	for _, d := range dialogs {
-		if d.Titel != "" && strings.Contains(path, d.Titel) {
+		if d.Title != "" && strings.Contains(path, d.Title) {
 			return true
 		}
 	}
@@ -132,18 +132,18 @@ func targetInDialog(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 // handles (seen 2026-11-09).
 func foregroundIdentity(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) (string, int32) {
 	fg := foregroundWindow()
-	titel, pid := "", int32(0)
+	title, pid := "", int32(0)
 	if fg == 0 {
-		return titel, pid
+		return title, pid
 	}
 	scanWindows(root, walker, func(w winRef) bool {
 		if h, err := w.elem.Get_CurrentNativeWindowHandle(); err == nil && uintptr(h) == fg {
-			titel, pid = w.node.name, w.node.pid
+			title, pid = w.node.name, w.node.pid
 			return false
 		}
 		return true
 	})
-	return titel, pid
+	return title, pid
 }
 
 func sameAsForeground(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, title string, pid int32) bool {

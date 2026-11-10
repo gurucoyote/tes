@@ -41,7 +41,7 @@ var fontAttributes = []struct {
 }
 
 // findeTextKind sucht das erste Kindelement mit TextPattern.
-func findeTextKind(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+func findTextKind(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int) *wa.IUIAutomationElement {
 	var matches *wa.IUIAutomationElement
 	var walk func(x *wa.IUIAutomationElement, depth int) bool
@@ -79,12 +79,12 @@ func findeTextKind(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 // TextPattern-Methoden: RangeFromPoint 0, RangeFromChild 1, GetSelection 2,
 // GetVisibleRanges 3, DocumentRange 4. Bereichsliste: get_Length 3,
 // GetElement 4.
-func textBereich(e *wa.IUIAutomationElement) *ole.IUnknown {
-	return textBereichWahl(e, true)
+func textRange(e *wa.IUIAutomationElement) *ole.IUnknown {
+	return textRangeSelection(e, true)
 }
 
 // textBereichWahl mit auswahl=false liefert immer den ganzen Dokumentbereich.
-func textBereichWahl(e *wa.IUIAutomationElement, auswahl bool) *ole.IUnknown {
+func textRangeSelection(e *wa.IUIAutomationElement, selection bool) *ole.IUnknown {
 	p, hr := currentPattern(e, wa.PATTERNID(wa.UIA_TextPatternId))
 	if p == nil || hr != 0 {
 		return nil
@@ -99,21 +99,21 @@ func textBereichWahl(e *wa.IUIAutomationElement, auswahl bool) *ole.IUnknown {
 	methode := func(i int) uintptr {
 		return *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+i)*unsafe.Sizeof(uintptr(0))))
 	}
-	var liste *ole.IUnknown
-	if auswahl {
+	var list *ole.IUnknown
+	if selection {
 		hr, _, _ = syscall.Syscall(methode(2), 2,
-			uintptr(unsafe.Pointer(q)), uintptr(unsafe.Pointer(&liste)), 0)
-		if hr == 0 && liste != nil {
-			lvtbl := *(*uintptr)(unsafe.Pointer(liste))
-			anzahlMethode := *(*uintptr)(unsafe.Pointer(lvtbl + 3*unsafe.Sizeof(uintptr(0))))
+			uintptr(unsafe.Pointer(q)), uintptr(unsafe.Pointer(&list)), 0)
+		if hr == 0 && list != nil {
+			lvtbl := *(*uintptr)(unsafe.Pointer(list))
+			countMethod := *(*uintptr)(unsafe.Pointer(lvtbl + 3*unsafe.Sizeof(uintptr(0))))
 			var count int32
-			syscall.Syscall(anzahlMethode, 2,
-				uintptr(unsafe.Pointer(liste)), uintptr(unsafe.Pointer(&count)), 0)
+			syscall.Syscall(countMethod, 2,
+				uintptr(unsafe.Pointer(list)), uintptr(unsafe.Pointer(&count)), 0)
 			if count > 0 {
 				elementMethode := *(*uintptr)(unsafe.Pointer(lvtbl + 4*unsafe.Sizeof(uintptr(0))))
 				var rng *ole.IUnknown
 				hr, _, _ = syscall.Syscall6(elementMethode, 3,
-					uintptr(unsafe.Pointer(liste)), 0,
+					uintptr(unsafe.Pointer(list)), 0,
 					uintptr(unsafe.Pointer(&rng)), 0, 0, 0)
 				if hr == 0 && rng != nil {
 					return rng
@@ -176,7 +176,7 @@ func describeAttribute(id int32, v ole.VARIANT) string {
 		case ole.VT_EMPTY, ole.VT_NULL:
 			return "not set"
 		case ole.VT_UNKNOWN:
-			return "gemischt"
+			return "mixed"
 		}
 		return fmt.Sprint(v.Value())
 	}
@@ -188,13 +188,13 @@ func describeAttribute(id int32, v ole.VARIANT) string {
 		}
 		switch {
 		case n >= 700:
-			return fmt.Sprintf("fett (%d)", n)
+			return fmt.Sprintf("bold (%d)", n)
 		case n >= 400:
 			return fmt.Sprintf("normal (%d)", n)
 		default:
 			return fmt.Sprintf("thin (%d)", n)
 		}
-	case 40030: // Unterstreichung
+	case 40030: // Underline
 		n, _ := v.Value().(int32)
 		if n == 0 {
 			return "none"
@@ -223,55 +223,55 @@ func describeAttribute(id int32, v ole.VARIANT) string {
 
 // modeAttrs liest die Schriftmerkmale des fokussierten Textes bzw. Dokuments.
 func modeAttrs(root *wa.IUIAutomationElement,
-	walker *wa.IUIAutomationTreeWalker, titel string, index int, jsonOut bool) {
-	var ziel *wa.IUIAutomationElement
+	walker *wa.IUIAutomationTreeWalker, title string, index int, jsonOut bool) {
+	var target *wa.IUIAutomationElement
 	var header string
-	if index == 0 && titel == "" {
+	if index == 0 && title == "" {
 		// Ohne Angabe: das Vordergrundfenster. GetFocusedElement stürzt in
 		// der 32-Bit-Binary ab (belegt 09.11.2026), deshalb dieser Weg.
 		fg := foregroundWindow()
 		scanWindows(root, walker, func(w winRef) bool {
-			if ziel != nil {
+			if target != nil {
 				return true
 			}
 			if h, _ := w.elem.Get_CurrentNativeWindowHandle(); uintptr(h) == fg {
 				w.elem.AddRef()
-				ziel = w.elem
+				target = w.elem
 				header = w.header()
 			}
 			return true
 		})
 	} else {
 		scanWindows(root, walker, func(w winRef) bool {
-			if ziel != nil {
+			if target != nil {
 				return true
 			}
 			passt := false
 			if index > 0 {
 				passt = w.index == index
 			} else {
-				passt = strings.Contains(strings.ToLower(w.node.name), strings.ToLower(titel))
+				passt = strings.Contains(strings.ToLower(w.node.name), strings.ToLower(title))
 			}
 			if passt {
 				w.elem.AddRef()
-				ziel = w.elem
+				target = w.elem
 				header = w.header()
 			}
 			return true
 		})
 	}
-	if ziel == nil {
+	if target == nil {
 		fmt.Println("no element found. Use --pick or give a title.")
 		return
 	}
 
-	rng := textBereich(ziel)
+	rng := textRange(target)
 	if rng == nil {
 		// Text steht oft nicht am Fenster selbst, sondern in einem Kind
 		// (Terminal: TermControl, Dokumente: RichEdit).
-		if kind := findeTextKind(ziel, walker, 10); kind != nil {
+		if kind := findTextKind(target, walker, 10); kind != nil {
 			defer kind.Release()
-			rng = textBereich(kind)
+			rng = textRange(kind)
 		}
 	}
 	if rng == nil {
@@ -296,12 +296,12 @@ func modeAttrs(root *wa.IUIAutomationElement,
 	}
 	if strings.TrimSpace(txt) == "" {
 		// Immer noch leer: ganzer Dokumentbereich.
-		tr := ziel
-		if kind := findeTextKind(ziel, walker, 10); kind != nil {
+		tr := target
+		if kind := findTextKind(target, walker, 10); kind != nil {
 			tr = kind
 			defer kind.Release()
 		}
-		if doc := textBereichWahl(tr, false); doc != nil {
+		if doc := textRangeSelection(tr, false); doc != nil {
 			txt = rangeText(doc)
 			rng.Release()
 			rng = doc
@@ -312,10 +312,10 @@ func modeAttrs(root *wa.IUIAutomationElement,
 		fmt.Println("the text range is empty.")
 		return
 	}
-	ersteZeile := strings.SplitN(strings.TrimRight(txt, "\r\n"), "\n", 2)[0]
-	ersteZeile = strings.TrimRight(ersteZeile, "\r")
-	if len(ersteZeile) > 100 {
-		ersteZeile = ersteZeile[:100] + "..."
+	firstLine := strings.SplitN(strings.TrimRight(txt, "\r\n"), "\n", 2)[0]
+	firstLine = strings.TrimRight(firstLine, "\r")
+	if len(firstLine) > 100 {
+		firstLine = firstLine[:100] + "..."
 	}
 	if jsonOut {
 		attrs := map[string]string{}
@@ -330,12 +330,12 @@ func modeAttrs(root *wa.IUIAutomationElement,
 		}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetEscapeHTML(false)
-		if err := enc.Encode(map[string]any{"window": header, "text": ersteZeile, "font": attrs}); err != nil {
+		if err := enc.Encode(map[string]any{"window": header, "text": firstLine, "font": attrs}); err != nil {
 			fmt.Println("json error:", err)
 		}
 		return
 	}
-	fmt.Printf("text: %q\n", ersteZeile)
+	fmt.Printf("text: %q\n", firstLine)
 	fmt.Println("font attributes:")
 	for _, a := range fontAttributes {
 		v, hr := rangeAttribut(rng, a.ID)

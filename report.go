@@ -27,24 +27,24 @@ import (
 type button struct {
 	Name    string `json:"name"`
 	Art     string `json:"kind"`
-	Vorgabe bool   `json:"default"`
-	Muster  string `json:"pattern"`
+	Default bool   `json:"default"`
+	Pattern string `json:"pattern"`
 }
 
 type dialog struct {
-	Titel       string   `json:"title"`
-	Klasse      string   `json:"class"`
-	Prozess     string   `json:"process"`
-	PID         int32    `json:"pid"`
-	Eingebettet bool     `json:"embedded"`
-	Texte       []string `json:"texts"`
-	Knoepfe     []button `json:"buttons"`
-	Felder      []string `json:"fields,omitempty"`
+	Title     string   `json:"title"`
+	ClassName string   `json:"class"`
+	Process   string   `json:"process"`
+	PID       int32    `json:"pid"`
+	Embedded  bool     `json:"embedded"`
+	Texts     []string `json:"texts"`
+	Buttons   []button `json:"buttons"`
+	Fields    []string `json:"fields,omitempty"`
 }
 
 // istVorgabe fragt das Attribut ab; wenn der Anbieter es nicht kennt, gilt der
 // übliche Name als Hinweis.
-func istVorgabe(e *wa.IUIAutomationElement, name string) bool {
+func isDefault(e *wa.IUIAutomationElement, name string) bool {
 	n := strings.ToLower(strings.TrimSpace(name))
 	for _, k := range []string{"ok", "ja", "yes", "übernehmen", "anwenden"} {
 		if n == k {
@@ -60,11 +60,11 @@ func patternName(e *wa.IUIAutomationElement) string {
 		id   int32
 		name string
 	}{
-		{10000, "drücken"},
+		{10000, "press"},
 		{10015, "umschalten"},
-		{10010, "auswählen"},
-		{10005, "aufklappen"},
-		{10018, "alte Schicht"},
+		{10010, "select"},
+		{10005, "expand"},
+		{10018, "legacy layer"},
 	} {
 		if p, _ := currentPattern(e, wa.PATTERNID(m.id)); p != nil {
 			return m.name
@@ -76,27 +76,27 @@ func patternName(e *wa.IUIAutomationElement) string {
 // posten ist ein Element mit seiner Lage auf dem Schirm. Die Lage wird
 // gebraucht, weil die Baumreihenfolge nicht die Lesereihenfolge ist: Formulare
 // stehen im Baum oft anders, als sie aussehen.
-type posten struct {
-	art   string // "text", "knopf", "feld"
-	text  string
-	k     button
-	top   uint32
-	links uint32
+type item struct {
+	kind string // "text", "button", "field"
+	text string
+	k    button
+	top  uint32
+	left uint32
 }
 
 // nachLesefluss sortiert von oben nach unten und innerhalb einer Zeile von
 // links nach rechts. Zeilen werden über die Oberkante gruppiert, mit Toleranz,
 // weil Texte einer Zeile selten pixelgenau beginnen.
-func nachLesefluss(p []posten) {
+func nachLesefluss(p []item) {
 	sort.SliceStable(p, func(i, j int) bool {
-		const toleranz = uint32(8)
-		if p[i].top+toleranz < p[j].top {
+		const tolerance = uint32(8)
+		if p[i].top+tolerance < p[j].top {
 			return true
 		}
-		if p[j].top+toleranz < p[i].top {
+		if p[j].top+tolerance < p[i].top {
 			return false
 		}
-		return p[i].links < p[j].links
+		return p[i].left < p[j].left
 	})
 }
 
@@ -105,13 +105,13 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	maxDepth int, eingebettet bool) *dialog {
 	nd, _ := cachedNode(e)
 	d := &dialog{
-		Titel:       strings.TrimSpace(nd.name),
-		Klasse:      nd.class,
-		Prozess:     processName(nd.pid),
-		PID:         nd.pid,
-		Eingebettet: eingebettet,
+		Title:     strings.TrimSpace(nd.name),
+		ClassName: nd.class,
+		Process:   processName(nd.pid),
+		PID:       nd.pid,
+		Embedded:  eingebettet,
 	}
-	var liste []posten
+	var list []item
 	var walk func(x *wa.IUIAutomationElement, depth int) bool
 	walk = func(x *wa.IUIAutomationElement, depth int) bool {
 		if depth > maxDepth {
@@ -127,26 +127,26 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 			switch cnd.kind {
 			case "Text":
 				t := strings.TrimSpace(cnd.name)
-				if t != "" && len(liste) < 60 {
-					liste = append(liste, posten{art: "text", text: t, top: r.Top, links: r.Left})
+				if t != "" && len(list) < 60 {
+					list = append(list, item{kind: "text", text: t, top: r.Top, left: r.Left})
 				}
 			case "Button":
-				liste = append(liste, posten{
-					art: "knopf",
+				list = append(list, item{
+					kind: "button",
 					k: button{
 						Name:    strings.TrimSpace(cnd.name),
 						Art:     cnd.class,
-						Vorgabe: istVorgabe(child, cnd.name),
-						Muster:  patternName(child),
+						Default: isDefault(child, cnd.name),
+						Pattern: patternName(child),
 					},
-					top: r.Top, links: r.Left,
+					top: r.Top, left: r.Left,
 				})
 			case "Edit":
 				f := strings.TrimSpace(cnd.name)
 				if f == "" {
 					f = "(field without a name)"
 				}
-				liste = append(liste, posten{art: "feld", text: f, top: r.Top, links: r.Left})
+				list = append(list, item{kind: "field", text: f, top: r.Top, left: r.Left})
 			}
 			if !walk(child, depth+1) {
 				child.Release()
@@ -161,22 +161,22 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		}
 	}
 	walk(e, 1)
-	nachLesefluss(liste)
-	for _, p := range liste {
-		switch p.art {
+	nachLesefluss(list)
+	for _, p := range list {
+		switch p.kind {
 		case "text":
-			d.Texte = append(d.Texte, p.text)
-		case "knopf":
-			d.Knoepfe = append(d.Knoepfe, p.k)
-		case "feld":
-			d.Felder = append(d.Felder, p.text)
+			d.Texts = append(d.Texts, p.text)
+		case "button":
+			d.Buttons = append(d.Buttons, p.k)
+		case "field":
+			d.Fields = append(d.Fields, p.text)
 		}
 	}
 	return d
 }
 
 // sammleDialoge findet eigene und eingebettete Dialoge.
-func sammleDialoge(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+func collectDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, deadline func() bool) []*dialog {
 	var out []*dialog
 	scanWindows(root, walker, func(w winRef) bool {
@@ -198,57 +198,57 @@ func sammleDialoge(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 
 // modeReport gibt den Bericht aus. jsonAus true liefert JSON für den Agenten.
 func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	maxDepth int, seconds int, jsonAus bool) {
+	maxDepth int, seconds int, jsonOut bool) {
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
-	liste := sammleDialoge(root, walker, maxDepth, func() bool {
+	list := collectDialogs(root, walker, maxDepth, func() bool {
 		return time.Now().After(deadline)
 	})
-	if jsonAus {
+	if jsonOut {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
 		enc.SetEscapeHTML(false)
-		if liste == nil {
-			liste = []*dialog{}
+		if list == nil {
+			list = []*dialog{}
 		}
-		enc.Encode(liste)
+		enc.Encode(list)
 		return
 	}
-	if len(liste) == 0 {
+	if len(list) == 0 {
 		fmt.Println("no dialog open.")
 		return
 	}
-	for i, d := range liste {
-		art := "own window"
-		if d.Eingebettet {
-			art = "eingebettet im Programmfenster"
+	for i, d := range list {
+		kind := "own window"
+		if d.Embedded {
+			kind = "eingebettet im Programmfenster"
 		}
-		fmt.Printf("dialog %d: %s\n", i+1, d.Titel)
-		if d.Titel == "" {
+		fmt.Printf("dialog %d: %s\n", i+1, d.Title)
+		if d.Title == "" {
 			fmt.Printf("dialog %d: (no title)\n", i+1)
 		}
-		fmt.Printf("  process: %s (pid %d), %s, %s\n", d.Prozess, d.PID, d.Klasse, art)
-		if len(d.Texte) > 0 {
+		fmt.Printf("  process: %s (pid %d), %s, %s\n", d.Process, d.PID, d.ClassName, kind)
+		if len(d.Texts) > 0 {
 			fmt.Println("  text:")
-			for _, t := range d.Texte {
+			for _, t := range d.Texts {
 				fmt.Printf("    %s\n", t)
 			}
 		}
-		if len(d.Knoepfe) > 0 {
+		if len(d.Buttons) > 0 {
 			fmt.Println("  buttons:")
-			for _, k := range d.Knoepfe {
-				zusatz := ""
-				if k.Vorgabe {
-					zusatz += " [Vorgabe]"
+			for _, k := range d.Buttons {
+				extra := ""
+				if k.Default {
+					extra += " [default]"
 				}
-				if k.Muster != "" {
-					zusatz += " (" + k.Muster + ")"
+				if k.Pattern != "" {
+					extra += " (" + k.Pattern + ")"
 				}
-				fmt.Printf("    %s%s\n", k.Name, zusatz)
+				fmt.Printf("    %s%s\n", k.Name, extra)
 			}
 		}
-		if len(d.Felder) > 0 {
+		if len(d.Fields) > 0 {
 			fmt.Println("  input fields:")
-			for _, f := range d.Felder {
+			for _, f := range d.Fields {
 				fmt.Printf("    %s\n", f)
 			}
 		}

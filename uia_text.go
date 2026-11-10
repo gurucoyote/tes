@@ -208,7 +208,7 @@ func splitLines(s string, max int) []string {
 	}
 	out = append(out, cur.String())
 	if len(out) > max {
-		out = append(out[:max], fmt.Sprintf("... %d Zeilen mehr", len(out)-max))
+		out = append(out[:max], fmt.Sprintf("... %d more lines", len(out)-max))
 	}
 	return out
 }
