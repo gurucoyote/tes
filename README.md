@@ -192,6 +192,34 @@ Hintergrundlauf vor einer Aktion prüfen kann, ob der Nutzer gerade woanders arb
 Der Weg über die UIA-Schnittstelle GetFocusedElement stürzt in der 32-Bit-Fassung mit
 einer Zugriffsverletzung ab; deshalb die Abfrage über Windows direkt.
 
+## Lesereihenfolge
+
+Der Dialogbericht liest in Lesereihenfolge, nicht in der Reihenfolge, in der der
+Anbieter seine Elemente ausgibt. Die Regel:
+
+- Elemente werden nach horizontaler Überlappung zu Spalten gruppiert (breite
+  Elemente wie eine Fußzeile gehören zu keiner Spalte und stehen nach ihrer
+  eigenen Position).
+- Teilen zwei Spalten ihre Zeilen, ist es eine Tabelle: dann wird zeilenweise
+  gelesen, links vor rechts. Das entspricht dem, was ein Mensch an einer
+  Tabelle tut.
+- Sonst wird eine Spalte von oben nach unten gelesen und die Spalten von links
+  nach rechts.
+- Elemente auf derselben Zeile werden mit 8 px Toleranz erkannt; auf einer
+  Zeile steht das linke Element zuerst, also die Beschriftung vor ihrem Feld.
+
+Der Baumausdruck folgt standardmäßig weiter der Anbieterreihenfolge; mit
+--reading-order sortiert er die Geschwister nach derselben Regel:
+
+    ./chen32.exe --pick 10 --text --reading-order
+
+Gemessen am 10.11.2026 mit scripts/windows-proben/spaltenprobe.ps1 (zwei
+versetzte Spalten, rechte zuerst angelegt): Der Anbieter lieferte rechts vor
+links, eine reine Sortierung nach oben/unten verschränkte beide Spalten
+Zeile für Zeile. Mit der Regel kommt links eins bis vier, dann rechts eins bis
+vier, dann die Fußzeile. Bei tabellenprobe.ps1 (gleiche Zeilen) bleibt es
+zeilenweise: Beschriftung, Feld, nächste Zeile.
+
 ## Prüfbild eines Fensters: --shot
 
     ./chen32.exe --shot [--in TITEL | --pick N] [--out PFAD] [--json]

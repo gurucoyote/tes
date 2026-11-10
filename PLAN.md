@@ -72,10 +72,15 @@ Erledigt am 10.11.2026
      beim Schliessen des Dialogs zwei Struktur-Ereignisse ab.
 
 Offen
- 13. Lesereihenfolge in Bericht und Ausdruck: Ticket chen-3pv mit chen-hs7
-     (Messung an mehrspaltigen Dialogen), chen-hwb (Umsetzung), chen-pdi
-     (Probe und Doku). Der Bericht sortiert schon nach Position, der
-     Baumausdruck noch nach Baumreihenfolge.
+ 13. Lesereihenfolge: gebaut am 10.11.2026 (Ticket chen-3pv, chen-hs7 und
+     chen-hwb erledigt, chen-pdi offen fuer die Gegenprobe an einem echten
+     mehrspaltigen Office-Dialog). Messung an zwei Proben: Der Anbieter lieferte
+     die rechte Spalte zuerst, eine reine Sortierung nach oben/unten
+     verschraenkte beide Spalten. Regel: Spalten nach horizontaler Ueberlappung,
+     Tabelle (geteilte Zeilen) zeilenweise, sonst Spalte fuer Spalte; breite
+     Elemente nach eigener Position; 8 px Toleranz fuer dieselbe Zeile.
+     Baumausdruck auf Wunsch mit --reading-order. Achtung: nextSibling gibt das
+     Element frei, gesammelte Kinder duerfen nicht doppelt freigegeben werden.
  14. Bildvergleich zweier Aufnahmen (--shot --diff): Diskussion, Ticket chen-tpt
      mit den offenen Fragen als Kommentar. Bewusst kein Bauauftrag.
  10. --attrs mit markierter Auswahl: der Weg ist gebaut, aber nur mit leerer

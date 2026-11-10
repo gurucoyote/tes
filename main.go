@@ -185,11 +185,33 @@ var buildVersion = "dev"
 // filterText narrows the event stream to a title or process part.
 var filterText string
 
+// readingOrder makes the tree print in reading order instead of the order the
+// provider hands out its children.
+var readingOrder bool
+
+// inReadingOrder sorts siblings by position; see orderIndices for the rule.
+func inReadingOrder(in []*wa.IUIAutomationElement) []*wa.IUIAutomationElement {
+	pos := make([]positioned, len(in))
+	for i, e := range in {
+		if r, err := e.Get_CurrentBoundingRectangle(); err == nil {
+			pos[i] = positioned{top: r.Top, left: r.Left, right: r.Right}
+		}
+	}
+	order := orderIndices(pos)
+	out := make([]*wa.IUIAutomationElement, 0, len(in))
+	for _, k := range order {
+		out = append(out, in[k])
+	}
+	return out
+}
+
 // extractFilter takes --filter TEXT or --filter=TEXT out of the arguments.
 func extractFilter(args []string) []string {
 	rest := make([]string, 0, len(args))
 	for i := 0; i < len(args); i++ {
 		switch {
+		case args[i] == "--reading-order":
+			readingOrder = true
 		case args[i] == "--filter" && i+1 < len(args):
 			filterText = args[i+1]
 			i++
@@ -680,11 +702,28 @@ func main() {
 		if depth > maxDepth || truncated != "" {
 			return
 		}
-		child, err := walker.GetFirstChildElement(e)
-		if err != nil || child == nil {
+		// Collect first, release later: nextSibling releases the element it is
+		// given, so a released child must not be used afterwards.
+		children := []*wa.IUIAutomationElement{}
+		for c, err := walker.GetFirstChildElement(e); err == nil && c != nil; {
+			children = append(children, c)
+			if len(children) > 5000 {
+				break
+			}
+			next, nerr := walker.GetNextSiblingElement(c)
+			if nerr != nil {
+				break
+			}
+			c = next
+		}
+		if len(children) == 0 {
 			return
 		}
-		for sib := 0; ; sib++ {
+		if readingOrder {
+			children = inReadingOrder(children)
+		}
+		for sib := 0; sib < len(children); sib++ {
+			child := children[sib]
 			if time.Now().After(deadline) {
 				truncated = fmt.Sprintf("Zeitgrenze %ds erreicht, Baum unvollstaendig", seconds)
 				child.Release()
@@ -702,10 +741,9 @@ func main() {
 				fmt.Printf("%s<unreadable: %v>\n", strings.Repeat("  ", depth), err)
 			}
 			walk(child, depth+1)
-			child = nextSibling(walker, child)
-			if child == nil {
-				return
-			}
+		}
+		for _, c := range children {
+			c.Release()
 		}
 	}
 	walk(target, 1)
