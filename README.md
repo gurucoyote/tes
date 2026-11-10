@@ -210,7 +210,9 @@ Aus dem Protokoll wird ein Makro:
     ./chen32.exe --macro aus-neu.js
 
 Nur bestätigte Schritte kommen hinein, in ihrer Reihenfolge, jeder mit Fenster
-und Ziel. Was nicht abspielbar ist, steht als Kommentar im Makro statt still zu
+und Ziel, und jeder mit zwei Zusicherungen: der Dialog muss vor dem Drücken da
+sein, und wenn das Protokoll ihn verschwinden sah, nach dem Drücken weg sein.
+Fehlt der Dialog, bricht das Makro ab, ohne zu drücken. Was nicht abspielbar ist, steht als Kommentar im Makro statt still zu
 fehlen: Tippen (der Text wird nie protokolliert), Tastatureingaben und Aktionen,
 für die es noch keine Makrofunktion gibt.
 

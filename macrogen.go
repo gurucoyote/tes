@@ -70,8 +70,19 @@ func macroFromLog(path string) (string, string, error) {
 		switch e.Action {
 		case "press":
 			// dialogPress takes the button name and the window it lives in.
-			fmt.Fprintf(&b, "dialogPress(%s, %s);  // %s %s\n",
-				strconv.Quote(e.Target), strconv.Quote(e.Window), e.Time, shortText(e.Finding))
+			// Each step carries its two assertions: the dialog must be there
+			// before, and if the log saw it disappear, it must be gone after.
+			// A step that runs without them would claim a result it cannot
+			// check (chen-66z).
+			win := strconv.Quote(e.Window)
+			fmt.Fprintf(&b, "// step %d: %s %s\n", steps+1, e.Time, shortText(e.Finding))
+			fmt.Fprintf(&b, "assert(dialogList().some(function(d){return String(d.title||\"\").indexOf(%s)>=0;}), %s);\n",
+				win, strconv.Quote("step "+strconv.Itoa(steps+1)+": dialog in "+e.Window+" missing before pressing "+e.Target))
+			fmt.Fprintf(&b, "dialogPress(%s, %s);\n", strconv.Quote(e.Target), win)
+			if strings.Contains(strings.ToLower(e.Finding), "gone") {
+				fmt.Fprintf(&b, "assert(!dialogList().some(function(d){return String(d.title||\"\").indexOf(%s)>=0;}), %s);\n",
+					win, strconv.Quote("step "+strconv.Itoa(steps+1)+": dialog in "+e.Window+" still open after pressing "+e.Target))
+			}
 			steps++
 		case "toggle", "select", "expand", "collapse", "close":
 			// These have no macro function yet; say so instead of inventing one.
@@ -103,7 +114,7 @@ func macroFromLog(path string) (string, string, error) {
 		b.WriteString("\n// no confirmed step in this log: nothing to replay\n")
 	}
 
-	summary := fmt.Sprintf("%d steps, %d skipped", steps, skipped)
+	summary := fmt.Sprintf("%d steps with assertions, %d skipped", steps, skipped)
 	return b.String(), summary, nil
 }
 

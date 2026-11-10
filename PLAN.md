@@ -461,8 +461,13 @@ Belegt ohne jedes Fenster: Aktionszeile mit --act-log geschrieben (Probelauf an
 einem Knopf, --dry-run), Makro aus einer Beispielliste erzeugt (5 Zeilen: 2
 bestaetigt, 1 verweigert, 1 Tippen, 1 toggle), Ausgabe als Datei, und das
 erzeugte Makro laeuft an - es scheitert erwartungsgemaess am ersten
-dialogPress, weil der Dialog nicht offen ist. Offen: Zusicherungen (chen-66z),
-Ende-zu-Ende mit echtem Dialog (chen-vnl), Doku der Grenzen (chen-m4m).
+dialogPress, weil der Dialog nicht offen ist.
+Zusicherungen (chen-66z, gebaut am 10.11.2026): jeder Schritt bekommt zwei
+assert: der Dialog ist vor dem Druecken da, und war er laut Protokoll danach
+verschwunden, ist er danach weg. Belegt: das erzeugte Makro bricht bei
+fehlendem Dialog vor dem Druecken ab ("assert: step 1: dialog in Fokusprobe
+missing before pressing OK") - es wird nichts gedrueckt.
+Offen: Ende-zu-Ende mit echtem Dialog (chen-vnl), Doku der Grenzen (chen-m4m).
 
 ## Zwei Aufnahmen vergleichen (Diskussion, 10.11.2026, Ticket chen-tpt)
 
