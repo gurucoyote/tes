@@ -585,9 +585,12 @@ Dabei zwei Fehler gefunden, beide behoben bzw. notiert:
 - --attrs nahm den ersten Treffer mit TextPattern. In Word ist das das
   Suchfeld im Menueband, das Ergebnis war ein leerer Bereich ("the text range is
   empty"). Jetzt gewinnt der groesste Text, also der Dokumentkoerper (behoben).
-- Der gelesene Text verliert Leerzeichen an den Formatgrenzen: "fettund",
-  "kursivgemischt". Unklar, ob Word sie weglaesst oder wir sie verlieren; offen
-  als Ticket, weil derselbe Text auch die Tippkontrolle traegt.
+- Der gelesene Text schien Leerzeichen an den Formatgrenzen zu verlieren
+  ("fettund"). Nachgeprueft mit einer zweiten Datei und im Bild: der Fehler lag
+  in der Probedatei, nicht in chen. In RTF schluckt das Leerzeichen nach einem
+  Steuerwort als Trenner; fuer ein echtes Leerzeichen braucht es zwei
+  ("\\b0  und"). Mit der richtigen Datei liest chen "fett und kursiv gemischt",
+  also vollstaendig. Die Tippkontrolle ist damit nicht betroffen.
 
 ## Zwei Aufnahmen vergleichen (Diskussion, 10.11.2026, Ticket chen-tpt)
 
