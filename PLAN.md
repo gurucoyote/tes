@@ -276,6 +276,53 @@ Alternative ohne Vorabwissen: jede Aktion erst im Hintergrund versuchen, den
 Fokuswächter enger stellen (50 ms statt 250 ms Takt) und einen Wechsel
 protokollieren. Dann entscheidet die Messung im Betrieb statt einer Stufe vorab.
 
+### Gemessen am 10.11.2026
+
+Aufbau: Probefenster im Hintergrund, das Terminal blieb vorn; chen nennt bei
+jeder Aktion "foreground was ..., now ...", gleiche Handles heißen "nicht
+geholt". Neue Proben: baumprobe.ps1 (Liste und Baum), menueprobe.ps1
+(Menüleiste), auswahlprobe.ps1 (Auswahlfeld und Liste); hakenprobe.ps1 hat
+jetzt ein Label mit dem Hakenzustand.
+
+  Aktion                Muster              Vordergrund     Wirkung
+  --toggle Testhaken    Toggle              ging nach vorn  off -> on, dann on -> off
+  --press Zählen        Invoke              ging nach vorn  Zähler 0 -> 2
+  --select Wahl A       SelectionItem       ging nach vorn  bestätigt (Zustand falsch gelesen)
+  --default Testhaken   LegacyIAccessible   blieb vorn      haken False -> True
+  --default Zählen      LegacyIAccessible   blieb vorn      Zähler 0 -> 1
+  --default Öffnen      LegacyIAccessible   blieb vorn      Dropdown "Farbe" erschien
+  --close               WindowPattern       blieb vorn      Fenster weg (3 Fenster)
+  --expand/-collapse    ExpandCollapse      nicht gemessen  WinForms bietet das Muster nicht an
+
+Befund: im Hintergrund gehen Toggle, Invoke und Auswahl über die alte Schicht,
+ohne das Fenster zu holen; dasselbe über das moderne Muster holt es bei
+WinForms nach vorn. Schließen holt nie nach vorn. Expand und Collapse sind
+offen, die WinForms-Proben bieten das Muster nicht; dafür braucht es Office
+oder eine UWP-Oberfläche.
+
+Folgen für den Umbau:
+
+  - Hintergrundpfad: ist das Zielfenster nicht vorn, dieselbe Aktion zuerst
+    über LegacyIAccessible.DoDefaultAction versuchen und die Wirkung prüfen.
+    Erst wenn die Wirkung ausbleibt, den Weg mit Hochholen und --yes anbieten.
+    Die act-Zeile nennt das benutzte Muster, kein stiller Wechsel.
+  - Kontrolle nicht am Muster festmachen: Toggle- und Auswahlzustand vor und
+    nach dem Aufruf lesen, auch wenn er über die alte Schicht lief. Heute
+    meldet der Legacy-Weg "not confirmed", obwohl der Haken umgesprungen ist.
+  - Restrisiko: die alte Schicht ruft die Vordergrundaktion des Elements. Bei
+    Menüs, Baumknoten und alten Anwendungen kann sie dennoch Fokus brauchen.
+    Erfolgskontrolle bleibt Pflicht, --yes bleibt der Rückfall.
+
+Drei Fehler fielen beim Messen auf (eigene Tickets):
+
+  - Fokuswiederherstellung scheiterte dreimal, wenn das Terminal zurückkommen
+    sollte; das Fenster blieb auf dem Ziel. Der Wächter sagt es, aber das Netz
+    ist nicht verlässlich.
+  - --select meldet "confirmed - not selected -> not selected": der
+    Auswahlzustand wird falsch gelesen (Bool-Wert als Zahl).
+  - --close meldete einmal Erfolg, weil während der Kontrolle ein fremdes
+    Fenster ("Programmumschaltung") verschwand, das Ziel aber blieb.
+
 ## Stufe 2 - Dialogbericht
 
 Ziel: ein Bericht je offenem Dialog, den ein Mensch oder ein Agent in zwei

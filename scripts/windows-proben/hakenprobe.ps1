@@ -7,6 +7,11 @@ $form.StartPosition = "CenterScreen"
 $haken = New-Object System.Windows.Forms.CheckBox
 $haken.Text = "Testhaken"; $haken.Left = 20; $haken.Top = 20; $haken.Width = 200
 $form.Controls.Add($haken)
+$hakenstand = New-Object System.Windows.Forms.Label
+$hakenstand.Text = "haken: False"; $hakenstand.Left = 180; $hakenstand.Top = 22; $hakenstand.Width = 120
+$form.Controls.Add($hakenstand)
+$haken.Add_CheckedChanged({ $hakenstand.Text = "haken: " + $haken.Checked })
+
 $zaehler = New-Object System.Windows.Forms.Label
 $zaehler.Text = "0"; $zaehler.Left = 20; $zaehler.Top = 50; $zaehler.Width = 200
 $form.Controls.Add($zaehler)
