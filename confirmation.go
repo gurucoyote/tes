@@ -143,16 +143,25 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 	var last string
 	for {
 		// 1. Pattern state: for a tick, expand and selection that is the
-		//    direct answer to the question.
+		//    direct answer to the question. When a state is readable it is
+		//    the only answer - a window title that changes meanwhile (a
+		//    browser tab, a toast) must not count as success. Measured
+		//    10.11.2026: a select that did nothing was reported as confirmed
+		//    because a Chrome tab title changed.
 		if stateBefore >= 0 {
-			now := patternState(elem, patternID)
-			if now >= 0 && now != stateBefore {
+			if now := patternState(elem, patternID); now >= 0 && now != stateBefore {
 				return true, fmt.Sprintf("%s -> %s", stateText(patternID, stateBefore), stateText(patternID, now))
 			}
 			last = "state stayed " + stateText(patternID, stateBefore)
+			if time.Now().After(deadline) {
+				return false, last
+			}
+			time.Sleep(confirmationStep)
+			continue
 		}
-		// 2. Window situation: a dialog that closes or a window that
-		//    opens changes count or titles.
+		// 2. Window situation: a dialog that closes or a window that opens
+		//    changes count or titles. This is the only signal for patterns
+		//    without a readable state (Invoke, Window.Close).
 		count, title := windowSet(root, walker)
 		if count != windowsBefore || title != titleBefore {
 			added, via := difference(titleBefore, title)

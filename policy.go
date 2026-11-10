@@ -30,6 +30,7 @@ const (
 	stageBound
 	stageLocked
 	stageDisruptive
+	stageBackground
 )
 
 func (s stage) String() string {
@@ -40,6 +41,8 @@ func (s stage) String() string {
 		return "bound"
 	case stageLocked:
 		return "locked"
+	case stageBackground:
+		return "background"
 	}
 	return "disruptive"
 }
@@ -84,12 +87,17 @@ func isDangerousName(name string) bool {
 // which yanks the screen away from whatever the user is doing - even when the
 // guard puts the focus back afterwards.
 func permission(patternID int32, name, targetWindow string, inDialog bool, inFront bool, yes bool) (bool, stage, string) {
+	// A window that is not in front is not refused any more: the action is
+	// first tried through the legacy layer, which changes the element without
+	// raising its window (measured 10.11.2026). Only when that leaves the
+	// element unchanged does the pattern run, and that one raises the window -
+	// which needs --yes. Consequential names need --yes either way.
 	if !inFront {
-		if yes {
-			return true, stageDisruptive, ""
+		if isDangerousName(name) && !yes {
+			return false, stageLocked, fmt.Sprintf(
+				"refused: %q is a consequential action (stage locked) and its window is not in front. Repeat with --yes if you really mean it.", name)
 		}
-		return false, stageDisruptive, fmt.Sprintf(
-			"refused: %q is not in the foreground window; acting would raise that window. Bring it forward yourself, or repeat with --yes.", name)
+		return true, stageBackground, ""
 	}
 	stage := stageForPattern(patternID)
 	if isDangerousName(name) {

@@ -242,14 +242,20 @@ Makro: dialogPress("OK", "Titel") gibt { gedrueckt, bestaetigt, befund }
 zurueck, damit das Makro den Erfolg pruefen kann statt ihn anzunehmen.
 Beispiel: scripts/dialog-confirm.js
 
-Bestätigungspolitik für Aktionen, drei Stufen:
-  free    Haken, Auswahl, Auf-/Zuklappen wirken sofort
-  bound   Drücken, Schließen, Vordergrundaktion nur mit --in oder in Dialogen
-  locked  Namen mit Folge (speichern, löschen, senden, beenden) brauchen --yes
+Bestätigungspolitik für Aktionen, vier Stufen:
+  free        Haken, Auswahl, Auf-/Zuklappen wirken sofort
+  bound       Drücken, Schließen, Vordergrundaktion nur mit --in oder in Dialogen
+  locked      Namen mit Folge (speichern, löschen, senden, beenden) brauchen --yes
+  background  Das Zielfenster liegt nicht vorn: chen versucht die Aktion zuerst
+              über die alte Schicht (LegacyIAccessible), die das Element ändert,
+              ohne das Fenster zu holen. Belegt am 10.11.2026 an einem Haken,
+              einem Knopf (Zähler) und am OK eines Dialogs.
 Ablehnung: englischer Satz und Rückgabewert 3.
 
-Zusätzlich disruptive: Liegt das Zielfenster nicht im Vordergrund, holt UIA es
-für die Aktion nach vorn - das braucht --yes (Makro: {yes:true}).
+Bleibt die Wirkung im Hintergrund aus, oder bietet das Element die alte Schicht
+nicht, führt der Weg nur mit Hochholen weiter und braucht --yes (Makro
+{yes:true}). Auswahl ist so ein Fall: auf einem Listeneintrag wirkt die alte
+Schicht nicht, --select holt dort also weiter das Fenster nach vorn.
 --check NAME zeigt vorher Stufe und Entscheidung, ohne zu handeln.
 
 ## Sprache

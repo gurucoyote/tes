@@ -31,6 +31,7 @@ const (
 	UIA_WindowPatternId         = 10009
 	UIA_SelectionItemPatternId  = 10010
 	UIA_TogglePatternId         = 10015
+	UIA_LegacyPatternId         = 10018
 )
 
 var (
@@ -278,6 +279,40 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	fgBefore := foregroundWindow()
 	stateBefore := patternState(elem, patternID)
 	windowsBefore, titleBefore := windowSet(root, walker)
+
+	// Background stage: try the legacy layer first. It changes the element
+	// without raising the window (measured 10.11.2026: tick, button, selection).
+	if stage == stageBackground {
+		err := withFocusGuard(func() error { _, e := patternMethod(elem, UIA_LegacyPatternId, 1); return e })
+		if err == nil {
+			confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, windowsBefore, titleBefore)
+			if confirmed {
+				fmt.Println("check: confirmed -", finding, "(legacy layer)")
+				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "confirmed", "via legacy layer: "+finding)
+				return
+			}
+			if stateBefore >= 0 {
+				if !yes {
+					fmt.Println("no effect in the background window; repeat with --yes to raise the window and use the pattern.")
+					logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "not confirmed", "no effect in the background window (legacy layer)")
+					os.Exit(3)
+				}
+				fmt.Println("legacy layer had no effect; raising the window and using the pattern.")
+			} else {
+				fmt.Println("check: not confirmed -", finding, "(legacy layer, no readable state)")
+				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "not confirmed", "via legacy layer: "+finding)
+				return
+			}
+		} else if !yes {
+			fmt.Println("error: legacy layer failed:", err, "- repeat with --yes to raise the window.")
+			logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "error", "legacy layer: "+err.Error())
+			return
+		} else {
+			fmt.Println("legacy layer failed, raising the window:", err)
+		}
+		stage = stageDisruptive
+		fmt.Printf("policy: stage %s\n", stage)
+	}
 	err := withFocusGuard(func() error { _, e := patternMethod(elem, patternID, method); return e })
 	if err != nil {
 		fmt.Println("error:", err)
@@ -374,7 +409,7 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 // without acting. Output in English like the rest of the policy.
 func modeCheck(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, maxDepth int, onlyIn string, yes bool) {
-	elem, path, _, windowTitle, windowPID := findElementByNameFull(root, walker, name, maxDepth, onlyIn, "Button")
+	elem, path, _, windowTitle, windowPID := findElementByNameFull(root, walker, name, maxDepth, onlyIn, "")
 	if elem == nil {
 		fmt.Printf("not found: %q\n", name)
 		os.Exit(1)

@@ -300,18 +300,27 @@ WinForms nach vorn. Schließen holt nie nach vorn. Expand und Collapse sind
 offen, die WinForms-Proben bieten das Muster nicht; dafür braucht es Office
 oder eine UWP-Oberfläche.
 
-Folgen für den Umbau:
+Folgen für den Umbau (umgesetzt am 10.11.2026):
 
-  - Hintergrundpfad: ist das Zielfenster nicht vorn, dieselbe Aktion zuerst
-    über LegacyIAccessible.DoDefaultAction versuchen und die Wirkung prüfen.
-    Erst wenn die Wirkung ausbleibt, den Weg mit Hochholen und --yes anbieten.
-    Die act-Zeile nennt das benutzte Muster, kein stiller Wechsel.
-  - Kontrolle nicht am Muster festmachen: Toggle- und Auswahlzustand vor und
-    nach dem Aufruf lesen, auch wenn er über die alte Schicht lief. Heute
-    meldet der Legacy-Weg "not confirmed", obwohl der Haken umgesprungen ist.
-  - Restrisiko: die alte Schicht ruft die Vordergrundaktion des Elements. Bei
-    Menüs, Baumknoten und alten Anwendungen kann sie dennoch Fokus brauchen.
-    Erfolgskontrolle bleibt Pflicht, --yes bleibt der Rückfall.
+  - Hintergrundpfad: ist das Zielfenster nicht vorn, versucht chen dieselbe
+    Aktion über LegacyIAccessible.DoDefaultAction und prüft die Wirkung. Die
+    act-Zeile nennt "via legacy layer". Erst wenn keine Wirkung eintritt, läuft
+    das Muster mit Hochholen, und das braucht --yes. Makro dialogPress zieht
+    mit. Belegt: Haken im Hintergrund umgeschaltet, Knopf gedrückt (Zähler 0
+    auf 1), Dialog-OK gedrückt ("window gone"), Vordergrund blieb jedes Mal das
+    Terminal, ohne --yes.
+  - Kontrolle nicht am Muster festmachen: erledigt, der Zustand wird typrichtig
+    gelesen (chen-e6q), deshalb meldet der Legacy-Weg jetzt "off -> on".
+  - Grenze: Auswahl (SelectionItem) wirkt über die alte Schicht nicht.
+    DoDefaultAction auf einem Listeneintrag änderte nichts, und ein Versuch
+    über den Select-Eintrag der Schnittstelle (Index geraten) ebenfalls nicht;
+    der richtige Index ist nicht belegt. --select auf ein verdecktes Fenster
+    braucht deshalb weiter --yes. Ein Knopf dagegen, der nur im Fenster wirkt,
+    lässt sich nicht bestätigen und meldet ehrlich "not confirmed (legacy
+    layer, no readable state)".
+  - Restrisiko unverändert: bei Menüs, Baumknoten und alten Anwendungen kann
+    die alte Schicht Fokus brauchen; die Erfolgskontrolle bleibt Pflicht, --yes
+    bleibt der Rückfall.
 
 Drei Fehler fielen beim Messen auf (eigene Tickets):
 

@@ -196,11 +196,11 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		if arg := call.Argument(1); !goja.IsUndefined(arg) && !goja.IsNull(arg) {
 			onlyIn = arg.String()
 		}
-		erlaubeVorn := false
+		allowForeground := false
 		if arg := call.Argument(2); !goja.IsUndefined(arg) && !goja.IsNull(arg) {
 			obj := arg.ToObject(vm)
 			if v := obj.Get("yes"); v != nil && !goja.IsUndefined(v) {
-				erlaubeVorn = v.ToBoolean()
+				allowForeground = v.ToBoolean()
 			}
 		}
 		elem, path, similar, windowTitle, windowPID := findElementByNameFull(k.root, k.walker, name, 10, onlyIn, "Button")
@@ -212,19 +212,43 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 			panic(vm.NewGoError(fmt.Errorf("dialogPress: no button %q%s", name, note)))
 		}
 		defer elem.Release()
-		// A window that is not in front is raised for the action.
-		// That is disruptive and needs explicit permission -
-		// third parameter {yes:true}.
-		if !erlaubeVorn && !sameAsForeground(k.root, k.walker, windowTitle, windowPID) {
-			panic(vm.NewGoError(fmt.Errorf(
-				"dialogPress: %q is not in the foreground; acting would raise that window. Pass {yes:true} if you mean it.", name)))
-		}
-		k.log("act: dialogPress " + strconv.Quote(name) + " at " + path)
 		// Remember the state beforehand, so that afterwards it can be checked
 		// whether the action had an effect - the same check as on the command
 		// line.
 		stateBefore := patternState(elem, UIA_InvokePatternId)
 		windowsBefore, titleBefore := windowSet(k.root, k.walker)
+
+		// A window that is not in front is first tried through the legacy
+		// layer, which presses without raising it (measured 10.11.2026).
+		// Only when that shows no effect does the pattern run, and that one
+		// raises the window - which needs {yes:true}.
+		if !sameAsForeground(k.root, k.walker, windowTitle, windowPID) {
+			k.log("act: dialogPress " + strconv.Quote(name) + " pattern=legacy at " + path)
+			legacyErr := withFocusGuard(func() error {
+				_, e := patternMethod(elem, UIA_LegacyPatternId, 1)
+				return e
+			})
+			if legacyErr == nil {
+				confirmed, finding := confirmAction(k.root, k.walker, elem, UIA_InvokePatternId,
+					stateBefore, windowsBefore, titleBefore)
+				if confirmed {
+					k.log("act: dialogPress " + strconv.Quote(name) + " result=confirmed via legacy layer finding=" + strconv.Quote(finding))
+					return vm.ToValue(map[string]interface{}{
+						"pressed":   true,
+						"confirmed": true,
+						"finding":   "via legacy layer: " + finding,
+					})
+				}
+				if !allowForeground {
+					panic(vm.NewGoError(fmt.Errorf(
+						"dialogPress: no effect in the background window for %q (%s); pass {yes:true} to raise it.", name, finding)))
+				}
+			} else if !allowForeground {
+				panic(vm.NewGoError(fmt.Errorf(
+					"dialogPress: %q is not in the foreground and the legacy layer failed (%v); pass {yes:true} to raise it.", name, legacyErr)))
+			}
+		}
+		k.log("act: dialogPress " + strconv.Quote(name) + " at " + path)
 		if err := withFocusGuard(func() error {
 			_, e := patternMethod(elem, UIA_InvokePatternId, 0)
 			return e
