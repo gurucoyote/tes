@@ -45,6 +45,11 @@ geprüft.
     ./chen32.exe --patterns NAME      # welche Muster ein Element anbietet
     ./chen32.exe --default NAME       # Vordergrundaktion der alten Schicht
 
+Jede Aktion schreibt ausserdem eine Protokollzeile, die mit "act: " beginnt:
+was getan wurde, an welchem Element in welchem Fenster, unter welcher Stufe,
+mit welchem Ergebnis (confirmed, not confirmed, refused, dry-run, error). Damit
+laesst sich ein Vorgang nachlesen und in ein Makro uebersetzen.
+
 --sink PFAD (auch --sink=PFAD) haengt die Ausgabe an eine Datei an, statt sie
 auf den Schirm zu schreiben; je Lauf eine Kopfzeile mit Zeitpunkt und Aufruf,
 eine kurze Meldung auf stderr nennt die Datei. Gedacht fuer --watch, --events

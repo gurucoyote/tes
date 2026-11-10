@@ -9,6 +9,11 @@
 // not sell that as success.
 
 var harmless = ["ok", "continue", "close", "cancel", "no"];
+
+// A dialog that is not in front is raised by the action, which is disruptive.
+// Set this to true when the dialogs are meant to be pressed anyway; the
+// command line needs --yes for the same thing.
+var allowForeground = false;
 var result = { pressed: [], unclear: [] };
 
 var dialogs = dialogList();
@@ -37,7 +42,7 @@ for (var i = 0; i < dialogs.length; i++) {
 
   var r;
   try {
-    r = dialogPress(target, title);
+    r = dialogPress(target, title, {yes: allowForeground});
   } catch (e) {
     log("- " + title + ": " + target + " not pressed: " + e);
     result.unclear.push(title);

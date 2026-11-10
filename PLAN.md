@@ -81,6 +81,52 @@ Offen
  12. Kette Bericht und Handlung in einem Aufruf (report --press), nachdem
      Punkt 3 das stille Ignorieren abgestellt hat.
 
+## Aufzeichnung und Wiedergabe (Konzept, 10.11.2026)
+
+Ziel: einen Vorgang aufzeichnen und spaeter wiederholen - nicht als
+Tastenrekorder, sondern ueber das, was chen ohnehin sieht und prueft.
+
+Warum nicht Tasten und Klicks: UIA sieht keine Tastendruecke, ein Rekorder auf
+Tastenebene muesste Passwoerter, Chattexte und Titel mitlesen und beim
+Abspielen Bilder und Koordinaten wiederfinden. Er ist genau dann kaputt, wenn
+sich die Oberflaeche aendert. Aufgezeichnet wird deshalb die Bedeutung:
+Elementname, Rolle, Fenster, Aktion, Ergebnis.
+
+Stufe A - act-Zeilen (erledigt 10.11.2026)
+  Jede Aktion schreibt eine Zeile in den Strom:
+  act: press "OK" window="Fokusprobe" pid=16148 stage=disruptive
+       result=confirmed path="[11] Dialog ... /Button" finding="window gone: Fokusprobe"
+  result kennt confirmed, not confirmed, refused, dry-run und error. Damit ist
+  auch die Ablehnung protokolliert, nicht nur die Tat. Ausgabe wie alles andere
+  mit --sink in eine Datei.
+
+Stufe B - Lesen statt abspielen (offen)
+  Ein Agent liest das Protokoll und schreibt daraus ein kurzes Makro: die
+  Schritte als dialogPress/press mit Zusicherung auf den Zielzustand. Kein
+  neuer Abspielmotor noetig, die goja-Engine reicht. Das Protokoll ist Material,
+  nicht Skript.
+
+Stufe C - eigene Schritte aufzeichnen (spaeter)
+  Nicht chens Aktionen, sondern Martins Klicks und Tasten. Dafuer braucht es
+  einen Eingabehaken, der Treffer auf Elemente abbildet, dazu einen Filter fuer
+  Persoenliches. Erst sinnvoll, wenn Textschreiben entschieden ist.
+
+Der kuerzeste Pfad
+  Das Protokoll haelt Zustand vorher und nachher. Ziel ist also der Endzustand,
+  nicht die Schrittfolge. Was keinen Zustandswechsel bewirkt hat, war Umweg und
+  faellt weg - Suchen, Wiederholungen, Ruecknahmen. Der Agent kann den Rest
+  zusaetzlich straffen, weil er das Ziel direkt ansteuern darf.
+
+Grenzen
+  Kein Textschreiben: chen tippt nicht. Ein Vorgang mit Eingabe ist nur bis
+  zum Feld aufzeichenbar.
+  Persoenliches: Fenstertitel und Zellinhalte gehoeren nicht ungefiltert in ein
+  Protokoll.
+  Nicht deterministisch: fehlt ein Element, muss das Abspielen laut abbrechen
+  statt zu raten.
+  Politik: eine Aufzeichnung darf die Stufen nicht aushebeln. Ein
+  aufgezeichnetes Loeschen braucht beim Abspielen wieder --yes.
+
 ## Stufe 1 - Aktionen (begonnen)
 
 Ziel: der kleinste Satz von Handlungen, der die Fälle aus dem Alltag abdeckt.

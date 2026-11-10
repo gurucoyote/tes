@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -207,7 +208,7 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 		if elem == nil {
 			hinweis := ""
 			if len(similar) > 0 {
-				hinweis = " (ähnlich: " + strings.Join(similar, ", ") + ")"
+				hinweis = " (similar: " + strings.Join(similar, ", ") + ")"
 			}
 			panic(vm.NewGoError(fmt.Errorf("dialogPress: no button %q%s", name, hinweis)))
 		}
@@ -219,7 +220,7 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 			panic(vm.NewGoError(fmt.Errorf(
 				"dialogPress: %q is not in the foreground; acting would raise that window. Pass {yes:true} if you mean it.", name)))
 		}
-		k.log("drücke " + name + " bei " + path)
+		k.log("act: dialogPress " + strconv.Quote(name) + " at " + path)
 		// Vorher den Zustand merken, damit danach nachgesehen werden kann, ob
 		// die Aktion gewirkt hat - dieselbe Kontrolle wie in der Kommandozeile.
 		stateBefore := patternState(elem, UIA_InvokePatternId)
@@ -232,13 +233,13 @@ func starteMakro(code, name string, k *makroKontext, timeout time.Duration) ([]s
 		}
 		confirmed, befund := confirmAction(k.root, k.walker, elem, UIA_InvokePatternId,
 			stateBefore, windowsBefore, titelVorher)
-		k.log("Kontrolle: " + befund)
+		k.log("act: dialogPress " + strconv.Quote(name) + " result=confirmed finding=" + strconv.Quote(befund))
 		// Ein Makro soll den Erfolg pruefen koennen, statt ihn anzunehmen:
 		// var r = dialog_druecken("OK"); assert(r.bestaetigt, r.befund);
 		return vm.ToValue(map[string]interface{}{
-			"gedrueckt":  true,
-			"bestaetigt": confirmed,
-			"befund":     befund,
+			"pressed":   true,
+			"confirmed": confirmed,
+			"finding":   befund,
 		})
 	})
 

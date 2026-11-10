@@ -193,6 +193,15 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 	return matches, pathText, similar, windowTitle, windowPID
 }
 
+// logAction writes one protocol line per action. It is the recording: which
+// action ran on which element and window, under which policy stage, and
+// whether anything showed for it. Lines start with "act:" so a reader can tell
+// them apart from observations.
+func logAction(action, target, window string, pid int32, path, stage, result, finding string) {
+	fmt.Printf("act: %s %q window=%q pid=%d stage=%s result=%s path=%q finding=%q\n",
+		action, target, window, pid, stage, result, path, finding)
+}
+
 // handleAction ist der gemeinsame Ablauf für alle Element-Aktionen.
 func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	wort string, name string, dryRun bool, maxDepth int, nurIn string, kind string,
@@ -219,12 +228,14 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	allowed, stufe, grund := permission(patternID, nd.name, nurIn, targetInDialog(root, walker, path), inFront, yes)
 	if !allowed {
 		fmt.Println(grund)
+		logAction(wort, nd.name, windowTitle, windowPID, path, stufe.String(), "refused", grund)
 		elem.Release()
 		os.Exit(3)
 	}
 	fmt.Printf("policy: stage %s\n", stufe)
 	if dryRun {
 		fmt.Println("dry run: nothing done.")
+		logAction(wort, nd.name, windowTitle, windowPID, path, stufe.String(), "dry-run", "")
 		return
 	}
 	fgVorher := foregroundWindow()
@@ -233,15 +244,18 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	err := withFocusGuard(func() error { _, e := patternMethod(elem, patternID, methode); return e })
 	if err != nil {
 		fmt.Println("error:", err)
+		logAction(wort, nd.name, windowTitle, windowPID, path, stufe.String(), "error", err.Error())
 		return
 	}
 	fmt.Printf("done. foreground was 0x%x, now 0x%x\n", fgVorher, foregroundWindow())
 	confirmed, befund := confirmAction(root, walker, elem, patternID, stateBefore, windowsBefore, titelVorher)
 	if confirmed {
 		fmt.Println("check: confirmed -", befund)
+		logAction(wort, nd.name, windowTitle, windowPID, path, stufe.String(), "confirmed", befund)
 		return
 	}
 	fmt.Println("check: not confirmed -", befund)
+	logAction(wort, nd.name, windowTitle, windowPID, path, stufe.String(), "not confirmed", befund)
 }
 
 // modePress drückt einen Knopf, der so heißt wie angegeben.
@@ -296,6 +310,7 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	fmt.Printf("window: %s\n", header)
 	if dryRun {
 		fmt.Println("dry run: nothing closed.")
+		logAction("close", header, header, 0, "", "-", "dry-run", "")
 		return
 	}
 	fgVorher := foregroundWindow()
@@ -311,9 +326,11 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	confirmed, befund := confirmAction(root, walker, nil, UIA_WindowPatternId, state, windowsBefore, titelVorher)
 	if confirmed {
 		fmt.Println("check: confirmed -", befund)
+		logAction("close", header, header, 0, "", "-", "confirmed", befund)
 		return
 	}
 	fmt.Println("check: not confirmed - window still there. Check for a follow-up dialog.")
+	logAction("close", header, header, 0, "", "-", "not confirmed", befund)
 }
 
 // modeCheck sagt vorher, was die Politik zu einer Aktion sagen wuerde -
