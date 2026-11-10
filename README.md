@@ -219,9 +219,36 @@ Aus einem Makro: typeInto({field: "Name", text: "Meier", in: "Tabellenprobe",
 yes: true}) liefert {field, window, chars, confirmed, finding}; eine Verweigerung
 bricht das Makro mit einem Fehler ab.
 
-Grenze: es gibt keinen Tastaturweg, also kein Tippen in Word-Dokumente oder in
-Anwendungen ohne ValuePattern. Das ist Absicht: Tastatureingaben landen dort, wo
-der Fokus gerade steht, und heben das Fenster nach vorn.
+## Tippen über die Tastatur: --send-text
+
+Für Fenster ohne ValuePattern, vor allem Word-Dokumente:
+
+    ./chen32.exe --send-text "Hallo" --in "Dokument1 - Word" --yes
+    ./chen32.exe --send-text "Hallo" --in Notepad --dry-run --yes
+
+--send-text geht über die Tastatur, deshalb gelten strengere Bedingungen als bei
+--type:
+
+- Das Fenster muss schon im Vordergrund sein. chen holt es nicht nach vorn,
+  sondern verweigert und nennt das Fenster, das gerade vorn ist.
+- Der Fokus darf nicht in einem Passwortfeld stehen (geprüft am Fensterstil).
+- Das Fenster muss Text über TextPattern lesbar machen, sonst wäre das Ergebnis
+  nicht prüfbar.
+- Keine Steuerzeichen (Zeilenumbrüche brauchen einen eigenen Befehl), höchstens
+  2000 Zeichen, immer --yes.
+
+Getippt werden Unicode-Zeichen über SendInput, so wie NVDA es macht; Zeichen
+außerhalb der Grundebene kommen als zwei Einheiten. Kontrolle: der Dokumenttext
+wird vorher und nachher gelesen, mit Warteschleife (Word verarbeitet Tasten
+verzögert); bestätigt ist es, wenn der Text um die Zeichenzahl gewachsen ist und
+mit dem Getippten endet.
+
+Aus einem Makro: typeKeys({text: "Hallo", in: "Dokument1 - Word", yes: true})
+liefert {window, chars, added, confirmed, finding}.
+
+Grenze: --type bleibt der geprüfte Weg und der Standard; --send-text ist der
+einzige Weg in Dokumente, und er braucht den Vordergrund, den nur der Nutzer
+herstellt.
 
 ## Lesereihenfolge
 

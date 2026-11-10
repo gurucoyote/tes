@@ -315,6 +315,30 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 	// field through ValuePattern and reads it back. The strict policy of the
 	// command line applies unchanged: named field, named window, no password or
 	// secret field, and yes must be true.
+	// typeKeys({text: "Hallo", in: "Dokument1 - Word", yes: true}) types through
+	// the keyboard, for windows without ValuePattern. The window must already be
+	// in front; chen does not raise it.
+	_ = vm.Set("typeKeys", func(call goja.FunctionCall) goja.Value {
+		if len(call.Arguments) < 1 {
+			panic(vm.NewGoError(fmt.Errorf("typeKeys: object with text and in missing")))
+		}
+		obj := call.Argument(0).ToObject(vm)
+		text := obj.Get("text").String()
+		window := strings.TrimSpace(obj.Get("in").String())
+		yes := false
+		if v := obj.Get("yes"); v != nil && !goja.IsUndefined(v) && !goja.IsNull(v) {
+			yes = v.ToBoolean()
+		}
+		res, err := sendTextChecked(k.root, k.walker, text, window, yes, false)
+		if err != nil {
+			panic(vm.NewGoError(err))
+		}
+		raw, _ := json.Marshal(res)
+		var m map[string]interface{}
+		_ = json.Unmarshal(raw, &m)
+		return vm.ToValue(m)
+	})
+
 	_ = vm.Set("typeInto", func(call goja.FunctionCall) goja.Value {
 		if len(call.Arguments) < 1 {
 			panic(vm.NewGoError(fmt.Errorf("typeInto: object with field, text and in missing")))

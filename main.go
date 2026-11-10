@@ -406,6 +406,39 @@ func main() {
 		}
 		modePress(root, walker, args[1], dry, 14, onlyIn, yes)
 		return
+	case "--send-text":
+		// chen32.exe --send-text "Text" --in "Fenster" [--pick N] [--yes] [--dry-run]
+		// Keyboard path: the window must already be in front.
+		if len(args) < 2 {
+			usage()
+			os.Exit(2)
+		}
+		text := args[1]
+		scope := ""
+		dry, yes := false, false
+		for i := 2; i < len(args); i++ {
+			switch {
+			case args[i] == "--dry-run":
+				dry = true
+			case args[i] == "--yes":
+				yes = true
+			case args[i] == "--in" && i+1 < len(args):
+				scope = args[i+1]
+				i++
+			case args[i] == "--pick" && i+1 < len(args):
+				if n, err := strconv.Atoi(args[i+1]); err == nil {
+					if title := windowTitleByIndex(root, walker, n); title != "" {
+						scope = title
+					}
+				}
+				i++
+			default:
+				fmt.Fprintf(os.Stderr, "--send-text does not take %s\n", args[i])
+				os.Exit(2)
+			}
+		}
+		modeSendText(root, walker, text, scope, yes, dry)
+		return
 	case "--type":
 		// chen32.exe --type "Text" --in "Fenster" [--pick N] [--yes] [--dry-run]
 		// The field is named with --field, or it is the field in the window.

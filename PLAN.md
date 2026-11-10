@@ -181,7 +181,13 @@ Offen
      Folge fuer chen: NVDA loest das Word-Tippen nicht mit einer Schnittstelle,
      sondern tippt in den Fokus. Ein Tastaturweg in chen waere derselbe Weg:
      Fenster im Vordergrund, Unicode-Zeichen per SendInput, danach Kontrolle
-     durch Lesen des Dokuments statt durch ValuePattern.
+     durch Lesen des Dokuments statt durch ValuePattern. Gebaut am 10.11.2026
+     als --send-text und typeKeys (Ticket chen-jzl): Fenster muss vorn sein,
+     Fokus nicht im Passwortfeld, Text vorher/nachher lesbar, SendInput mit
+     Unicode-Einheiten, Kontrolle mit Warteschleife. Belegt: Absage bei nicht
+     vorn liegendem Fenster; Einsetzen im Word-Dokument von Martin mitgelesen
+     (10.11.2026) - das Nachlesen des Textes kam dabei nicht hinterher, deshalb
+     bleibt die automatische Bestaetigung im Ticket als offener Punkt.
   ValuePattern (Text schreiben) - entschieden und gebaut am 10.11.2026,
      Ticket chen-raz: --type und typeInto, nur ueber ValuePattern, Wert wird
      zurueckgelesen, nie Passwort-/Geheimfelder, immer benanntes Feld und
