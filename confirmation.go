@@ -136,7 +136,7 @@ func windowSet(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 
 // confirmAction looks whether the action had an effect and describes it.
 func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	elem *wa.IUIAutomationElement, patternID int32, stateBefore int,
+	elem *wa.IUIAutomationElement, patternID int32, stateBefore int, want int,
 	windowsBefore int, titleBefore string) (bool, string) {
 
 	deadline := time.Now().Add(confirmationWait)
@@ -149,7 +149,18 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 		//    10.11.2026: a select that did nothing was reported as confirmed
 		//    because a Chrome tab title changed.
 		if stateBefore >= 0 {
-			if now := patternState(elem, patternID); now >= 0 && now != stateBefore {
+			// expand and collapse name a goal, not a change: "collapse" on an
+			// already collapsed menu is done, not failed. Without a goal (want
+			// < 0) any change counts. Measured 10.11.2026: Word's split button
+			// flipped twice and the old rule made the directions look swapped.
+			if want >= 0 && stateBefore == want {
+				return true, "already " + stateText(patternID, want)
+			}
+			now := patternState(elem, patternID)
+			if now >= 0 && want >= 0 && now == want {
+				return true, fmt.Sprintf("%s -> %s", stateText(patternID, stateBefore), stateText(patternID, now))
+			}
+			if now >= 0 && want < 0 && now != stateBefore {
 				return true, fmt.Sprintf("%s -> %s", stateText(patternID, stateBefore), stateText(patternID, now))
 			}
 			last = "state stayed " + stateText(patternID, stateBefore)

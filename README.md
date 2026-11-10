@@ -216,6 +216,18 @@ Hängt an jede Zeile Lage und Größe des Elements: [links,oben breitexhoehe].
 Damit lässt sich die Lesereihenfolge gegen die wirkliche Lage prüfen; ohne
 --coords zeigt der Ausdruck nur Namen.
 
+## expand und collapse
+
+Beide nennen ein Ziel, keine Änderung: --collapse auf einem schon zugeklappten
+Eintrag meldet "already collapsed" statt zu scheitern. Die Zählweise ist dabei
+gegenläufig - Expand ist 0, Collapse 1, der Zustand aber 0 = zugeklappt,
+1 = aufgeklappt; danach richtet sich die Prüfung (gemessen 10.11.2026 an Word).
+
+Grenze: Word zeichnet die Aufklappmenüs der Split-Buttons (Seitenränder,
+Ausrichtung) nur bei aktivem Fenster. Im Hintergrund kippt zwar der gemeldete
+Zustand, ein Menü erscheint aber nicht. expand taugt also für Bäume und
+Kombinationsfelder, nicht zum Öffnen von Word-Menüs.
+
 ## Aufzeichnung: --act-log und --macro-from-log
 
 Jede Aktion schreibt ihre Zeile als Text. Mit --act-log daneben auch als

@@ -357,6 +357,15 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	}
 	fgBefore := foregroundWindow()
 	stateBefore := patternState(elem, patternID)
+	// For expand/collapse the method names the command, the state names the
+	// result, and the two numberings are opposite: Expand = 0, Collapse = 1,
+	// while the state is 0 = collapsed, 1 = expanded. So the wanted state is
+	// 1 - method (measured 10.11.2026: using method directly turned the
+	// directions around).
+	want := -1
+	if patternID == UIA_ExpandCollapsePatternId {
+		want = 1 - method
+	}
 	windowsBefore, titleBefore := windowSet(root, walker)
 
 	// Background stage: try the legacy layer first. It changes the element
@@ -371,7 +380,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 			return e
 		})
 		if err == nil {
-			confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, windowsBefore, titleBefore)
+			confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
 			if !confirmed {
 				if gone, msg := elementGone(root, walker, nd.name, nd.kind, maxDepth, onlyIn); gone {
 					confirmed, finding = true, msg
@@ -412,7 +421,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 		return
 	}
 	fmt.Printf("done. foreground was 0x%x, now 0x%x\n", fgBefore, foregroundWindow())
-	confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, windowsBefore, titleBefore)
+	confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
 	if !confirmed {
 		if gone, msg := elementGone(root, walker, nd.name, nd.kind, maxDepth, onlyIn); gone {
 			confirmed, finding = true, msg
