@@ -1,0 +1,88 @@
+//go:build windows
+
+package main
+
+// The act log: every action, also as one JSON line.
+//
+// The human line (see logAction) stays what the user reads. The JSON line is
+// what a later run reads: --macro-from-log turns it back into a macro (stage B
+// of the recording idea, ticket chen-5go).
+//
+// What the log carries and what it does not:
+//   - carries: action, target element, window, process id, element path, stage,
+//     result, finding, and the time
+//   - does not carry: typed text (only the number of characters), mouse
+//     positions, or the content of any field. The log is evidence, not a copy of
+//     the screen.
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"time"
+)
+
+var actLogHandle *os.File
+
+// openActLog opens the file for appending. The file grows, it is never
+// overwritten: a protocol that silently starts over would lose the steps.
+func openActLog(path string) error {
+	if path == "" {
+		return nil
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return fmt.Errorf("act log %s: %w", path, err)
+	}
+	actLogHandle = f
+	return nil
+}
+
+// closeActLog closes the file if it is open.
+func closeActLog() {
+	if actLogHandle != nil {
+		_ = actLogHandle.Close()
+		actLogHandle = nil
+	}
+}
+
+// actEntry is one line of the act log.
+type actEntry struct {
+	Time    string `json:"time"`
+	Action  string `json:"action"`
+	Target  string `json:"target"`
+	Window  string `json:"window"`
+	PID     int32  `json:"pid"`
+	Path    string `json:"path"`
+	Stage   string `json:"stage"`
+	Result  string `json:"result"`
+	Finding string `json:"finding"`
+}
+
+// actLogLine appends one JSON line. A write error is reported once and then
+// swallowed: an action must not fail because the protocol could not be written.
+func actLogLine(action, target, window string, pid int32, path, stage, result, finding string) {
+	if actLogHandle == nil {
+		return
+	}
+	line, err := json.Marshal(actEntry{
+		Time:    time.Now().Format(time.RFC3339),
+		Action:  action,
+		Target:  target,
+		Window:  window,
+		PID:     pid,
+		Path:    path,
+		Stage:   stage,
+		Result:  result,
+		Finding: finding,
+	})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "act log: %v\n", err)
+		actLogHandle = nil
+		return
+	}
+	if _, err := actLogHandle.Write(append(line, '\n')); err != nil {
+		fmt.Fprintf(os.Stderr, "act log: %v\n", err)
+		actLogHandle = nil
+	}
+}

@@ -316,6 +316,7 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 func logAction(action, target, window string, pid int32, path, stage, result, finding string) {
 	fmt.Printf("act: %s %q window=%q pid=%d stage=%s result=%s path=%q finding=%q\n",
 		action, target, window, pid, stage, result, path, finding)
+	actLogLine(action, target, window, pid, path, stage, result, finding)
 }
 
 // handleAction is the common flow for all element actions.

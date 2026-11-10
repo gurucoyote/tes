@@ -192,6 +192,28 @@ Hintergrundlauf vor einer Aktion prüfen kann, ob der Nutzer gerade woanders arb
 Der Weg über die UIA-Schnittstelle GetFocusedElement stürzt in der 32-Bit-Fassung mit
 einer Zugriffsverletzung ab; deshalb die Abfrage über Windows direkt.
 
+## Aufzeichnung: --act-log und --macro-from-log
+
+Jede Aktion schreibt ihre Zeile als Text. Mit --act-log daneben auch als
+JSON-Zeile, eine pro Aktion, angehängt, nie überschrieben:
+
+    ./chen32.exe --report --press OK --act-log /root/.hermes/cache/acts.jsonl
+
+Eine Zeile trägt Zeit, Aktion, Ziel, Fenster, Prozess, Elementpfad, Stufe,
+Ergebnis und Befund. Sie trägt keinen eingetippten Text (nur die Zeichenzahl),
+keine Mausposition und keinen Feldinhalt: das Protokoll ist Beleg, nicht Kopie
+des Bildschirms.
+
+Aus dem Protokoll wird ein Makro:
+
+    ./chen32.exe --macro-from-log /root/.hermes/cache/acts.jsonl --out neu.js
+    ./chen32.exe --macro aus-neu.js
+
+Nur bestätigte Schritte kommen hinein, in ihrer Reihenfolge, jeder mit Fenster
+und Ziel. Was nicht abspielbar ist, steht als Kommentar im Makro statt still zu
+fehlen: Tippen (der Text wird nie protokolliert), Tastatureingaben und Aktionen,
+für die es noch keine Makrofunktion gibt.
+
 ## Tippen: --type (strengste Stufe)
 
     ./chen32.exe --type "Meier" --field "Name" --in "Tabellenprobe" --yes

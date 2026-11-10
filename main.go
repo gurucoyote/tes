@@ -330,6 +330,18 @@ func main() {
 	}
 
 	args := extractFilter(os.Args[1:])
+	// --act-log may stand anywhere: pull it out before the modes see the rest.
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--act-log" && i+1 < len(args) {
+			if err := openActLog(args[i+1]); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(2)
+			}
+			defer closeActLog()
+			args = append(append([]string{}, args[:i]...), args[i+2:]...)
+			i--
+		}
+	}
 	eventSink := ""
 	if sink, rest := extractSink(args); sink != "" {
 		args = rest
@@ -405,6 +417,18 @@ func main() {
 			}
 		}
 		modePress(root, walker, args[1], dry, 14, onlyIn, yes)
+		return
+	case "--macro-from-log":
+		// --macro-from-log PFAD [--out DATEI]: build a macro from an act log.
+		if len(args) < 2 {
+			usage()
+			os.Exit(2)
+		}
+		out := ""
+		if len(args) > 3 && args[2] == "--out" {
+			out = args[3]
+		}
+		modeMacroFromLog(args[1], out)
 		return
 	case "--send-text":
 		// chen32.exe --send-text "Text" --in "Fenster" [--pick N] [--yes] [--dry-run]

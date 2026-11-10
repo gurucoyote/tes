@@ -445,6 +445,25 @@ Geplant: chen32.exe --shot [--in TITEL | --pick N] [--out PFAD] [--json]
 Damit gilt weiter: "Screenshots als Grundlage" bleibt draußen - das Bild ist
 Ergebnis einer Prüfung, nicht Eingabe einer Aktion.
 
+## Aufzeichnung Stufe B, Stand 10.11.2026
+
+Das Aktionsprotokoll traegt jetzt eine JSON-Zeile je Aktion (--act-log PFAD,
+actlog.go): Zeit, Aktion, Ziel, Fenster, Prozess, Elementpfad, Stufe, Ergebnis,
+Befund. Bewusst nicht darin: eingetippter Text (nur Zeichenzahl), Mausposition,
+Feldinhalte.
+Aus dem Protokoll baut --macro-from-log PFAD [--out DATEI] ein Makro
+(macrogen.go): nur Schritte mit Ergebnis "confirmed", in Reihenfolge, als
+dialogPress(Ziel, Fenster) mit Zeit und Befund als Kommentar. Was nicht
+abspielbar ist, steht als Kommentar im Makro - Tippen (Text wird nie
+protokolliert), Tastatureingaben, und Aktionen ohne Makrofunktion (toggle,
+select, expand, collapse, close).
+Belegt ohne jedes Fenster: Aktionszeile mit --act-log geschrieben (Probelauf an
+einem Knopf, --dry-run), Makro aus einer Beispielliste erzeugt (5 Zeilen: 2
+bestaetigt, 1 verweigert, 1 Tippen, 1 toggle), Ausgabe als Datei, und das
+erzeugte Makro laeuft an - es scheitert erwartungsgemaess am ersten
+dialogPress, weil der Dialog nicht offen ist. Offen: Zusicherungen (chen-66z),
+Ende-zu-Ende mit echtem Dialog (chen-vnl), Doku der Grenzen (chen-m4m).
+
 ## Zwei Aufnahmen vergleichen (Diskussion, 10.11.2026, Ticket chen-tpt)
 
 Martin hält den Bildvergleich für wichtig, will ihn aber erst durchdenken. Das
