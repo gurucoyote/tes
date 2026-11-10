@@ -372,6 +372,11 @@ Frage: sieht das Word-Dokument wirklich so aus, wie es soll? Ein Bild eines
 einzelnen Fensters beantwortet das, ohne dass ein Mensch hinschaut. Das ist
 kein Steuerweg - Aktionen laufen weiter über UIA, nie über Pixel.
 
+Vorgabe von Martin (10.11.2026): der Aufruf muss auch aus goja gehen, also als
+Makro-Funktion shot({in|pick, out}) mit demselben Rückgabewert wie die
+Kommandozeile (Pfad, Breite, Höhe, plausibel ja/nein). Sonst wäre das Prüfbild
+in einem Makro-Lauf nicht zu gebrauchen.
+
 Geplant: chen32.exe --shot [--in TITEL | --pick N] [--out PFAD] [--json]
   - Ziel ist genau ein Fenster, per demselben Trefferweg wie die Aktionen.
   - Ausgabe als PNG (Go-Bildpaket, keine Fremdbibliothek), Standardname
