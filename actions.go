@@ -17,6 +17,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -222,11 +223,25 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 	var windowTitle string
 	var windowPID int32
 
+	// onlyIn is a title part, or pid:<number> to stay inside one process.
+	// The second form is what a dialog inside a program window needs: the
+	// dialog is called "Microsoft Excel" while the window carries the file
+	// name, so the title never matches (measured 10.11.2026).
+	wantPid := int32(-1)
+	if strings.HasPrefix(onlyIn, "pid:") {
+		if n, err := strconv.Atoi(strings.TrimPrefix(onlyIn, "pid:")); err == nil {
+			wantPid = int32(n)
+		}
+	}
 	scanWindows(root, walker, func(w winRef) bool {
 		if matches != nil {
 			return true
 		}
-		if onlyIn != "" && !strings.Contains(strings.ToLower(w.header()), onlyIn) {
+		if wantPid >= 0 {
+			if w.node.pid != wantPid {
+				return true
+			}
+		} else if onlyIn != "" && !strings.Contains(strings.ToLower(w.header()), onlyIn) {
 			return true
 		}
 		var walk func(x *wa.IUIAutomationElement, depth int, path string) bool

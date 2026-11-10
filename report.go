@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -253,4 +254,91 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 		}
 		fmt.Println()
 	}
+}
+
+// modeReportPress reads the open dialogs and presses one button in the same
+// call: the dialog number from the report or the button name. The press itself
+// runs through modePress, so stage, foreground policy, the legacy layer and the
+// confirmation are exactly the ones of a plain --press.
+func modeReportPress(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	target string, maxDepth int, seconds int, yes bool, dryRun bool, jsonOut bool) {
+	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
+	list := collectDialogs(root, walker, maxDepth, func() bool {
+		return time.Now().After(deadline)
+	})
+	if len(list) == 0 {
+		fmt.Println("no dialog open.")
+		os.Exit(3)
+	}
+	if jsonOut {
+		fmt.Fprintln(os.Stderr, "note: --report --press prints text; the JSON report belongs to --report alone")
+	}
+
+	var chosen *dialog
+	buttonName := ""
+	if n, err := strconv.Atoi(strings.TrimSpace(target)); err == nil {
+		if n < 1 || n > len(list) {
+			fmt.Fprintf(os.Stderr, "no dialog %d: %d open\n", n, len(list))
+			os.Exit(2)
+		}
+		chosen = list[n-1]
+		for _, b := range chosen.Buttons {
+			if b.Default {
+				buttonName = b.Name
+				break
+			}
+		}
+		if buttonName == "" && len(chosen.Buttons) > 0 {
+			buttonName = chosen.Buttons[0].Name
+		}
+		if buttonName == "" {
+			fmt.Fprintf(os.Stderr, "dialog %d (%s) has no button to press\n", n, chosen.Title)
+			os.Exit(2)
+		}
+	} else {
+		var hit *dialog
+		titles := []string{}
+		for _, d := range list {
+			for _, b := range d.Buttons {
+				if strings.EqualFold(strings.TrimSpace(b.Name), strings.TrimSpace(target)) {
+					titles = append(titles, d.Title)
+					if hit == nil {
+						hit = d
+					}
+				}
+			}
+		}
+		switch {
+		case len(titles) == 0:
+			fmt.Fprintf(os.Stderr, "no button %q in %d open dialog(s)\n", target, len(list))
+			for i, d := range list {
+				names := []string{}
+				for _, b := range d.Buttons {
+					names = append(names, b.Name)
+				}
+				fmt.Fprintf(os.Stderr, "  dialog %d: %s [%s]\n", i+1, d.Title, strings.Join(names, ", "))
+			}
+			os.Exit(2)
+		case len(titles) > 1:
+			fmt.Fprintf(os.Stderr, "%q appears in %d dialogs (%s); give the dialog number instead\n",
+				target, len(titles), strings.Join(titles, ", "))
+			os.Exit(2)
+		}
+		chosen, buttonName = hit, target
+	}
+
+	number := 0
+	for i, d := range list {
+		if d == chosen {
+			number = i + 1
+		}
+	}
+	fmt.Printf("dialog %d: %s\n", number, chosen.Title)
+	fmt.Printf("pressing: %q\n", buttonName)
+	if chosen.Title == "" {
+		fmt.Println("note: the dialog has no title, so the button is searched everywhere")
+	}
+	// Scope by process, not by the dialog title: an embedded dialog carries a
+	// name its program window does not, so a title search would miss it.
+	modePress(root, walker, buttonName, dryRun, 14, "pid:"+strconv.Itoa(int(chosen.PID)), yes)
 }

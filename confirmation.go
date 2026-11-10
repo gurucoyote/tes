@@ -165,15 +165,17 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 		count, title := windowSet(root, walker)
 		if count != windowsBefore || title != titleBefore {
 			added, via := difference(titleBefore, title)
-			switch {
-			case added != "" && via != "":
-				return true, "window gone: " + via + ", new: " + added
-			case via != "":
-				return true, "window gone: " + via
-			case added != "":
-				return true, "new window: " + added
+			parts := []string{}
+			if via != "" {
+				parts = append(parts, "gone: "+via)
 			}
-			return true, "window set changed"
+			if added != "" {
+				parts = append(parts, "new: "+added)
+			}
+			if len(parts) == 0 {
+				return true, "window set changed"
+			}
+			return true, "window set changed: " + strings.Join(parts, ", ")
 		}
 		last = "window set unchanged"
 		if time.Now().After(deadline) {

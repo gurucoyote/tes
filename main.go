@@ -461,16 +461,34 @@ func main() {
 	case "--report":
 		depth, seconds := 8, 20
 		jsonOut := false
+		pressTarget := ""
+		pressYes, pressDry := false, false
 		numbers := 0
-		for _, a := range args[1:] {
+		rest := args[1:]
+		for i := 0; i < len(rest); i++ {
+			a := rest[i]
 			switch {
 			case a == "--json":
 				jsonOut = true
+			case a == "--yes":
+				pressYes = true
+			case a == "--dry-run":
+				pressDry = true
+			case a == "--press":
+				// Report and act in one call: the number from the report or
+				// the button name. Without a value the next argument is the
+				// target, so both --press 1 and --press "Ja" work.
+				if i+1 >= len(rest) {
+					fmt.Fprintln(os.Stderr, "--press needs a dialog number or a button name")
+					os.Exit(2)
+				}
+				i++
+				pressTarget = rest[i]
 			case strings.HasPrefix(a, "--"):
-				// Reported instead of silently dropped: --press next to
-				// --report used to be ignored without a word.
+				// Reported instead of silently dropped: unknown options next
+				// to --report used to be ignored without a word.
 				fmt.Fprintf(os.Stderr, "--report does not take %s\n", a)
-				fmt.Fprintln(os.Stderr, "to act on a dialog use: --press NAME [--in TITLE]")
+				fmt.Fprintln(os.Stderr, "to act on a dialog use: --report --press NUMBER|NAME [--yes]")
 				os.Exit(2)
 			default:
 				n, err := strconv.Atoi(a)
@@ -485,6 +503,10 @@ func main() {
 					seconds = n
 				}
 			}
+		}
+		if pressTarget != "" {
+			modeReportPress(root, walker, pressTarget, depth, seconds, pressYes, pressDry, jsonOut)
+			return
 		}
 		modeReport(root, walker, depth, seconds, jsonOut)
 		return

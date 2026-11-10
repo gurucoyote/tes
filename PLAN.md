@@ -414,6 +414,19 @@ Erledigt am 09.11.2026: eingebettete Office-Dialoge erscheinen im Bericht
 (geprüft am echten Excel-Dialog "zwei Arbeitsmappen mit gleichem Namen"),
 Lesereihenfolge folgt jetzt der Lage auf dem Schirm statt dem Baum.
 
+Umgesetzt am 10.11.2026: --report --press NUMER|NAME liest die Dialoge und
+drückt in einem Aufruf. Gewählt wird entweder der Dialog über seine Nummer
+(dann sein Vorgabeknopf) oder der Knopf über seinen Namen; bei mehrdeutigem
+Namen verweigert chen mit Liste. Der Druck läuft durch modePress, also mit
+derselben Stufe, demselben Hintergrundpfad, derselben Kontrolle und derselben
+act-Zeile wie ein einzelnes --press. Belegt: WinForms-Dialog (OK und
+Schließen, Fenster weg), Word-Dialog (Fenster weg), Excel-Dialog (mit --yes
+"element gone: OK"); Fehlerfälle: keine Nummer 9 (Rückgabewert 2), unbekannter
+Knopf (Liste der Knöpfe, 2), kein Dialog offen (3).
+Dabei gelernt: ein eingebetteter Dialog heißt anders als sein Programmfenster
+("Microsoft Excel" im Fenster "excel-gegenprobe.xlsx - Excel"). Deshalb nimmt
+die Suche neben einem Titelteil jetzt auch pid:<Nummer>.
+
 Offen
   Vorgabeknopf: derzeit über den Namen (OK, Ja, Übernehmen). Die Eigenschaft
   dafür fehlt in der gespiegelten IDL; geraten wird nicht, nachdem die

@@ -26,6 +26,8 @@ geprüft.
     ./chen32.exe --excel              # laufende Excel-Mappe: aktive Zelle und Format
     ./chen32.exe --press OK           # Knopf mit genau diesem Namen drücken
     ./chen32.exe --press OK --dry-run # nur zeigen, was getroffen würde
+    ./chen32.exe --report --press 1   # Dialog 1 aus dem Bericht: Vorgabeknopf drücken
+    ./chen32.exe --report --press "Ja"  # Knopf nach Namen, Bericht und Handlung in einem
     ./chen32.exe --toggle NAME        # Haken oder Umschalter betätigen
     ./chen32.exe --select NAME        # Eintrag auswählen
     ./chen32.exe --expand NAME        # aufklappen (--collapse für zu)
