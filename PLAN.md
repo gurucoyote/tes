@@ -604,6 +604,23 @@ Schritt" muss also festlegen, was sichtbar ist: gleicher Zoom, gleiche
 Scrollposition, oder ein Durchgang Seite fuer Seite. Sonst meldet er "keine
 Unterschiede", obwohl sich die halbe Seite geaendert hat.
 
+Zoom nicht von selbst einstellen (gemessen 11.11.2026, 0:40)
+- Der Zoom-Dialog von Word ist lesbar ("Ganze Seite" als RadioButton), aber
+  chen bekommt ihn nicht bedient: --select auf den RadioButton scheitert mit
+  HRESULT 0x80020003 (Mitglied nicht gefunden), und bei zwei offenen Dokumenten
+  meldet die Suche den RadioButton im falschen Word-Fenster. Ergebnis: der Zoom
+  blieb bei 100 Prozent, "Ganze Seite" kam nicht zustande.
+- Folge fuer den Entwurf: den sichtbaren Ausschnitt stellt der Aufrufer her
+  (Agent oder Martin von Hand), chen macht nur die Aufnahme. Oder es wird
+  seitenweise verglichen, mit dem, was im Fenster steht.
+
+Staerkere Achse bei Word: Formatwerte statt Pixel (Ueberlegung, 11.11.2026)
+Beim Umbau von direkter Formatierung auf Vorlagen lautet die Frage "ist die
+wirkende Formatierung des Absatzes gleich geblieben". Die beantworten die
+UIA-Attribute je Absatz (Schrift, Groesse, Fett, Kursiv, Ausrichtung, Einzuege)
+und, bei Word, der Name der Formatvorlage - nicht das Bild. Das Bild bleibt fuer
+das, was Attribute nicht hergeben: Tabellenlinien, Abstaende, Seitenumbruch.
+
 Folgerungen fuer den Bau
 - Vor jeder Aufnahme das Fenster ruhig stellen: keine Markierung, Cursor oben,
   gleicher Zoom, gleiche Groesse. Sonst misst man die Bedienung, nicht das
