@@ -161,6 +161,27 @@ Erledigt am 09.11.2026
   Eingebettete Dialoge werden in --notifications erkannt (NUIDialog)
 
 Offen
+  Wie NVDA tippt (Quelle gelesen am 10.11.2026, /root/3rd/nvda, Zweig der
+     laufenden Version, f62c980 vom 26.08.2026): NVDA schreibt nie ueber UIA,
+     sondern schickt Tastaturereignisse an das Fenster, das gerade den Fokus hat.
+     - source/brailleInput.py:402 sendChars() baut INPUT-Strukturen mit
+       KEYEVENTF_UNICODE und ruft winUser.SendInput (source/winUser.py:776).
+     - source/keyboardHandler.py:774 send() geht ueber winUser.keybd_event
+       (source/winUser.py:603).
+     - Ein SetValue auf ein UIA-ValuePattern gibt es in source/ nirgends; die
+       Treffer sind Konfiguration und Registry. Auch nvdaHelper/ enthaelt weder
+       SendInput noch keybd_event.
+     - Word wird nur gelesen: source/NVDAObjects/UIA/wordDocument.py
+       (WordDocumentTextInfo) und source/NVDAObjects/IAccessible/winword.py.
+     - Nach dem Tippen vergleicht NVDA keinen Text; es meldet die Zeichen selbst
+       (Kommentar zu #10569 in sendChars).
+     - Ein Fenster nach vorn holen tut NVDA nicht: winUser.setForegroundWindow
+       (source/winUser.py:554) wird nirgends aufgerufen; gesendet wird an
+       api.getFocusObject().
+     Folge fuer chen: NVDA loest das Word-Tippen nicht mit einer Schnittstelle,
+     sondern tippt in den Fokus. Ein Tastaturweg in chen waere derselbe Weg:
+     Fenster im Vordergrund, Unicode-Zeichen per SendInput, danach Kontrolle
+     durch Lesen des Dokuments statt durch ValuePattern.
   ValuePattern (Text schreiben) - entschieden und gebaut am 10.11.2026,
      Ticket chen-raz: --type und typeInto, nur ueber ValuePattern, Wert wird
      zurueckgelesen, nie Passwort-/Geheimfelder, immer benanntes Feld und
