@@ -193,6 +193,26 @@ einer Zugriffsverletzung ab; deshalb die Abfrage über Windows direkt.
 ## Ereignisse statt Polling: --events
 
     ./chen32.exe --events --pick 2 60
+    ./chen32.exe --events --filter Fokusprobe --sink /pfad/events.jsonl 60
+
+Mit --sink gehen die Ereignisse als JSON-Zeilen in eine Datei, die ein Agent
+mitliest, statt selbst nach Dialogen zu suchen. Je Zeile ein Ereignis, sofort
+geschrieben, keine Puffer:
+
+    {"time":"2026-11-10T18:18:39+01:00","event":"dialog-appeared",
+     "title":"Fokusprobe","pid":8932,"process":"powershell.exe",
+     "class":"#32770","embedded":false,
+     "text":["Testdialog aus dem Makro."],
+     "buttons":[{"name":"OK","kind":"Button","default":true,"pattern":"press"}]}
+
+    {"time":"...","event":"dialog-gone","title":"Fokusprobe","pid":8932,...}
+
+Ereignisarten: dialog-appeared, dialog-gone, focus, structure, property.
+Dialoge werden einmal pro Sekunde geprüft, alles andere kommt von UIA selbst.
+Ohne --pick bleiben structure und property still (auf dem ganzen Desktop waren
+es 252 Zeilen in 30 Sekunden Lärm); mit --pick auf ein Fenster kommen sie dazu.
+--filter TEXT engt auf Titel oder Prozess ein und wirkt auf die Dialoge.
+
 
 UIA kann Ereignisse melden, statt dass wir den Baum im Takt abfragen. Registriert
 werden zwei Handler: Namensänderungen (UIA_PropertyChangedEventId 20001 mit

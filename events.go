@@ -7,8 +7,10 @@ package main
 // changes of a window.
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"syscall"
 	"time"
 	"unsafe"
@@ -100,6 +102,10 @@ func drain() {
 	local := pending
 	pending = nil
 	for _, it := range local {
+		if !treeWatched && it.event != UIA_AutomationFocusChangedEventId {
+			it.elem.Release()
+			continue
+		}
 		name, _ := cachedString(it.elem, it.elem.VTable().Get_CachedName)
 		kind := ""
 		if ct, err := cachedInt(it.elem, it.elem.VTable().Get_CachedControlType); err == nil {
@@ -113,8 +119,10 @@ func drain() {
 				was = "focus"
 			}
 			emitEvent(fmt.Sprintf("%s: %s %q", was, kind, name))
+			eventLine(was, map[string]any{"kind": kind, "name": name})
 		} else {
 			emitEvent(fmt.Sprintf("property %d: %s %q", it.prop, kind, name))
+			eventLine("property", map[string]any{"property": it.prop, "kind": kind, "name": name})
 		}
 		it.elem.Release()
 	}
@@ -276,7 +284,16 @@ func newStructHandler() *structHandler {
 }
 
 // modeEvents waits for events of a window and prints them with a timestamp.
-func modeEvents(auto *wa.IUIAutomation, target *wa.IUIAutomationElement, seconds int) {
+func modeEvents(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
+	walker *wa.IUIAutomationTreeWalker, target *wa.IUIAutomationElement, seconds int, sinkPath string) {
+	if sinkPath != "" {
+		if err := openEventSink(sinkPath); err != nil {
+			fmt.Fprintln(os.Stderr, "sink:", err)
+			os.Exit(2)
+		}
+		defer closeEventSink()
+		fmt.Printf("writing events to %s\n", sinkPath)
+	}
 	// Own cache request: name and control type, so that the callback does not
 	// have to ask across the process boundary itself.
 	evCache, err := createCacheRequest(auto)
@@ -300,6 +317,138 @@ func modeEvents(auto *wa.IUIAutomation, target *wa.IUIAutomationElement, seconds
 	fmt.Printf("subscribe structure: HRESULT 0x%08x\n", uint32(hr))
 	fmt.Printf("waiting %d seconds for events, until %s\n\n", seconds, time.Now().Add(time.Duration(seconds)*time.Second).Format("15:04:05"))
 
-	pumpMessages(time.Duration(seconds) * time.Second)
+	// Dialogs are polled once a second next to the event stream: a dialog that
+	// appears is exactly what a waiting agent has to hear about, and UIA does
+	// not report it as a property change of the desktop.
+	treeWatched = target != root
+	seen := map[string]*dialog{}
+	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
+	for time.Now().Before(deadline) {
+		pumpMessages(time.Second)
+		pollDialogs(root, walker, seen)
+	}
 	fmt.Printf("\n%d events\n", eventZaehler)
+}
+
+// --- Sink: the same events as JSON lines in a file -------------------------
+//
+// One line per event, written at once and unbuffered, so a reader sees it while
+// chen still runs and a crash costs at most the line in flight. Keys are
+// English like the rest of chen's output.
+
+var sinkFile *os.File
+
+// eventFilter narrows the dialog stream to a title or process part;
+// treeWatched says whether a single window is watched. Without a window the
+// stream stays quiet about property noise of the whole desktop (252 lines in
+// 30 seconds, measured 10.11.2026) and reports dialogs and focus only.
+var eventFilter string
+var treeWatched bool
+
+func openEventSink(path string) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return err
+	}
+	sinkFile = f
+	return nil
+}
+
+func closeEventSink() {
+	if sinkFile != nil {
+		sinkFile.Close()
+		sinkFile = nil
+	}
+}
+
+// sinkLine writes one JSON line. A write error is reported once and then
+// silently dropped: the human output must not stop because a path went away.
+func eventLine(kind string, fields map[string]any) {
+	if sinkFile == nil {
+		return
+	}
+	rec := map[string]any{
+		"time":  time.Now().Format(time.RFC3339),
+		"event": kind,
+	}
+	for k, v := range fields {
+		rec[k] = v
+	}
+	line, err := json.Marshal(rec)
+	if err == nil {
+		_, err = sinkFile.Write(append(line, '\n'))
+	}
+	if err != nil && !sinkErrorShown {
+		sinkErrorShown = true
+		fmt.Fprintln(os.Stderr, "sink:", err)
+	}
+}
+
+var sinkErrorShown bool
+
+func windowFields(d *dialog) map[string]any {
+	return map[string]any{
+		"title":    d.Title,
+		"pid":      d.PID,
+		"process":  d.Process,
+		"class":    d.ClassName,
+		"embedded": d.Embedded,
+	}
+}
+
+// pollDialogs reports dialogs that appeared or disappeared since the last look.
+// This is the part that makes searching unnecessary: the stream says when a
+// dialog is there, with its text and buttons.
+func pollDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, seen map[string]*dialog) {
+	deadline := func() bool { return false }
+	list := collectDialogs(root, walker, 8, deadline)
+	now := map[string]*dialog{}
+	filter := strings.ToLower(strings.TrimSpace(eventFilter))
+	for _, d := range list {
+		key := dialogKey(d)
+		if filter != "" &&
+			!strings.Contains(strings.ToLower(d.Title), filter) &&
+			!strings.Contains(strings.ToLower(d.Process), filter) {
+			// Not this one, but it stays in the seen map so that a dialog
+			// leaving the filter does not look like it appeared twice.
+			now[key] = d
+			continue
+		}
+		now[key] = d
+		if _, had := seen[key]; had {
+			continue
+		}
+		fields := windowFields(d)
+		fields["text"] = d.Texts
+		fields["buttons"] = d.Buttons
+		eventLine("dialog-appeared", fields)
+		names := []string{}
+		for _, b := range d.Buttons {
+			names = append(names, b.Name)
+		}
+		emitEvent(fmt.Sprintf("dialog appeared: %q [%s]", d.Title, strings.Join(names, ", ")))
+	}
+	for key, d := range seen {
+		if _, still := now[key]; still {
+			continue
+		}
+		eventLine("dialog-gone", windowFields(d))
+		emitEvent(fmt.Sprintf("dialog gone: %q", d.Title))
+	}
+	for k := range seen {
+		delete(seen, k)
+	}
+	for k, v := range now {
+		seen[k] = v
+	}
+}
+
+// dialogKey identifies a dialog across polls: process, title and its first text
+// line, so two dialogs of the same program stay apart.
+func dialogKey(d *dialog) string {
+	first := ""
+	if len(d.Texts) > 0 {
+		first = d.Texts[0]
+	}
+	return fmt.Sprintf("%d|%s|%s", d.PID, d.Title, first)
 }

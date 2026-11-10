@@ -182,6 +182,29 @@ var buildVersion = "dev"
 // extractSink takes --sink PATH or --sink=PATH out of the arguments. The
 // output of every mode can then go to a file that an agent reads when it is
 // working anyway, instead of searching for dialogs in a loop.
+// filterText narrows the event stream to a title or process part.
+var filterText string
+
+// extractFilter takes --filter TEXT or --filter=TEXT out of the arguments.
+func extractFilter(args []string) []string {
+	rest := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--filter" && i+1 < len(args):
+			filterText = args[i+1]
+			i++
+		case args[i] == "--filter":
+			fmt.Fprintln(os.Stderr, "option --filter needs a text")
+			os.Exit(2)
+		case strings.HasPrefix(args[i], "--filter="):
+			filterText = strings.TrimPrefix(args[i], "--filter=")
+		default:
+			rest = append(rest, args[i])
+		}
+	}
+	return rest
+}
+
 func extractSink(args []string) (string, []string) {
 	path := ""
 	rest := make([]string, 0, len(args))
@@ -270,10 +293,24 @@ func main() {
 		}
 	}
 
-	args := os.Args[1:]
+	args := extractFilter(os.Args[1:])
+	eventSink := ""
 	if sink, rest := extractSink(args); sink != "" {
-		openSink(sink)
 		args = rest
+		// The event stream writes JSON lines into the sink; every other mode
+		// sends its human output there.
+		isEvents := false
+		for _, a := range args {
+			if a == "--events" {
+				isEvents = true
+			}
+		}
+		if isEvents {
+			eventSink = sink
+			eventFilter = filterText
+		} else {
+			openSink(sink)
+		}
 	}
 	if len(args) == 0 || args[0] == "--windows" {
 		listWindows(root, walker)
@@ -546,6 +583,24 @@ func main() {
 		os.Exit(2)
 	}
 
+	// The event stream works without a window: it watches the desktop and
+	// reports dialogs as they come and go. A window is optional (--pick N).
+	// Without this, the number of seconds was taken for a window title.
+	if eventMode {
+		tgt := root
+		rest := args
+		if len(rest) >= 2 && rest[0] == "--pick" {
+			if n, err := strconv.Atoi(rest[1]); err == nil {
+				if e := findWindowByIndex(root, walker, n); e != nil {
+					tgt = e
+				}
+			}
+			rest = rest[2:]
+		}
+		modeEvents(auto, root, walker, tgt, intArg(rest, 0, 60), eventSink)
+		return
+	}
+
 	var target *wa.IUIAutomationElement
 	if len(args) > 0 && args[0] == "--pick" {
 		if len(args) < 2 {
@@ -592,12 +647,6 @@ func main() {
 	maxDepth := intArg(args, 0, 8)
 	seconds := intArg(args, 1, 20)
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
-
-	if eventMode {
-		secs := intArg(args, 0, 20)
-		modeEvents(auto, target, secs)
-		return
-	}
 
 	if watchMode {
 		interval := intArg(args, 0, 2)

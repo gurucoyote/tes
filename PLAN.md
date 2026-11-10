@@ -445,6 +445,17 @@ Querschnitt dazu: Ereignisstrom in eine Datei (--watch --sink PFAD), damit
 Dialoge nicht gesucht, sondern gemeldet werden. Das ist die Grundlage für die
 Zusammenarbeit wie in geteilten tmux-Sitzungen.
 
+Umgesetzt am 10.11.2026 als --events --sink PFAD [--filter TEXT] [--pick N]
+[SEKUNDEN]: JSON-Zeilen, sofort geschrieben, je Ereignis eine Zeile mit Zeit,
+Fenster, Text und Knöpfen. Dialoge werden im Sekundentakt verglichen
+(erschienen, verschwunden), Ereignisse von UIA kommen dazu. Ohne --pick bleibt
+der Eigenschaftslärm des ganzen Desktops weg (gemessen: 252 Zeilen in 30
+Sekunden), mit --pick auf ein Fenster kommen Struktur- und Eigenschafts-
+ereignisse dazu. Belegt: eine Probe, die erschien und nach --report --press
+wieder verschwand, ergab genau zwei Zeilen mit Text und Knöpfen. Der Schalter
+heißt --events, weil --watch schon die Baumdifferenz ist; --sink mit --events
+schreibt JSON, in jedem anderen Modus wie bisher die Textausgabe.
+
 ## Stufe 3 - Schriftformat aus dem TextPattern
 
 Ziel: "ist diese Zeile richtig formatiert?" für Word, Browser und alles, was
