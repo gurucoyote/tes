@@ -365,11 +365,17 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	}
 	walk(e, 1)
 	byReadingOrder(list)
+	list = nameDialogFields(list)
+	list = dedupeDialogList(list)
 	for _, p := range list {
 		switch p.kind {
 		case "text":
 			d.Texts = append(d.Texts, p.text)
 		case "button":
+			// Two nested dialog windows of Word carry the same button twice.
+			if len(d.Buttons) > 0 && strings.TrimSpace(d.Buttons[len(d.Buttons)-1].Name) == strings.TrimSpace(p.k.Name) {
+				continue
+			}
 			d.Buttons = append(d.Buttons, p.k)
 		case "field":
 			d.Fields = append(d.Fields, p.text)
@@ -398,6 +404,94 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		b.Default, b.DefaultBy = isDefaultByName(b.Name)
 	}
 	return d
+}
+
+// nameDialogFields names a field after the label standing to its left. Word's
+// classic dialogs call every margin box "RichEdit Control"; the label is the only
+// thing that says which margin it is (measured 10.11.2026). Only a label on the
+// same row and close to the left counts; anything else stays unnamed.
+func nameDialogFields(list []item) []item {
+	for i := range list {
+		if list[i].kind != "field" {
+			continue
+		}
+		name := strings.TrimSpace(list[i].text)
+		if name != "" && !strings.HasPrefix(name, "RichEdit") && !strings.HasPrefix(name, "RICHEDIT") {
+			continue
+		}
+		best, bestGap := -1, int64(60)
+		for j := range list {
+			if list[j].kind != "text" {
+				continue
+			}
+			if absInt(int64(list[j].top)-int64(list[i].top)) > 8 {
+				continue
+			}
+			gap := int64(list[i].left) - int64(list[j].right)
+			if gap < -10 || gap >= bestGap {
+				continue
+			}
+			best, bestGap = j, gap
+		}
+		if best >= 0 {
+			list[i].text = strings.TrimSpace(list[best].text)
+		}
+	}
+	return list
+}
+
+// dedupeDialogList removes the double reading that Word's classic dialogs
+// produce: the label is a Text element and the control next to it carries the
+// same name, so "Oben:" appeared three times (text, spinner, field). A text
+// element is dropped when a field or button with the same name stands on the
+// same row; repeated texts on the same row collapse to one.
+func dedupeDialogList(list []item) []item {
+	out := make([]item, 0, len(list))
+	for _, p := range list {
+		name := strings.TrimSpace(p.text)
+		if name == "" {
+			out = append(out, p)
+			continue
+		}
+		dup := false
+		for _, q := range list {
+			if q.kind == p.kind {
+				continue
+			}
+			if strings.TrimSpace(q.text) != name {
+				continue
+			}
+			if absInt(int64(q.top)-int64(p.top)) > 4 {
+				continue
+			}
+			// Keep the richer element: a field or a button beats a bare text,
+			// and a text beats nothing.
+			if p.kind == "text" && (q.kind == "field" || q.kind == "button") {
+				dup = true
+				break
+			}
+		}
+		if dup {
+			continue
+		}
+		for _, q := range out {
+			if q.kind == p.kind && strings.TrimSpace(q.text) == name && absInt(int64(q.top)-int64(p.top)) <= 4 {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func absInt(n int64) int64 {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
 
 // collectDialogs finds own and embedded dialogs.

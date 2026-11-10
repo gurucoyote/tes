@@ -224,7 +224,13 @@ func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		}
 		for {
 			nd, _ := cachedNode(child)
-			if nd.class == "NUIDialog" || nd.class == "NetUINetUIDialog" {
+			// Word and Excel draw their classic dialogs (Seite einrichten,
+			// Schriftart, Zellen formatieren) as child windows of class
+			// bosa_sdm_*, not as top-level dialogs and not as NUIDialog. Without
+			// this, the report said "no dialog open" while Page Setup was there
+			// (measured 10.11.2026).
+			if nd.class == "NUIDialog" || nd.class == "NetUINetUIDialog" ||
+				strings.HasPrefix(nd.class, "bosa_sdm") {
 				child.AddRef()
 				matches = child
 				child.Release()

@@ -192,6 +192,30 @@ Hintergrundlauf vor einer Aktion prüfen kann, ob der Nutzer gerade woanders arb
 Der Weg über die UIA-Schnittstelle GetFocusedElement stürzt in der 32-Bit-Fassung mit
 einer Zugriffsverletzung ab; deshalb die Abfrage über Windows direkt.
 
+## Dialogbericht: auch die alten Office-Dialoge
+
+Word und Excel zeichnen ihre klassischen Dialoge (Seite einrichten, Schriftart,
+Zellen formatieren) als Kindfenster der Klasse bosa_sdm_*, nicht als eigenes
+Fenster und nicht als NUIDialog. Der Bericht liest sie mit (seit 10.11.2026);
+vorher meldete er "no dialog open", während Seite einrichten offen war.
+
+Im mehrspaltigen Dialog Seite einrichten liest chen:
+  text: Seitenränder, Bundstegposition:, Ausrichtung, Seiten, Mehrere Seiten:,
+        Vorschau, Übernehmen für:
+  fields: Oben:, Unten:, Links:, Rechts:, Bundsteg:
+  buttons: Direkthilfe, Schließen, Als Standard festlegen, OK, Abbrechen
+Die Felder heißen bei Word alle "RichEdit Control"; chen nennt sie nach der
+Beschriftung links daneben. Doppelte Beschriftungen (Text und Steuerelement mit
+gleichem Namen auf einer Zeile) fallen weg.
+
+## Geometrie im Baumdruck: --coords
+
+    ./chen32.exe --pick 2 --text --reading-order --coords
+
+Hängt an jede Zeile Lage und Größe des Elements: [links,oben breitexhoehe].
+Damit lässt sich die Lesereihenfolge gegen die wirkliche Lage prüfen; ohne
+--coords zeigt der Ausdruck nur Namen.
+
 ## Aufzeichnung: --act-log und --macro-from-log
 
 Jede Aktion schreibt ihre Zeile als Text. Mit --act-log daneben auch als

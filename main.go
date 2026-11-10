@@ -28,6 +28,8 @@ import (
 	wa "github.com/hnakamur/w32uiautomation"
 )
 
+var coordsMode bool
+
 var controlTypes = map[int32]string{
 	50000: "Button", 50001: "Calendar", 50002: "CheckBox", 50003: "ComboBox",
 	50004: "Edit", 50005: "Hyperlink", 50006: "Image", 50007: "ListItem",
@@ -330,6 +332,14 @@ func main() {
 	}
 
 	args := extractFilter(os.Args[1:])
+	// --coords may stand anywhere: pull it out before the modes see the rest.
+	for i := 0; i < len(args); i++ {
+		if args[i] == "--coords" {
+			coordsMode = true
+			args = append(append([]string{}, args[:i]...), args[i+1:]...)
+			i--
+		}
+	}
 	// --act-log may stand anywhere: pull it out before the modes see the rest.
 	for i := 0; i < len(args); i++ {
 		if args[i] == "--act-log" && i+1 < len(args) {
@@ -843,7 +853,15 @@ func main() {
 			}
 			nodes++
 			if nd, err := cachedNode(child); err == nil {
-				fmt.Printf("%s%s\n", strings.Repeat("  ", depth), nd.line())
+				line := nd.line()
+				if coordsMode {
+					// --coords appends the geometry: the reading order can then be
+					// checked against where things really stand.
+					if r, rerr := child.Get_CurrentBoundingRectangle(); rerr == nil {
+						line += fmt.Sprintf("  [%d,%d %dx%d]", r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top)
+					}
+				}
+				fmt.Printf("%s%s\n", strings.Repeat("  ", depth), line)
 			} else {
 				fmt.Printf("%s<unreadable: %v>\n", strings.Repeat("  ", depth), err)
 			}

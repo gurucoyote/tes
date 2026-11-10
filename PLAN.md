@@ -539,6 +539,38 @@ Offene Entscheidungen fuer Martin
 - Soll das Protokoll nach dem Erzeugen eines Makros von selbst geloescht werden
   koennen, oder bleibt Loeschen immer Handarbeit?
 
+## Lesereihenfolge an echtem Office-Dialog (chen-pdi, 10.11.2026)
+
+Gemessen am Word-Dialog Seite einrichten (Klasse bosa_sdm_msword, Kindfenster
+im Word-Fenster), mit --coords gelesen:
+
+  Text "Oben:"   [435,164]  Spinner [513,161]  Feld [514,163]
+  Text "Unten:"  [642,164]  Spinner [757,161]  Feld [758,163]
+  Text "Links:"  [435,189]  Spinner [513,185]  Feld [514,187]
+  Text "Rechts:" [642,189]  Spinner [757,185]  Feld [758,187]
+  Text "Bundsteg:" [435,214] Spinner [513,211] Feld [514,213]
+  Text "Bundstegposition:" [642,214] ComboBox [757,210]
+
+Das sind drei Zeilen mit je zwei Paaren: links Oben/Unten, rechts Links/Rechts.
+Die Lesereihenfolge liefert genau das, Zeile fuer Zeile von links nach rechts,
+jede Beschriftung vor ihrem Feld. Die Baumreihenfolge haette erst alle Texte und
+dann alle Felder gebracht - unbrauchbar.
+Nebenbei behoben: der Dialogbericht uebersah solche Kindfenster ganz ("no dialog
+open" bei offenem Dialog), nannte Felder "RichEdit Control" und zeigte
+Beschriftungen doppelt. Jetzt: Dialog wird gefunden, Felder heissen wie ihre
+Beschriftung, Doppelte fallen weg.
+Grenze der Probe: der Dialog stand nur im Baum, im Bild war er nicht sichtbar
+(PrintWindow zeigte das Dokument). Die Lage stammt aus UIA, nicht aus dem Auge.
+
+### expand und collapse an Word (gemessen 10.11.2026)
+
+--expand und --collapse treffen den Split-Button Seitenränder und aendern seinen
+Zustand (collapsed <-> expanded, ueber die Legacy-Schicht, ohne Vordergrund).
+Aber: das Aufklappmenue bleibt im Hintergrund nicht offen, im Bild war danach
+kein Menue zu sehen. Und der Befund nennt die Richtung verkehrt herum ("collapse
+... collapsed -> expanded"). Beides steht als Ticket offen; fuer den Alltag
+taugt expand vorerst nicht, um ein Menue zu oeffnen.
+
 ## Zwei Aufnahmen vergleichen (Diskussion, 10.11.2026, Ticket chen-tpt)
 
 Martin hält den Bildvergleich für wichtig, will ihn aber erst durchdenken. Das
