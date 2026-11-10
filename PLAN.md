@@ -614,6 +614,16 @@ Zoom nicht von selbst einstellen (gemessen 11.11.2026, 0:40)
   (Agent oder Martin von Hand), chen macht nur die Aufnahme. Oder es wird
   seitenweise verglichen, mit dem, was im Fenster steht.
 
+Empfehlung fuer den naechsten Bau (11.11.2026, noch nicht entschieden)
+1. Bildvergleich in chen: --shot --diff REFERENZ [--crop x,y,w,h] mit dem
+   Prototyp scripts/shot-diff.py als Vorlage (Kacheln, Schwelle, ein Satz je
+   Region). Die Aufnahme bleibt die einzige Aufgabe von chen; dass das Fenster
+   ruhig und richtig gezoomt ist, stellt der Aufrufer her.
+2. Formatwerte je Absatz als eigener Bericht: Absatzliste mit Schrift, Groesse,
+   Fett, Kursiv, Ausrichtung, Einzug und, wenn Word es hergibt, dem Namen der
+   Formatvorlage. Das ist die eigentliche Antwort fuer den Umbau auf Vorlagen.
+3. Seitenweiser Durchgang als Ablauf, nicht als Werkzeug: Seite oben, Aufnahme,
+   eine Seite weiter, Aufnahme - immer mit fester Scrollposition.
 Staerkere Achse bei Word: Formatwerte statt Pixel (Ueberlegung, 11.11.2026)
 Beim Umbau von direkter Formatierung auf Vorlagen lautet die Frage "ist die
 wirkende Formatierung des Absatzes gleich geblieben". Die beantworten die
