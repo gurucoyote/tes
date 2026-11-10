@@ -205,6 +205,77 @@ Testfälle
      chen --close "Probe ohne Rand" schloss es ueber WindowPattern.Close,
      Kontrolle: bestätigt - Fenster weg: Probe ohne Rand.
 
+## Aktionen ohne Vordergrund (Untersuchung, 10.11.2026)
+
+Anlass: jede Aktion auf ein Fenster, das nicht vorn ist, gilt heute als
+disruptiv und braucht --yes. Gefragt ist, wie viel davon wirklich nötig ist.
+
+Kernbefund: chen setzt den Vordergrund nie selbst. Es gibt keinen
+SetForegroundWindow-Aufruf vor einer Aktion (actions.go, modeClose,
+dialogPress). Der Sprung nach vorn kommt vom Anbieter des Elements, also
+davon, wie das Zielprogramm sein Muster umsetzt. Die Politik prüft dagegen
+nur "ist das Zielfenster vorn?" und straft jedes Muster gleich (policy.go:87).
+
+Belegt ist der Sprung an genau einem Fall: Office-Dialog mit NetUIButton,
+09.11.2026. Alles andere ist ungemessen; die Pauschalregel ist eine
+Verallgemeinerung aus diesem einen Fall.
+
+Je Aktion, mit Erwartung (Hypothese, nicht Beleg):
+
+  --close, WindowPattern.Close
+    Der Anbieter schickt WM_CLOSE an das Fenster. Kein Aktivierungspfad.
+    Erwartung: geht im Hintergrund.
+    Nebenbefund: modeClose fragt die Politik überhaupt nicht
+    (actions.go:284-334) und schließt Hintergrundfenster schon heute ohne
+    --yes. Das widerspricht der Doku, die Schließen als "bound" führt.
+
+  --toggle, TogglePattern
+    Der Anbieter schickt BM_CLICK oder eine WM_COMMAND-Nachricht. Der
+    Fokus ist dafür nicht nötig.
+
+  --select, SelectionItemPattern
+    Der Anbieter setzt die Auswahl. Möglich, dass manche Anwendungen dabei
+    das Element ins Sichtfeld holen oder das Fenster aktivieren.
+
+  --expand / --collapse, ExpandCollapsePattern
+    Reine Zustandsänderung des Elements.
+
+  --press, InvokePattern
+    Anbieterabhängig: Office holt belegt nach vorn, ein Win32-Knopf über
+    BM_CLICK eher nicht, WinUI-, Electron- und Terminal-Oberflächen oft.
+
+  --default, LegacyIAccessible.DoDefaultAction
+    Am ehesten fokusabhängig, weil alte Pfade Access-Keys und Klicks
+    nachahmen.
+
+Zweiter Punkt, der oft verwechselt wird: "nicht vorn" ist nicht dasselbe wie
+"minimiert". Ein minimiertes Fenster liefert häufig gar keinen Baum, ein
+verdecktes schon. Die richtige Vorbedingung für eine Aktion im Hintergrund
+wäre "sichtbar und nicht minimiert", nicht "im Vordergrund".
+
+Vorschlag, Messung zuerst:
+
+  1. Messen an den eigenen Proben, Terminal bleibt vorn:
+       hakenprobe.ps1 starten, dann aus dem Terminal
+       --toggle Testhaken, --press Zählen, --press Fertig, --close Hakenprobe
+       randlos.ps1 für WindowPattern.Close auf ein Fenster ohne Knopf
+     chen gibt bei jeder Aktion "done. foreground was 0x..., now 0x..." aus;
+     gleiche Handles heißen: nicht nach vorn geholt. Dazu die
+     Bestätigungszeile, die zeigt, ob die Wirkung eingetreten ist.
+  2. Politik nach Muster statt pauschal: ohne --yes freigeben, was in der
+     Messung den Vordergrund nicht bewegt hat; --yes bleibt für belegte
+     Hochzieher (Office NetUIButton) und für die alte Schicht.
+  3. Netz darunter: nach jeder Aktion prüfen, ob der Vordergrund gewechselt
+     hat, sofort zurückholen und in der act-Zeile "raised" vermerken. Dann
+     kostet eine falsche Einschätzung einen kurzen Sprung, keinen verlorenen
+     Tastendruck.
+  4. Makro mitziehen: dialogPress trägt dieselbe pauschale Sperre
+     (makro.go:218).
+
+Alternative ohne Vorabwissen: jede Aktion erst im Hintergrund versuchen, den
+Fokuswächter enger stellen (50 ms statt 250 ms Takt) und einen Wechsel
+protokollieren. Dann entscheidet die Messung im Betrieb statt einer Stufe vorab.
+
 ## Stufe 2 - Dialogbericht
 
 Ziel: ein Bericht je offenem Dialog, den ein Mensch oder ein Agent in zwei
