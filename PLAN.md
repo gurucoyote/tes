@@ -72,6 +72,12 @@ Erledigt am 10.11.2026
      beim Schliessen des Dialogs zwei Struktur-Ereignisse ab.
 
 Offen
+ 13. Lesereihenfolge in Bericht und Ausdruck: Ticket chen-3pv mit chen-hs7
+     (Messung an mehrspaltigen Dialogen), chen-hwb (Umsetzung), chen-pdi
+     (Probe und Doku). Der Bericht sortiert schon nach Position, der
+     Baumausdruck noch nach Baumreihenfolge.
+ 14. Bildvergleich zweier Aufnahmen (--shot --diff): Diskussion, Ticket chen-tpt
+     mit den offenen Fragen als Kommentar. Bewusst kein Bauauftrag.
  10. --attrs mit markierter Auswahl: der Weg ist gebaut, aber nur mit leerer
      Auswahl geprueft. Abschnitts-Attribute (Einzuege, Ausrichtung) fehlen.
  11. erledigt am 10.11.2026: Vorgabeknopf ueber STATE_SYSTEM_DEFAULT (0x100),
@@ -106,13 +112,15 @@ Stufe A - act-Zeilen (erledigt 10.11.2026)
   auch die Ablehnung protokolliert, nicht nur die Tat. Ausgabe wie alles andere
   mit --sink in eine Datei.
 
-Stufe B - Lesen statt abspielen (offen)
+Stufe B - Lesen statt abspielen (offen, Ticket chen-5go mit chen-kbx, chen-spd,
+  chen-66z, chen-vnl, chen-m4m)
   Ein Agent liest das Protokoll und schreibt daraus ein kurzes Makro: die
   Schritte als dialogPress/press mit Zusicherung auf den Zielzustand. Kein
   neuer Abspielmotor noetig, die goja-Engine reicht. Das Protokoll ist Material,
   nicht Skript.
 
-Stufe C - eigene Schritte aufzeichnen (spaeter)
+Stufe C - eigene Schritte aufzeichnen (spaeter, Ticket chen-jtb mit chen-6l8,
+  chen-udt, chen-05w, chen-7ek, chen-8oz)
   Nicht chens Aktionen, sondern Martins Klicks und Tasten. Dafuer braucht es
   einen Eingabehaken, der Treffer auf Elemente abbildet, dazu einen Filter fuer
   Persoenliches. Erst sinnvoll, wenn Textschreiben entschieden ist.
