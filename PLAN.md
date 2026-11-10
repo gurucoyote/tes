@@ -573,6 +573,47 @@ kein Menue zu sehen. Und der Befund nennt die Richtung verkehrt herum ("collapse
 ... collapsed -> expanded"). Beides steht als Ticket offen; fuer den Alltag
 taugt expand vorerst nicht, um ein Menue zu oeffnen.
 
+## Bildvergleich: erste Messungen (11.11.2026, chen-tpt)
+
+Zweck (Martins Klarstellung, 11.11.2026): nicht "sind zwei Fenster identisch",
+sondern beim Umbau eines Word-Dokuments von direkter Formatierung auf Vorlagen
+nach jedem Schritt pruefen, ob es noch aussieht wie gewollt. Die Grundlinie ist
+also der vorige Schritt, nicht ein Bild von gestern. Das Vergleichsauge soll
+nennen, welche Stellen sich bewegt haben; hinsehen muss am Ende der Agent.
+
+Gemessen mit scripts/shot-diff.py (Kacheln 16 px, Schwelle mittlere
+Farbabweichung 8 von 255):
+
+- Word, ruhiges Fenster, fuenf Aufnahmen hintereinander: bildgleich (gleiche
+  Pruefsumme, null abweichende Pixel). PrintWindow liefert also reproduzierbar.
+- Word, Fenster mit Fokus, fuenf Aufnahmen: ebenfalls bildgleich. Zwischen zwei
+  Serien war jedoch die Schreibmarke sichtbar: eine Linie 1 px breit, 50 px hoch
+  (x 488, y 446-495). Sie liegt unter der Kachelschwelle, kostet aber einen
+  Befund, wenn eine Kachel ohnehin knapp darunter liegt.
+- Excel, fuenf Aufnahmen: drei gleich, zwei mit genau einem abweichenden Pixel
+  (339,278). Auf Kachelebene verschwindet das (Schwelle greift).
+- Word, zwei Dokumente mit einer absichtlich fett gesetzten Stelle: auf das
+  ganze Fenster gerechnet 7 Regionen, 1,9 % der Flaeche - darunter Titelzeile und
+  Statuszeile, die sich immer unterscheiden. Auf den Dokumentkoerper beschnitten
+  (Rechteck aus --pick --coords: [223,290 816x440]) blieben 6 Regionen, 0,7 %.
+
+Der wichtigste Befund: verglichen wird nur, was im Fenster sichtbar ist. Der
+geaenderte Satz lag unterhalb der Seitenkante; im Differenzbild erschien statt
+seiner nur eine umgebrochene Zeile am unteren Rand. Ein Vergleich "nach jedem
+Schritt" muss also festlegen, was sichtbar ist: gleicher Zoom, gleiche
+Scrollposition, oder ein Durchgang Seite fuer Seite. Sonst meldet er "keine
+Unterschiede", obwohl sich die halbe Seite geaendert hat.
+
+Folgerungen fuer den Bau
+- Vor jeder Aufnahme das Fenster ruhig stellen: keine Markierung, Cursor oben,
+  gleicher Zoom, gleiche Groesse. Sonst misst man die Bedienung, nicht das
+  Dokument.
+- Nur den Dokumentbereich vergleichen (Rechteck des Koerpers aus UIA), nicht das
+  ganze Fenster; Titel- und Statuszeile tragen immer Unterschiede.
+- Eine Aufnahme ist nur so gut wie ihr Ausschnitt: entweder ganze Seite im
+  Fenster (Zoom "Ganze Seite") oder seitenweise mit fester Scrollposition.
+- Der Vergleich bleibt Pruefung. Er oeffnet nichts, klickt nichts, tippt nichts.
+
 ## attrs an markierter Auswahl (gemessen 11.11.2026, chen-ln0)
 
 Word-Dokument mit drei Absaetzen, der mittlere gemischt (fett, kursiv, beides),
