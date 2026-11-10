@@ -488,6 +488,49 @@ Zusicherungen und Druecken, kein Film. Was ein Mensch mit der Maus oder der
 Tastatur gemacht hat, ist darin nicht enthalten - dafuer braeuchte es Stufe C,
 und die ist noch nicht entschieden.
 
+## Aufzeichnung Stufe C: Umfang und Datenschutz (Entwurf, chen-6l8)
+
+Stufe C zeichnet eigene Klicks und Tasten auf. Der Eingabehaken ist global im
+Prozess, deshalb entscheidet nicht der Haken, sondern der Filter davor. Entwurf,
+noch nicht entschieden:
+
+Erlaubnisliste statt Weltblick
+- Aufgezeichnet wird nur, was in Fenstern passiert, deren Prozess und Titel auf
+  einer Erlaubnisliste stehen (Vorgabe: die Fenster, die chen ohnehin bedient).
+- Alles andere wird verworfen, bevor es ins Protokoll kommt. Der Haken laeuft
+  nur, solange die Aufzeichnung laeuft, und die beginnt und endet auf
+  ausdruecklichen Befehl, mit sichtbarem Hinweis.
+
+Tasten als Aktion, nicht als Zeichen
+- Ein Klick wird ueber ElementFromPoint auf ein UIA-Element abgebildet; im
+  Protokoll steht das Element, nicht die Koordinate.
+- Ist kein Element lesbar, steht die Koordinate da, ausdruecklich als
+  "unbrauchbar" markiert. Sie wird nie zum Steuerweg.
+- Tasten werden als Aktion auf dem fokussierten Element vermerkt (Enter,
+  Leertaste, Tab als "navigate"), nicht als Zeichenstrom. Getippter Text bleibt
+  aussen vor: er ist Inhalt, nicht Aktion.
+
+Was nie aufgezeichnet wird
+- Passwortfelder (IsPassword) und Feldnamen, die nach Geheimnis klingen: die
+  ganze Aufzeichnung pausiert, solange der Fokus dort steht.
+- Zwischenablage: kein Lesen, kein Schreiben, kein Verfolgen.
+- Bildschirminhalte: keine Screenshots waehrend der Aufzeichnung.
+- Fenster ohne Titel und Fenster ausserhalb der Erlaubnisliste.
+
+Protokoll und Ablage
+- Gleiches Format wie Stufe B, Zusatzfeld source: "chen" oder "human". Ein
+  Makro aus gemischten Quellen ist damit erklaerbar.
+- Ablage nur auf ausdruecklich genanntem Pfad, nie automatisch im Repo.
+- Eine Datei, Klartext, loeschbar; keine stillen Kopien.
+
+Offene Entscheidungen fuer Martin
+- Reicht die Erlaubnisliste nach Prozess und Titel, oder soll zusaetzlich jeder
+  Start bestaetigt werden?
+- Sollen Tasten wie Enter und Tab als Aktion aufgezeichnet werden, oder nur
+  Mausklicks?
+- Soll das Protokoll nach dem Erzeugen eines Makros von selbst geloescht werden
+  koennen, oder bleibt Loeschen immer Handarbeit?
+
 ## Zwei Aufnahmen vergleichen (Diskussion, 10.11.2026, Ticket chen-tpt)
 
 Martin hält den Bildvergleich für wichtig, will ihn aber erst durchdenken. Das
