@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-ole/go-ole"
 	wa "github.com/hnakamur/w32uiautomation"
 )
 
@@ -50,7 +51,40 @@ func patternState(e *wa.IUIAutomationElement, patternID int32) int {
 	if err != nil {
 		return -1
 	}
-	return int(v.Val)
+	return stateValue(v)
+}
+
+// stateValue turns the property value into a number. The library hands out a
+// VARIANT, and the raw Val field lies for booleans: VT_BOOL true arrives as
+// 0xffff, which reads as 65535 instead of 1 and made every selection look
+// unselected (measured 10.11.2026, ticket chen-e6q). Hence the typed switch.
+func stateValue(v ole.VARIANT) int {
+	switch value := v.Value().(type) {
+	case bool:
+		if value {
+			return 1
+		}
+		return 0
+	case int8:
+		return int(value)
+	case uint8:
+		return int(value)
+	case int16:
+		return int(value)
+	case uint16:
+		return int(value)
+	case int32:
+		return int(value)
+	case uint32:
+		return int(value)
+	case int64:
+		return int(value)
+	case uint64:
+		return int(value)
+	case int:
+		return value
+	}
+	return -1
 }
 
 // stateText turns the numeric value into readable text.
