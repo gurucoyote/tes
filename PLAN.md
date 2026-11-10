@@ -467,7 +467,15 @@ assert: der Dialog ist vor dem Druecken da, und war er laut Protokoll danach
 verschwunden, ist er danach weg. Belegt: das erzeugte Makro bricht bei
 fehlendem Dialog vor dem Druecken ab ("assert: step 1: dialog in Fokusprobe
 missing before pressing OK") - es wird nichts gedrueckt.
-Offen: Ende-zu-Ende mit echtem Dialog (chen-vnl), Doku der Grenzen (chen-m4m).
+Ende-zu-Ende belegt (chen-vnl, 10.11.2026): Probe-Dialog Fokusprobe geoeffnet,
+--report --press OK mit --act-log aufgezeichnet (eine bestaetigte Zeile,
+"gone: Fokusprobe"), per --macro-from-log das Makro erzeugt, Dialog neu geoeffnet
+(neue Prozessnummer 1948 statt 17320), Makro laufen lassen: erster assert fand
+den Dialog, dialogPress drueckte ueber die Legacy-Schicht, zweiter assert fand
+ihn nicht mehr, Fenster weg, Vordergrund blieb beim Terminal. Gegenprobe ohne
+Dialog: das Makro bricht am ersten assert ab und drueckt nichts.
+Offen: Doku der Grenzen (chen-m4m) - geschrieben, Ticket wartet auf diesen Lauf
+und kann geschlossen werden.
 
 ### Was das Protokoll traegt und was nicht (chen-m4m, 10.11.2026)
 
