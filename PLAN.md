@@ -469,6 +469,25 @@ fehlendem Dialog vor dem Druecken ab ("assert: step 1: dialog in Fokusprobe
 missing before pressing OK") - es wird nichts gedrueckt.
 Offen: Ende-zu-Ende mit echtem Dialog (chen-vnl), Doku der Grenzen (chen-m4m).
 
+### Was das Protokoll traegt und was nicht (chen-m4m, 10.11.2026)
+
+Traegt: Aktion, Ziel, Fenster, Prozessnummer, Elementpfad, Stufe, Ergebnis,
+Befund, Zeit. Aus diesen Feldern laesst sich ein Schritt wiederholen und
+pruefen.
+Traegt nicht, mit Absicht:
+- eingetippten Text, nur die Zeichenzahl. Ein Protokoll, das Passwoerter oder
+  Adressen mitschreibt, waere eine zweite Kopie des Bildschirms.
+- Feldinhalte und Dokumenttext. Der Befund nennt hoechstens "Wert geaendert".
+- Mausposition und Scrollposition.
+- Zeitabstaende als Takt. Die Zeit steht da, aber das Makro wartet nicht
+  darauf; es prueft Zustaende.
+- Schritte, die kein Ergebnis hatten. Verweigerte und wirkungslose Aktionen
+  stehen im Protokoll, kommen aber nicht ins Makro.
+Folge fuer den Nutzer: ein Makro aus dem Protokoll ist eine Folge von
+Zusicherungen und Druecken, kein Film. Was ein Mensch mit der Maus oder der
+Tastatur gemacht hat, ist darin nicht enthalten - dafuer braeuchte es Stufe C,
+und die ist noch nicht entschieden.
+
 ## Zwei Aufnahmen vergleichen (Diskussion, 10.11.2026, Ticket chen-tpt)
 
 Martin hält den Bildvergleich für wichtig, will ihn aber erst durchdenken. Das
