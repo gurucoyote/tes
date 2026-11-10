@@ -531,13 +531,15 @@ Protokoll und Ablage
 - Ablage nur auf ausdruecklich genanntem Pfad, nie automatisch im Repo.
 - Eine Datei, Klartext, loeschbar; keine stillen Kopien.
 
-Offene Entscheidungen fuer Martin
-- Reicht die Erlaubnisliste nach Prozess und Titel, oder soll zusaetzlich jeder
-  Start bestaetigt werden?
-- Sollen Tasten wie Enter und Tab als Aktion aufgezeichnet werden, oder nur
-  Mausklicks?
-- Soll das Protokoll nach dem Erzeugen eines Makros von selbst geloescht werden
-  koennen, oder bleibt Loeschen immer Handarbeit?
+Entschieden am 10.11.2026 (Martins Auftrag: "nimm deine Empfehlungen")
+- Erlaubnisliste nach Prozess und Titel genuegt. Kein zweites Bestaetigen je
+  Start: wer die Aufzeichnung startet, hat sie schon gewollt; ein zweiter Dialog
+  wird weggeklickt und schuetzt nichts.
+- Tasten werden als Aktion auf dem fokussierten Element aufgezeichnet (Enter,
+  Leertaste, Tab als "navigate"), nie als Zeichenstrom. Grund: die Aktion ist
+  wiederholbar, der Zeichenstrom ist Inhalt.
+- Loeschen bleibt Handarbeit. Ein Programm, das sein eigenes Protokoll
+  wegwirft, nimmt die Spur, an der man einen Fehler nachvollziehen kann.
 
 ## Lesereihenfolge an echtem Office-Dialog (chen-pdi, 10.11.2026)
 
@@ -572,6 +574,15 @@ kein Menue zu sehen. Und der Befund nennt die Richtung verkehrt herum ("collapse
 taugt expand vorerst nicht, um ein Menue zu oeffnen.
 
 ## Zwei Aufnahmen vergleichen (Diskussion, 10.11.2026, Ticket chen-tpt)
+
+Entschieden am 10.11.2026 (Auftrag: "nimm deine Empfehlungen") - die Vorschlaege
+unter 1 bis 7 gelten damit als beschlossen: Text zuerst, dann Kacheln, Pixel nur
+innerhalb der Kachelpruefung; Toleranz als Startwert mit Nachmessung; Grundlinie
+als eigene Datei plus JSON, Erneuerung nur auf ausruf; abweichende Masse, Zoom
+oder Theme als eigener Befund statt stiller Normalisierung; Saetze je Region als
+Ausgabe, markiertes Bild nur als Beiwerk; kein OCR solange TextPattern liefert;
+Reproduzierbarkeit zuerst messen (fuenf Aufnahmen), und der Vergleich bleibt
+Pruefung, nie Steuerweg.
 
 Martin hält den Bildvergleich für wichtig, will ihn aber erst durchdenken. Das
 hier ist die Antwort auf die acht Fragen; gebaut wird nichts, bevor Martin
