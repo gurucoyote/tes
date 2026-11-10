@@ -75,7 +75,7 @@ var (
 	kUnknown int
 )
 
-// cachedNode holt einen Knoten mit allen Eigenschaften in einem Aufruf.
+// cachedNode fetches a node with all properties in one call.
 func cachedNode(e *wa.IUIAutomationElement) (node, error) {
 	c, err := buildUpdatedCache(e, cache)
 	if err != nil {
@@ -110,8 +110,8 @@ func nextSibling(walker *wa.IUIAutomationTreeWalker, e *wa.IUIAutomationElement)
 	return next
 }
 
-// listWindows zeigt alle Top-Level-Fenster mit Art, PID und Prozessnamen.
-// Ein ">" markiert das Fenster mit dem Tastaturfokus, "*" die Kandidaten für
+// listWindows shows all top-level windows with kind, PID and process name.
+// A ">" marks the window with the keyboard focus, "*" the candidates for
 // --notifications.
 func listWindows(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) {
 	n := 0
@@ -220,9 +220,9 @@ func openSink(path string) {
 }
 
 func main() {
-	// COM im STA verlangt, dass alle Aufrufe auf dem Thread bleiben, der
-	// initialisiert hat. Ohne das liefert Go den Goroutine zwischen den
-	// Aufrufen an einen anderen Thread weiter, und Ereignisse stürzen ab.
+	// COM in an STA requires that all calls stay on the thread that
+	// initialised. Without that Go hands the goroutine over to another thread
+	// between the calls, and events crash.
 	runtime.LockOSThread()
 
 	if err := ole.CoInitializeEx(0, ole.COINIT_APARTMENTTHREADED); err != nil {
@@ -639,7 +639,7 @@ func main() {
 	fmt.Printf("\n%d nodes, max depth %d\n", nodes, maxDepth)
 }
 
-// intArg liest eine Zahl aus den Argumenten, sonst den Vorgabewert.
+// intArg reads a number from the arguments, otherwise the default value.
 func intArg(args []string, i int, fallback int) int {
 	if i < len(args) {
 		if v, err := strconv.Atoi(args[i]); err == nil {

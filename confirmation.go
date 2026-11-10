@@ -2,16 +2,16 @@
 
 package main
 
-// Erfolgskontrolle nach einer Aktion.
+// Success check after an action.
 //
-// Bisher meldete chen "Ausgefuehrt", sobald der Aufruf zurueckkam. Das ist eine
-// Aussage ueber den Aufruf, nicht ueber die Wirkung: ein Knopf kann gedrueckt
-// werden, ohne dass sich etwas aendert, und ein geschlossenes Fenster kann
-// einen Nachfragedialog hinterlassen.
+// So far chen reported "executed" as soon as the call returned. That is a
+// statement about the call, not about the effect: a button can be pressed
+// without anything changing, and a closed window can leave a follow-up dialog
+// behind.
 //
-// Deshalb wird nach jeder Aktion kurz nachgesehen, was sich im Zustand getan
-// hat: Musterszustand (Haken, auf/zu, ausgewaehlt) oder die Menge der Fenster.
-// Gemeldet wird bestaetigt oder unbestätigt, mit dem, was sich geaendert hat.
+// Therefore after every action a quick look is taken at what changed in the
+// state: pattern state (tick, open/closed, selected) or the set of windows.
+// What is reported is confirmed or not confirmed, with what changed.
 
 import (
 	"fmt"
@@ -29,8 +29,8 @@ const (
 	confirmationStep                  = 80 * time.Millisecond
 )
 
-// musterZustand liest den Zustand, der sich durch die Aktion aendern muesste.
-// -1 heisst: fuer dieses Muster gibt es hier keinen lesbaren Zustand.
+// patternState reads the state that the action would have to change.
+// -1 means: for this pattern there is no readable state here.
 func patternState(e *wa.IUIAutomationElement, patternID int32) int {
 	if e == nil {
 		return -1
@@ -53,7 +53,7 @@ func patternState(e *wa.IUIAutomationElement, patternID int32) int {
 	return int(v.Val)
 }
 
-// zustandText macht aus dem Zahlenwert lesbaren Text.
+// stateText turns the numeric value into readable text.
 func stateText(patternID int32, value int) string {
 	if value < 0 {
 		return "unreadable"
@@ -88,8 +88,8 @@ func stateText(patternID int32, value int) string {
 	return fmt.Sprintf("%d", value)
 }
 
-// fensterStand sammelt eine billige Kennung der offenen Fenster: Anzahl und
-// Titel. Aendert sich das, hat die Aktion etwas bewegt.
+// windowSet collects a cheap signature of the open windows: count and
+// titles. If that changes, the action moved something.
 func windowSet(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) (int, string) {
 	title := []string{}
 	scanWindows(root, walker, func(w winRef) bool {
@@ -100,64 +100,64 @@ func windowSet(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	return len(title), strings.Join(title, "|")
 }
 
-// bestaetigeAktion sieht nach, ob die Aktion gewirkt hat, und beschreibt es.
+// confirmAction looks whether the action had an effect and describes it.
 func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	elem *wa.IUIAutomationElement, patternID int32, stateBefore int,
 	windowsBefore int, titleBefore string) (bool, string) {
 
-	ende := time.Now().Add(confirmationWait)
+	deadline := time.Now().Add(confirmationWait)
 	var last string
 	for {
-		// 1. Musterzustand: bei Haken, Aufklappen und Auswahl ist das die
-		//    direkte Antwort auf die Frage.
+		// 1. Pattern state: for a tick, expand and selection that is the
+		//    direct answer to the question.
 		if stateBefore >= 0 {
-			jetzt := patternState(elem, patternID)
-			if jetzt >= 0 && jetzt != stateBefore {
-				return true, fmt.Sprintf("%s -> %s", stateText(patternID, stateBefore), stateText(patternID, jetzt))
+			now := patternState(elem, patternID)
+			if now >= 0 && now != stateBefore {
+				return true, fmt.Sprintf("%s -> %s", stateText(patternID, stateBefore), stateText(patternID, now))
 			}
 			last = "state stayed " + stateText(patternID, stateBefore)
 		}
-		// 2. Fensterlage: ein Dialog, der zugeht, oder ein Fenster, das
-		//    aufgeht, aendert Anzahl oder Titel.
+		// 2. Window situation: a dialog that closes or a window that
+		//    opens changes count or titles.
 		count, title := windowSet(root, walker)
 		if count != windowsBefore || title != titleBefore {
-			hinzu, via := difference(titleBefore, title)
+			added, via := difference(titleBefore, title)
 			switch {
-			case hinzu != "" && via != "":
-				return true, "window gone: " + via + ", new: " + hinzu
+			case added != "" && via != "":
+				return true, "window gone: " + via + ", new: " + added
 			case via != "":
 				return true, "window gone: " + via
-			case hinzu != "":
-				return true, "new window: " + hinzu
+			case added != "":
+				return true, "new window: " + added
 			}
 			return true, "window set changed"
 		}
 		last = "window set unchanged"
-		if time.Now().After(ende) {
+		if time.Now().After(deadline) {
 			return false, last
 		}
 		time.Sleep(confirmationStep)
 	}
 }
 
-// unterschied nennt die neu hinzugekommenen und die verschwundenen Titel.
-func difference(before, after string) (hinzu, via string) {
-	alt := map[string]bool{}
+// difference names the newly added and the vanished titles.
+func difference(before, after string) (added, via string) {
+	previous := map[string]bool{}
 	for _, t := range strings.Split(before, "|") {
-		alt[t] = true
+		previous[t] = true
 	}
-	neu := map[string]bool{}
+	current := map[string]bool{}
 	for _, t := range strings.Split(after, "|") {
-		neu[t] = true
+		current[t] = true
 	}
 	var h, w []string
-	for t := range neu {
-		if !alt[t] {
+	for t := range current {
+		if !previous[t] {
 			h = append(h, t)
 		}
 	}
-	for t := range alt {
-		if !neu[t] {
+	for t := range previous {
+		if !current[t] {
 			w = append(w, t)
 		}
 	}

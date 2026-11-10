@@ -2,13 +2,13 @@
 
 package main
 
-// Fenster erkennen und einordnen: Prozessname, Art (Dialog, Tooltip, Toast,
-// Terminal, Browser) und gezieltes Auslesen eines Fensters.
+// Recognise and classify windows: process name, kind (dialog, tooltip, toast,
+// terminal, browser) and targeted reading of a window.
 //
-// Hintergrund: Dialoge, Tooltips und Toasts sind für NVDA teils gar nicht
-// erreichbar (Toasts sind nicht fokussierbar, siehe symptome.md). Über den
-// UIA-Baum sind sie lesbar, weil sie normale Fenster mit normalen Elementen
-// sind. Deshalb dieses Werkzeug statt einer NVDA-Erweiterung.
+// Background: dialogs, tooltips and toasts are partly not reachable for NVDA
+// at all (toasts cannot be focused, see symptome.md). Through the UIA tree
+// they are readable, because they are normal windows with normal elements.
+// Hence this tool instead of an NVDA add-on.
 
 import (
 	"fmt"
@@ -28,7 +28,7 @@ var (
 	procCloseHandle                = kernel32.NewProc("CloseHandle")
 )
 
-// processName liefert den Dateinamen des Prozesses zu einer PID.
+// processName returns the file name of the process for a PID.
 func processName(pid int32) string {
 	const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 	h, _, _ := procOpenProcess.Call(PROCESS_QUERY_LIMITED_INFORMATION, 0, uintptr(pid))
@@ -50,8 +50,9 @@ func processName(pid int32) string {
 	return full
 }
 
-// kindLabel ordnet eine Fensterklasse ein. Der zweite Wert sagt, ob das Fenster
-// ein Kandidat für "etwas, was NVDA nicht oder schlecht erreicht" ist.
+// kindLabel classifies a window class. The second value says whether the
+// window is a candidate for "something that NVDA does not reach or reaches
+// badly".
 func kindLabel(class string) (string, bool) {
 	switch class {
 	case "#32770":
@@ -59,7 +60,7 @@ func kindLabel(class string) (string, bool) {
 	case "tooltips_class32":
 		return "tooltip window", true
 	case "Windows.UI.Core.CoreWindow":
-		return "Toast/Benachrichtigung", true
+		return "Toast/notification", true
 	case "Xaml_WindowedPopupClass", "Microsoft.UI.Content.PopupWindowSiteBridge":
 		return "Popup/Flyout", true
 	case "Windows.UI.Composition.DesktopWindowContentBridge":
@@ -67,7 +68,7 @@ func kindLabel(class string) (string, bool) {
 	case "CASCADIA_HOSTING_WINDOW_CLASS":
 		return "Terminal", false
 	case "ConsoleWindowClass":
-		return "Konsole", false
+		return "Console", false
 	case "Chrome_WidgetWin_1":
 		return "Chromium window", false
 	case "Notepad":
@@ -75,7 +76,7 @@ func kindLabel(class string) (string, bool) {
 	case "CabinetWClass":
 		return "Explorer", false
 	case "Shell_TrayWnd":
-		return "Taskleiste", false
+		return "Taskbar", false
 	case "Progman":
 		return "Desktop", false
 	}
@@ -91,8 +92,8 @@ type winRef struct {
 	candidat bool
 }
 
-// scanWindows geht die Top-Level-Fenster durch. Der Rückruf bekommt einen
-// gültigen Zeiger; wer ihn behalten will, ruft selbst AddRef.
+// scanWindows goes through the top-level windows. The callback gets a valid
+// pointer; whoever wants to keep it calls AddRef itself.
 func scanWindows(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	fn func(w winRef) bool) {
 	i := 0
@@ -112,8 +113,8 @@ func scanWindows(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 			kind:     kind,
 			candidat: cand,
 		}
-		weiter := fn(w)
-		if !weiter {
+		more := fn(w)
+		if !more {
 			e.Release()
 			return
 		}
@@ -145,7 +146,7 @@ func (w winRef) header() string {
 	return s
 }
 
-// findWindowByIndex liefert das Fenster mit der Nummer aus der Liste.
+// findWindowByIndex returns the window with the number from the list.
 func findWindowByIndex(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	index int) *wa.IUIAutomationElement {
 	var keep *wa.IUIAutomationElement
@@ -160,8 +161,8 @@ func findWindowByIndex(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 	return keep
 }
 
-// dumpCompact gibt den Baum eines Fensters knapp aus: jede Zeile ein Knoten mit
-// Art und Name, und wo ein TextPattern etwas hergibt, dessen erste Zeilen.
+// dumpCompact prints the tree of a window compactly: one node per line with
+// kind and name, and where a TextPattern yields something, its first lines.
 func dumpCompact(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, deadline func() bool, indent string) {
 	var walk func(x *wa.IUIAutomationElement, depth int) bool
@@ -204,7 +205,7 @@ func dumpCompact(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	walk(e, 1)
 }
 
-// embeddedDialog sucht in einem Fenster ein eingebettetes Dialogfenster.
+// embeddedDialog searches for an embedded dialog window inside a window.
 func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int) *wa.IUIAutomationElement {
 	var matches *wa.IUIAutomationElement
@@ -241,16 +242,16 @@ func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	return matches
 }
 
-// modeNotifications listet alle Kandidaten (Dialog, Tooltip, Toast, Popup) mit
-// Inhalt. Das ist der Teil, den NVDA nicht oder nur mit Fokus erreicht.
+// modeNotifications lists all candidates (dialog, tooltip, toast, popup) with
+// content. That is the part that NVDA does not reach, or only with focus.
 func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, seconds int) {
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
 	found := 0
 	scanWindows(root, walker, func(w winRef) bool {
 		if !w.candidat && w.node.name == "" && w.kind == "" {
-			// Fenster ohne Titel und ohne Einordnung sind meist Hilfsfenster;
-			// sie werden übergangen, sonst rauscht die Ausgabe.
+			// Windows without a title and without a classification usually are
+			// helper windows; they are skipped, otherwise the output is noise.
 			return true
 		}
 		if !w.candidat {
@@ -264,9 +265,9 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 		fmt.Println()
 		return true
 	})
-	// Zweiter Durchgang: Office und ähnliche Programme setzen ihre Dialoge
-	// nicht als eigenes Fenster in die Liste, sondern als Kindfenster mitten
-	// im Programmfenster. Klasse NUIDialog, belegt am 09.11.2026 an Excel.
+	// Second pass: Office and similar programs do not put their dialogs into
+	// the list as a window of their own, but as a child window in the middle
+	// of the program window. Class NUIDialog, proven on 09.11.2026 on Excel.
 	scanWindows(root, walker, func(w winRef) bool {
 		if time.Now().After(deadline) {
 			return false
@@ -295,7 +296,7 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 	}
 }
 
-// modeFind sucht in allen Fenstern nach Elementen, deren Name den Text enthält.
+// modeFind searches all windows for elements whose name contains the text.
 func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	needle string, maxDepth int, seconds int) {
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
@@ -316,12 +317,12 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 			}
 			for {
 				nd, _ := cachedNode(child)
-				neu := path + "/" + nd.kind
+				current := path + "/" + nd.kind
 				if strings.Contains(strings.ToLower(nd.name), lower) {
 					matches++
-					fmt.Printf("%s\n    at: %s\n    element: %s %q\n", w.header(), neu, nd.kind, nd.name)
+					fmt.Printf("%s\n    at: %s\n    element: %s %q\n", w.header(), current, nd.kind, nd.name)
 				}
-				if !walk(child, depth+1, neu) {
+				if !walk(child, depth+1, current) {
 					child.Release()
 					return false
 				}

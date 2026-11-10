@@ -2,10 +2,11 @@
 
 package main
 
-// Live-Zustand von Excel und Word lesen: nicht der gespeicherte Stand, sondern
-// das, was gerade in der Anwendung steht. Der Weg ist derselbe, den NVDA geht:
-// AccessibleObjectFromWindow mit OBJID_NATIVEOM liefert die IDispatch-Schnitt-
-// stelle der laufenden Anwendung, danach späte Bindung über die Objektnamen.
+// Read the live state of Excel and Word: not the saved state, but what is in
+// the application right now. The way is the same one NVDA goes:
+// AccessibleObjectFromWindow with OBJID_NATIVEOM returns the IDispatch
+// interface of the running application, then late binding through the
+// object names.
 
 import (
 	"encoding/json"
@@ -33,7 +34,7 @@ var (
 	IID_IDispatch = &ole.GUID{0x00020400, 0x0000, 0x0000, [8]byte{0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}}
 )
 
-// nativeDispatch holt die IDispatch-Schnittstelle, die hinter dem Fenster liegt.
+// nativeDispatch fetches the IDispatch interface that lies behind the window.
 func nativeDispatch(hwnd uintptr) (*ole.IDispatch, uintptr) {
 	var punk unsafe.Pointer
 	hr, _, _ := procAccessibleFromWindow.Call(
@@ -47,8 +48,9 @@ func nativeDispatch(hwnd uintptr) (*ole.IDispatch, uintptr) {
 	return (*ole.IDispatch)(punk), 0
 }
 
-// childWindowOfClass sucht das erste Kindfenster dieser Klasse. Excel gibt das
-// native Objektmodell nicht am Hauptfenster heraus, sondern am Gitterfenster.
+// childWindowOfClass searches for the first child window of this class. Excel
+// does not hand out the native object model at the main window, but at the
+// grid window.
 func childWindowOfClass(parent uintptr, class string) uintptr {
 	var matches uintptr
 	cb := syscall.NewCallback(func(hwnd uintptr, lparam uintptr) uintptr {
@@ -64,10 +66,10 @@ func childWindowOfClass(parent uintptr, class string) uintptr {
 	return matches
 }
 
-// appDispatch holt die laufende Anwendung auf zwei Wegen: zuerst über das
-// native Objektmodell des Fensters (wie NVDA), und wenn das an der Bitzahl
-// scheitert, über die laufende Objekttabelle. Der zweite Weg geht durch das
-// COM-Marshalling und damit auch aus einem 32-Bit-Prozess zu 64-Bit-Office.
+// appDispatch fetches the running application in two ways: first through the
+// native object model of the window (like NVDA), and if that fails on the bit
+// width, through the running object table. The second way goes through COM
+// marshalling and therefore also from a 32-bit process to 64-bit Office.
 func appDispatch(hwnd uintptr, progID string) (*ole.IDispatch, string) {
 	if g := childWindowOfClass(hwnd, "EXCEL7"); g != 0 {
 		if d, _ := nativeDispatch(g); d != nil {
@@ -91,7 +93,7 @@ func appDispatch(hwnd uintptr, progID string) (*ole.IDispatch, string) {
 	return (*ole.IDispatch)(unsafe.Pointer(unk)), "laufende Anwendung (Running Object Table)"
 }
 
-// findWindowByClass sucht ein Top-Level-Fenster mit dieser Fensterklasse.
+// findWindowByClass searches for a top-level window with this window class.
 func findWindowByClass(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, class string) uintptr {
 	var matches uintptr
 	scanWindows(root, walker, func(w winRef) bool {
@@ -105,7 +107,7 @@ func findWindowByClass(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 	return matches
 }
 
-// prop liest eine Eigenschaft und gibt sie als Text zurück.
+// prop reads a property and returns it as text.
 func prop(disp *ole.IDispatch, name string, params ...interface{}) string {
 	v, err := oleutil.GetProperty(disp, name, params...)
 	if err != nil || v == nil {
@@ -125,7 +127,7 @@ func prop(disp *ole.IDispatch, name string, params ...interface{}) string {
 	return fmt.Sprint(v.Value())
 }
 
-// sub liest eine Unterobjekt-Eigenschaft, etwa Font oder Interior.
+// sub reads a sub-object property, for example Font or Interior.
 func sub(disp *ole.IDispatch, name string) *ole.IDispatch {
 	v, err := oleutil.GetProperty(disp, name)
 	if err != nil || v == nil {
@@ -134,9 +136,9 @@ func sub(disp *ole.IDispatch, name string) *ole.IDispatch {
 	return v.ToIDispatch()
 }
 
-// zellenBereich liest einen Bereich Zelle für Zelle. Ganze Blätter wären über
-// das Objektmodell schneller, aber Zelle für Zelle bleibt bei kleinen Bereichen
-// berechenbar und liefert je Zelle Anzeige und Format.
+// cellRange reads a range cell by cell. Whole sheets would be faster through
+// the object model, but cell by cell stays predictable for small ranges and
+// returns display and format per cell.
 type cellValue struct {
 	Address      string `json:"address"`
 	Text         string `json:"text"`
@@ -160,8 +162,8 @@ func cellRange(sheet *ole.IDispatch, area string, maxCells int, collect []cellVa
 	return cellRangeQuiet(sheet, area, maxCells, collect, false)
 }
 
-// zellenBereichLeise sammelt die Zellen; bei json=true ohne Ausgabe je Zelle,
-// damit stdout reines JSON bleibt.
+// cellRangeQuiet collects the cells; with json=true without output per cell,
+// so that stdout stays pure JSON.
 func cellRangeQuiet(sheet *ole.IDispatch, area string, maxCells int, collect []cellValue, jsonOut bool) []cellValue {
 	v, err := oleutil.GetProperty(sheet, "Range", area)
 	if err != nil || v == nil {
@@ -173,8 +175,8 @@ func cellRangeQuiet(sheet *ole.IDispatch, area string, maxCells int, collect []c
 		fmt.Println("range not readable:", area)
 		return collect
 	}
-	rows := propZahl(r, "Rows", "Count")
-	columns := propZahl(r, "Columns", "Count")
+	rows := propNumber(r, "Rows", "Count")
+	columns := propNumber(r, "Columns", "Count")
 	if !jsonOut {
 		fmt.Printf("range %s: %d rows, %d columns\n", area, rows, columns)
 	}
@@ -193,8 +195,8 @@ func cellRangeQuiet(sheet *ole.IDispatch, area string, maxCells int, collect []c
 				continue
 			}
 			text := prop(c, "Text")
-			// Rohwert neben der Anzeige: fuer den Abgleich mit der Datei,
-			// die ebenfalls den Rohwert kennt (Anzeige waere formatiert).
+			// Raw value next to the display: for the comparison with the file,
+			// which also knows the raw value (the display would be formatted).
 			rawValue := prop(c, "Value")
 			format := prop(c, "NumberFormat")
 			isBold := false
@@ -203,9 +205,9 @@ func cellRangeQuiet(sheet *ole.IDispatch, area string, maxCells int, collect []c
 					isBold = true
 				}
 			}
-			// Die Adresse kommt von Excel selbst. Selbst gerechnet wäre sie
-			// bei einem Bereich, der nicht bei A1 beginnt, falsch: H1160
-			// wurde als A1 gemeldet (gefunden am 09.11.2026).
+			// The address comes from Excel itself. Computed by hand it would be
+			// wrong for a range that does not start at A1: H1160
+			// was reported as A1 (found on 09.11.2026).
 			address := strings.ReplaceAll(prop(c, "Address"), "$", "")
 			fill := colorHex(c, "Interior")
 			font := colorHex(c, "Font")
@@ -231,9 +233,9 @@ func cellRangeQuiet(sheet *ole.IDispatch, area string, maxCells int, collect []c
 	return collect
 }
 
-// mappeAktivieren holt eine genannte Mappe nach vorn. Ohne das liest chen
-// immer die zuletzt aktive Mappe, auch wenn eine andere gemeint ist
-// (beobachtet am 09.11.2026: zwei Testdateien offen, chen las die aeltere).
+// activateWorkbook brings a named workbook to the front. Without that chen
+// always reads the last active workbook, even when another one is meant
+// (observed on 09.11.2026: two test files open, chen read the older one).
 func activateWorkbook(app *ole.IDispatch, name string) error {
 	list := sub(app, "Workbooks")
 	if list == nil {
@@ -245,11 +247,11 @@ func activateWorkbook(app *ole.IDispatch, name string) error {
 	}
 	n, _ := v.Value().(int32)
 	for i := 1; i <= int(n); i++ {
-		// Die Namensliste hat kein benanntes Item-Mitglied; ueber spaete
-		// Bindung ist der einzelne Eintrag nicht erreichbar (belegt am
-		// 09.11.2026: "Mitglied nicht gefunden"). Deshalb nur die Anzahl -
-		// ein Name laesst sich trotzdem direkt als Bereich lesen, weil Excel
-		// ihn in Range() selbst aufloest: --excel --range "MeinName".
+		// The name list has no named Item member; through late binding the
+		// single entry is not reachable (proven on 09.11.2026: "member not
+		// found"). Therefore only the count - a name can still be read directly
+		// as a range, because Excel resolves it itself in Range():
+		// --excel --range "MeinName".
 		entry, err := oleutil.GetProperty(list, "Item", int32(i))
 		if err != nil || entry == nil {
 			continue
@@ -269,14 +271,14 @@ func activateWorkbook(app *ole.IDispatch, name string) error {
 	return fmt.Errorf("no workbook found matching %q", name)
 }
 
-// farbeHex liest die Farbe eines Unterobjekts (Interior oder Font) und dreht
-// Excels BGR in die gewohnte Reihenfolge RRGGBB.
-func colorHex(c *ole.IDispatch, objekt string) string {
-	o := sub(c, objekt)
+// colorHex reads the colour of a sub-object (Interior or Font) and turns
+// Excel's BGR into the usual order RRGGBB.
+func colorHex(c *ole.IDispatch, object string) string {
+	o := sub(c, object)
 	if o == nil {
 		return "?"
 	}
-	if objekt == "Interior" {
+	if object == "Interior" {
 		if pv, perr := oleutil.GetProperty(o, "Pattern"); perr == nil && pv != nil {
 			if pn, ok := pv.Value().(int32); ok && pn == -4142 {
 				return "none"
@@ -287,8 +289,8 @@ func colorHex(c *ole.IDispatch, objekt string) string {
 	if err != nil || v == nil {
 		return "?"
 	}
-	// Excel liefert die Farbe je nach Zelle als Ganzzahl oder als Double
-	// (VT_R8, gefunden am 09.11.2026: 1.6777215e+07 statt 16777215).
+	// Excel returns the colour per cell either as an integer or as a double
+	// (VT_R8, found on 09.11.2026: 1.6777215e+07 instead of 16777215).
 	var n int64
 	switch w := v.Value().(type) {
 	case int32:
@@ -300,7 +302,7 @@ func colorHex(c *ole.IDispatch, objekt string) string {
 	default:
 		return "?"
 	}
-	if n < 0 { // automatisch oder Systemfarbe
+	if n < 0 { // automatic or system colour
 		switch n {
 		case -4105, -4142, -16776961:
 			return "automatic"
@@ -313,7 +315,7 @@ func colorHex(c *ole.IDispatch, objekt string) string {
 	return fmt.Sprintf("#%02X%02X%02X", r, g, b)
 }
 
-// spalteName macht aus 1 ein A, aus 27 ein AA.
+// columnName turns 1 into A and 27 into AA.
 func columnName(n int) string {
 	s := ""
 	for n > 0 {
@@ -324,9 +326,9 @@ func columnName(n int) string {
 	return s
 }
 
-// propZahl liest eine Zahl aus einem Unterobjekt, etwa Rows.Count.
-func propZahl(disp *ole.IDispatch, objekt string, field string) int {
-	o := sub(disp, objekt)
+// propZahl reads a number from a sub-object, for example Rows.Count.
+func propNumber(disp *ole.IDispatch, object string, field string) int {
+	o := sub(disp, object)
 	if o == nil {
 		return 0
 	}
@@ -343,7 +345,7 @@ func propZahl(disp *ole.IDispatch, objekt string, field string) int {
 	return 0
 }
 
-// blaetterListe zeigt die Blätter der aktiven Mappe mit ihrem benutzten Bereich.
+// sheetList shows the sheets of the active workbook with their used range.
 func sheetList(app *ole.IDispatch, jsonOut bool) {
 	workbook := sub(app, "ActiveWorkbook")
 	if workbook == nil {
@@ -380,19 +382,19 @@ func sheetList(app *ole.IDispatch, jsonOut bool) {
 		if ws == nil {
 			continue
 		}
-		marke := ""
+		marker := ""
 		if a := sub(app, "ActiveSheet"); a != nil && prop(a, "Name") == prop(ws, "Name") {
-			marke = "  (active)"
+			marker = "  (active)"
 		}
-		benutzt := ""
+		used := ""
 		if u := sub(ws, "UsedRange"); u != nil {
-			benutzt = prop(u, "Address")
+			used = prop(u, "Address")
 		}
 		if jsonOut {
-			rows = append(rows, sheetInfo{Index: i, Name: prop(ws, "Name"), Active: marke != "", Used: benutzt})
+			rows = append(rows, sheetInfo{Index: i, Name: prop(ws, "Name"), Active: marker != "", Used: used})
 			continue
 		}
-		fmt.Printf("  %d. %s%s  used: %s\n", i, prop(ws, "Name"), marke, benutzt)
+		fmt.Printf("  %d. %s%s  used: %s\n", i, prop(ws, "Name"), marker, used)
 	}
 	if jsonOut {
 		if rows == nil {
@@ -404,8 +406,8 @@ func sheetList(app *ole.IDispatch, jsonOut bool) {
 	}
 }
 
-// namenListe zeigt die benannten Bereiche der Mappe. Ein Name laesst sich
-// danach direkt als Bereich verwenden: --excel --range "MeinBereich".
+// nameList shows the named ranges of the workbook. A name can afterwards
+// be used directly as a range: --excel --range "MeinBereich".
 func nameList(app *ole.IDispatch, jsonOut bool) {
 	workbook := sub(app, "ActiveWorkbook")
 	if workbook == nil {
@@ -432,11 +434,11 @@ func nameList(app *ole.IDispatch, jsonOut bool) {
 		fmt.Printf("named ranges: %d\n", n)
 	}
 	for i := 1; i <= int(n); i++ {
-		// Die Namensliste hat kein benanntes Item-Mitglied; ueber spaete
-		// Bindung ist der einzelne Eintrag nicht erreichbar (belegt am
-		// 09.11.2026: "Mitglied nicht gefunden"). Deshalb nur die Anzahl -
-		// ein Name laesst sich trotzdem direkt als Bereich lesen, weil Excel
-		// ihn in Range() selbst aufloest: --excel --range "MeinName".
+		// The name list has no named Item member; through late binding the
+		// single entry is not reachable (proven on 09.11.2026: "member not
+		// found"). Therefore only the count - a name can still be read directly
+		// as a range, because Excel resolves it itself in Range():
+		// --excel --range "MeinName".
 		entry, err := oleutil.GetProperty(list, "Item", int32(i))
 		if err != nil || entry == nil {
 			continue
@@ -461,8 +463,8 @@ func nameList(app *ole.IDispatch, jsonOut bool) {
 	}
 }
 
-// modeExcel liest die laufende Excel-Anwendung: aktive Zelle, Blätter oder
-// einen genannten Bereich.
+// modeExcel reads the running Excel application: active cell, sheets or
+// a named range.
 func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	area string, blaetter bool, namen bool, jsonOut bool, workbookChoice string) {
 	defer guardForeground()()
@@ -477,9 +479,9 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 
 	app, via := appDispatch(hwnd, "Excel.Application")
 	if app != nil && workbookChoice != "" {
-		// Ohne Wechsel liest chen immer die zuletzt aktive Mappe, auch wenn
-		// eine andere gemeint ist (beobachtet am 09.11.2026: zwei Testdateien
-		// offen, gelesen wurde die aeltere).
+		// Without a switch chen always reads the last active workbook, even
+		// when another one is meant (observed on 09.11.2026: two test files
+		// open, the older one was read).
 		if err := activateWorkbook(app, workbookChoice); err != nil {
 			fmt.Println("workbook not switched:", err)
 			return

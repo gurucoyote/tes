@@ -2,9 +2,9 @@
 
 package main
 
-// Welche Muster ein Element anbietet. Damit ist "kein TextPattern" belegt und
-// nicht bloß behauptet: steht IsTextPatternAvailable auf nein, ist das eine
-// Antwort des Anbieters, kein gescheiterter Lesevorgang.
+// Which patterns an element offers. That proves "no TextPattern" instead of
+// merely claiming it: if IsTextPatternAvailable says no, that is an answer
+// from the provider, not a failed read.
 
 import (
 	wa "github.com/hnakamur/w32uiautomation"
@@ -15,7 +15,7 @@ const (
 	UIA_IsValuePatternAvailablePropertyId = 30043
 )
 
-// patternAvailability liefert je Muster: 1 = ja, 0 = nein, -1 = nicht lesbar.
+// patternAvailability returns per pattern: 1 = yes, 0 = no, -1 = not readable.
 func patternAvailability(e *wa.IUIAutomationElement, id wa.PROPERTYID) int {
 	v, err := e.Get_CurrentPropertyValue(id)
 	if err != nil {

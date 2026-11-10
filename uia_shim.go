@@ -2,9 +2,9 @@
 
 package main
 
-// Dünne syscall-Hülle über die UIA-Vtable, dort wo die Bibliothek nur den
-// Vtable-Zeiger bereitstellt und keine Go-Methode. Zeigt, wie viel Handarbeit
-// ein Go-Programm braucht: Zeiger, HRESULT, BSTR.
+// Thin syscall shell over the UIA vtable, there where the library provides
+// only the vtable pointer and no Go method. Shows how much handwork a Go
+// program needs: pointers, HRESULT, BSTR.
 
 import (
 	"syscall"
@@ -14,8 +14,8 @@ import (
 	wa "github.com/hnakamur/w32uiautomation"
 )
 
-// IUIAutomationCacheRequest erbt von IUnknown; Clone ist Methode 1, danach
-// AddProperty, danach AddPattern.
+// IUIAutomationCacheRequest inherits from IUnknown; Clone is method 1, then
+// AddProperty, then AddPattern.
 type cacheReqVtbl struct {
 	ole.IUnknownVtbl
 	AddProperty uintptr

@@ -2,10 +2,10 @@
 
 package main
 
-// Dialogbericht: was ein offenes Fenster will. Das ist der Teil, an dem ein
-// Screenreader scheitert, wenn der Dialog keinen Fokus bekommt oder nur
-// Bruchstücke liest. chen geht den Baum durch und ordnet: Titel, Prozess,
-// Texte in Baumreihenfolge, Knöpfe, Vorgabeknopf.
+// Dialog report: what an open window wants. That is the part where a
+// screen reader fails when the dialog gets no focus or reads only fragments.
+// chen walks the tree and orders: title, process, texts in tree order,
+// buttons, default button.
 
 import (
 	"encoding/json"
@@ -18,15 +18,14 @@ import (
 	wa "github.com/hnakamur/w32uiautomation"
 )
 
-// Der Vorgabeknopf lässt sich über eine Eigenschaft abfragen, deren Kennung in
-// der gespiegelten IDL fehlt. Geraten wird nicht: am 09.11.2026 ergab eine
-// Vermutung (30099) stillschweigend falsch - 30099 ist in Wahrheit die
-// LegacyIAccessible-Auswahl. Deshalb vorerst über den Namen, und das offen
-// benannt.
+// The default button can be queried through a property whose ID is missing in
+// the mirrored IDL. Nothing is guessed: on 09.11.2026 a guess (30099) came out
+// silently wrong - 30099 in truth is the LegacyIAccessible selection.
+// Therefore for now through the name, and that openly stated.
 
 type button struct {
 	Name    string `json:"name"`
-	Art     string `json:"kind"`
+	Kind    string `json:"kind"`
 	Default bool   `json:"default"`
 	Pattern string `json:"pattern"`
 }
@@ -42,8 +41,8 @@ type dialog struct {
 	Fields    []string `json:"fields,omitempty"`
 }
 
-// istVorgabe fragt das Attribut ab; wenn der Anbieter es nicht kennt, gilt der
-// übliche Name als Hinweis.
+// isDefault queries the attribute; if the provider does not know it, the usual
+// name counts as a hint.
 func isDefault(e *wa.IUIAutomationElement, name string) bool {
 	n := strings.ToLower(strings.TrimSpace(name))
 	for _, k := range []string{"ok", "ja", "yes", "übernehmen", "anwenden"} {
@@ -54,7 +53,7 @@ func isDefault(e *wa.IUIAutomationElement, name string) bool {
 	return false
 }
 
-// musternenne sagt in einem Wort, wie man das Element bedient.
+// patternName says in one word how the element is operated.
 func patternName(e *wa.IUIAutomationElement) string {
 	for _, m := range []struct {
 		id   int32
@@ -73,9 +72,9 @@ func patternName(e *wa.IUIAutomationElement) string {
 	return ""
 }
 
-// posten ist ein Element mit seiner Lage auf dem Schirm. Die Lage wird
-// gebraucht, weil die Baumreihenfolge nicht die Lesereihenfolge ist: Formulare
-// stehen im Baum oft anders, als sie aussehen.
+// item is an element with its position on the screen. The position is
+// needed because the tree order is not the reading order: forms often stand
+// differently in the tree than they look.
 type item struct {
 	kind string // "text", "button", "field"
 	text string
@@ -84,10 +83,10 @@ type item struct {
 	left uint32
 }
 
-// nachLesefluss sortiert von oben nach unten und innerhalb einer Zeile von
-// links nach rechts. Zeilen werden über die Oberkante gruppiert, mit Toleranz,
-// weil Texte einer Zeile selten pixelgenau beginnen.
-func nachLesefluss(p []item) {
+// afterReadingFlow sorts from top to bottom and within a line from left to
+// right. Lines are grouped by the top edge, with tolerance, because texts of
+// one line rarely start pixel exact.
+func byReadingOrder(p []item) {
 	sort.SliceStable(p, func(i, j int) bool {
 		const tolerance = uint32(8)
 		if p[i].top+tolerance < p[j].top {
@@ -100,7 +99,7 @@ func nachLesefluss(p []item) {
 	})
 }
 
-// dialogBeschreiben liest einen Dialog aus.
+// describeDialog reads a dialog.
 func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, eingebettet bool) *dialog {
 	nd, _ := cachedNode(e)
@@ -135,7 +134,7 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 					kind: "button",
 					k: button{
 						Name:    strings.TrimSpace(cnd.name),
-						Art:     cnd.class,
+						Kind:    cnd.class,
 						Default: isDefault(child, cnd.name),
 						Pattern: patternName(child),
 					},
@@ -161,7 +160,7 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		}
 	}
 	walk(e, 1)
-	nachLesefluss(list)
+	byReadingOrder(list)
 	for _, p := range list {
 		switch p.kind {
 		case "text":
@@ -175,7 +174,7 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	return d
 }
 
-// sammleDialoge findet eigene und eingebettete Dialoge.
+// collectDialogs finds own and embedded dialogs.
 func collectDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, deadline func() bool) []*dialog {
 	var out []*dialog
@@ -196,7 +195,7 @@ func collectDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 	return out
 }
 
-// modeReport gibt den Bericht aus. jsonAus true liefert JSON für den Agenten.
+// modeReport prints the report. jsonOut true returns JSON for the agent.
 func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, seconds int, jsonOut bool) {
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
@@ -220,7 +219,7 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 	for i, d := range list {
 		kind := "own window"
 		if d.Embedded {
-			kind = "eingebettet im Programmfenster"
+			kind = "embedded in the program window"
 		}
 		fmt.Printf("dialog %d: %s\n", i+1, d.Title)
 		if d.Title == "" {

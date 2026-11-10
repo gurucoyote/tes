@@ -2,9 +2,9 @@
 
 package main
 
-// Baum-Diff und Fokus: nur nennen, was sich geändert hat, statt jedes Mal den
-// ganzen Baum zu wiederholen. Vorbild ist das Diffing, das agent-browser und
-// roderik für den DOM machen.
+// Tree diff and focus: only name what changed, instead of repeating the
+// whole tree every time. The model is the diffing that agent-browser and
+// roderik do for the DOM.
 
 import (
 	"fmt"
@@ -23,15 +23,15 @@ var (
 	procGetForeground = user32.NewProc("GetForegroundWindow")
 )
 
-// foregroundWindow liefert das Fenster, in dem der Nutzer gerade arbeitet.
+// foregroundWindow returns the window the user is working in right now.
 func foregroundWindow() uintptr {
 	h, _, _ := procGetForeground.Call()
 	return h
 }
 
-// snapNode ist ein Knoten im flachen Vergleichsstand. Der Pfad aus
-// Kind-Indizes ist der Schlüssel: er ist zwischen zwei Aufnahmen kurz
-// hintereinander stabil, solange die Struktur nicht umgebaut wird.
+// snapNode is a node in the flat comparison state. The path of child
+// indices is the key: between two snapshots taken shortly after each other
+// it is stable as long as the structure is not rebuilt.
 type snapNode struct {
 	path      string
 	kind      string
@@ -45,7 +45,7 @@ func (n snapNode) signature() string {
 	return n.kind + "|" + n.name + "|" + n.autoID + "|" + n.class + "|" + strconv.FormatBool(n.offscreen)
 }
 
-// snapshot liest den Baum flach aus.
+// snapshot reads the tree flat.
 func snapshot(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, deadline func() bool) []snapNode {
 	var out []snapNode
@@ -85,41 +85,41 @@ func snapshot(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 	return out
 }
 
-// diffSnapshots vergleicht zwei Stände und gibt nur die Unterschiede aus.
-// Rückgabe: Anzahl der Änderungen.
-func diffSnapshots(old, neu []snapNode, stamp string) int {
-	alt := make(map[string]snapNode, len(old))
+// diffSnapshots compares two states and prints only the differences.
+// Return: number of changes.
+func diffSnapshots(old, current []snapNode, stamp string) int {
+	previous := make(map[string]snapNode, len(old))
 	for _, n := range old {
-		alt[n.path] = n
+		previous[n.path] = n
 	}
-	jetzt := make(map[string]snapNode, len(neu))
-	for _, n := range neu {
-		jetzt[n.path] = n
+	now := make(map[string]snapNode, len(current))
+	for _, n := range current {
+		now[n.path] = n
 	}
 
-	var hinzu, via, geaendert []string
-	for p, n := range jetzt {
-		if a, ok := alt[p]; !ok {
-			hinzu = append(hinzu, p+": "+describe(n))
+	var added, via, geaendert []string
+	for p, n := range now {
+		if a, ok := previous[p]; !ok {
+			added = append(added, p+": "+describe(n))
 		} else if a.signature() != n.signature() {
 			geaendert = append(geaendert, p+": "+describe(a)+" -> "+describe(n))
 		}
 	}
-	for p, a := range alt {
-		if _, ok := jetzt[p]; !ok {
+	for p, a := range previous {
+		if _, ok := now[p]; !ok {
 			via = append(via, p+": "+describe(a))
 		}
 	}
-	sort.Strings(hinzu)
+	sort.Strings(added)
 	sort.Strings(via)
 	sort.Strings(geaendert)
 
-	gesamt := len(hinzu) + len(via) + len(geaendert)
-	if gesamt == 0 {
+	total := len(added) + len(via) + len(geaendert)
+	if total == 0 {
 		return 0
 	}
-	fmt.Printf("[%s] %d changes\n", stamp, gesamt)
-	for _, s := range hinzu {
+	fmt.Printf("[%s] %d changes\n", stamp, total)
+	for _, s := range added {
 		fmt.Println("  + " + s)
 	}
 	for _, s := range via {
@@ -128,7 +128,7 @@ func diffSnapshots(old, neu []snapNode, stamp string) int {
 	for _, s := range geaendert {
 		fmt.Println("  ~ " + s)
 	}
-	return gesamt
+	return total
 }
 
 func describe(n snapNode) string {
@@ -142,28 +142,28 @@ func describe(n snapNode) string {
 	return s
 }
 
-// modeWatch hält einen Ausgangsstand und meldet danach nur Änderungen.
+// modeWatch keeps a baseline and afterwards reports only changes.
 func modeWatch(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth, interval, rounds int) {
 	deadline := func() bool { return false }
 	before := snapshot(target, walker, maxDepth, deadline)
 	fmt.Printf("baseline: %d nodes, then only changes every %ds\n\n", len(before), interval)
-	gesamt := 0
+	total := 0
 	for r := 1; r <= rounds; r++ {
 		time.Sleep(time.Duration(interval) * time.Second)
-		jetzt := snapshot(target, walker, maxDepth, deadline)
+		now := snapshot(target, walker, maxDepth, deadline)
 		stamp := time.Now().Format("15:04:05")
-		n := diffSnapshots(before, jetzt, stamp)
+		n := diffSnapshots(before, now, stamp)
 		if n > 0 {
 			fmt.Println()
 		}
-		gesamt += n
-		before = jetzt
+		total += n
+		before = now
 	}
-	fmt.Printf("%d rounds, %d changes in total\n", rounds, gesamt)
+	fmt.Printf("%d rounds, %d changes in total\n", rounds, total)
 }
 
-// guiThreadInfo ist der Ausschnitt von GUITHREADINFO, den wir brauchen.
+// guiThreadInfo is the part of GUITHREADINFO that we need.
 type guiThreadInfo struct {
 	cbSize        uint32
 	flags         uint32
@@ -194,9 +194,9 @@ func className(hwnd uintptr) string {
 	return syscall.UTF16ToString(buf[:n])
 }
 
-// modeFocused zeigt, in welchem Fenster der Nutzer gerade arbeitet, und welches
-// Kindelement dort den Fokus hat. Grundlage ist das Vordergrundfenster von
-// Windows, nicht die UIA-Fokusabfrage: die stürzt in der 32-Bit-Fassung ab.
+// modeFocused shows which window the user is working in right now and which
+// child element there has the focus. The basis is the Windows foreground
+// window, not the UIA focus query: that crashes in the 32-bit build.
 func modeFocused(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 	walker *wa.IUIAutomationTreeWalker) {
 	fg := foregroundWindow()
@@ -205,7 +205,7 @@ func modeFocused(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 		return
 	}
 
-	// Das passende Top-Level-Element suchen.
+	// Look for the matching top-level element.
 	var matches *wa.IUIAutomationElement
 	scanWindows(root, walker, func(w winRef) bool {
 		hwnd, _ := w.elem.Get_CurrentNativeWindowHandle()
@@ -229,7 +229,7 @@ func modeFocused(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 		fmt.Printf("foreground: window 0x%x (not found in the tree)\n", fg)
 	}
 
-	// Fokussiertes Kind und Fensterklasse direkt von Windows.
+	// Focused child and window class directly from Windows.
 	var gti guiThreadInfo
 	gti.cbSize = uint32(unsafe.Sizeof(gti))
 	ok, _, _ := procGetGUIThreadInfo.Call(0, uintptr(unsafe.Pointer(&gti)))
@@ -243,7 +243,7 @@ func modeFocused(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 	fmt.Printf("window handle: 0x%x\n", fg)
 }
 
-// focusedElement ruft GetFocusedElement direkt über den Vtable auf.
+// focusedElement calls GetFocusedElement directly through the vtable.
 func focusedElement(auto *wa.IUIAutomation) (*wa.IUIAutomationElement, uintptr) {
 	var e *wa.IUIAutomationElement
 	hr, _, _ := syscall.Syscall(auto.VTable().GetFocusedElement, 1,
@@ -254,7 +254,7 @@ func focusedElement(auto *wa.IUIAutomation) (*wa.IUIAutomationElement, uintptr) 
 	return e, 0
 }
 
-// parentElement ruft GetParentElement des TreeWalkers auf.
+// parentElement calls GetParentElement of the tree walker.
 func parentElement(w *wa.IUIAutomationTreeWalker, e *wa.IUIAutomationElement) (*wa.IUIAutomationElement, error) {
 	var p *wa.IUIAutomationElement
 	hr, _, _ := syscall.Syscall(w.VTable().GetParentElement, 2,

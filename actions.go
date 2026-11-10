@@ -2,17 +2,17 @@
 
 package main
 
-// Aktionen. Der Einstieg ist bewusst klein und ohne Tippen: drücken, Haken
-// setzen, Eintrag wählen, auf- und zuklappen, Fenster schließen.
+// Actions. The entry is deliberately small and without typing: press, tick
+// a box, select an entry, expand and collapse, close a window.
 //
-// Drei Regeln gelten ab hier fest:
+// Three rules are fixed from here on:
 //
-//  1. Vor jeder Aktion wird das Vordergrundfenster gemerkt und danach
-//     zurückgegeben, denn UIA-Aktionen holen das Zielfenster nach vorn.
-//     Belegt am 09.11.2026 an einem Office-Dialog (NetUIButton).
-//  2. Es wird nur getroffen, was namentlich genau passt. Keine Teiltreffer:
-//     "OK" soll OK drücken und nicht Outlook.
-//  3. --dry-run zeigt vorher, was getroffen würde, und tut nichts.
+//  1. Before every action the foreground window is remembered and given back
+//     afterwards, because UIA actions pull the target window to the front.
+//     Proven on 09.11.2026 on an Office dialog (NetUIButton).
+//  2. Only what matches exactly by name is hit. No partial matches:
+//     "OK" should press OK and not Outlook.
+//  3. --dry-run shows beforehand what would be hit and does nothing.
 
 import (
 	"fmt"
@@ -41,16 +41,16 @@ var (
 	procGetCurrentThread  = kernel32.NewProc("GetCurrentThreadId")
 )
 
-// patternMethod ruft eine Methode eines UIA-Musters über den Vtable auf. Die
-// Methodennummer zählt ab der ersten Mustermethode; die drei IUnknown-Methoden
-// davor werden addiert. Reihenfolge aus uiautomationclient.idl:
+// patternMethod calls a method of a UIA pattern through the vtable. The
+// method number counts from the first pattern method; the three IUnknown
+// methods before it are added. Order from uiautomationclient.idl:
 //
 //	Invoke           0 = Invoke
 //	Toggle           0 = Toggle
 //	SelectionItem    0 = Select, 1 = AddToSelection, 2 = RemoveFromSelection
 //	ExpandCollapse   0 = Expand, 1 = Collapse
 //	Window           0 = Close, 1 = WaitForInputIdle, 2 = SetWindowVisualState
-func patternMethod(e *wa.IUIAutomationElement, patternID int32, methode int) (uintptr, error) {
+func patternMethod(e *wa.IUIAutomationElement, patternID int32, method int) (uintptr, error) {
 	p, hr := currentPattern(e, wa.PATTERNID(patternID))
 	if p == nil {
 		if hr == 0 {
@@ -59,7 +59,7 @@ func patternMethod(e *wa.IUIAutomationElement, patternID int32, methode int) (ui
 		return hr, fmt.Errorf("pattern %d not available (HRESULT 0x%08x)", patternID, uint32(hr))
 	}
 	vtbl := *(*uintptr)(unsafe.Pointer(p))
-	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+methode)*unsafe.Sizeof(uintptr(0))))
+	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+method)*unsafe.Sizeof(uintptr(0))))
 	hr, _, _ = syscall.Syscall(fn, 1, uintptr(unsafe.Pointer(p)), 0, 0)
 	if hr != 0 {
 		return hr, fmt.Errorf("call failed (HRESULT 0x%08x)", uint32(hr))
@@ -67,13 +67,13 @@ func patternMethod(e *wa.IUIAutomationElement, patternID int32, methode int) (ui
 	return 0, nil
 }
 
-// fokusZurueck setzt das Fenster wieder nach vorn. SetForegroundWindow allein
-// reicht oft nicht: Windows erlaubt es nur dem Prozess, der den Vordergrund
-// besitzt oder gerade Eingaben bekommen hat. Belegt am 09.11.2026 an einem
-// Office-Dialog, der den Vordergrund an sich zog und ihn nicht hergab.
-// Deshalb zwei Stufen: erst die Eingabewarteschlangen verbinden (das gibt die
-// Berechtigung), dann SwitchToThisWindow als letzter Weg.
-func fokusZurueck(target uintptr) bool {
+// Restoring the focus puts the window back in front. SetForegroundWindow alone
+// often is not enough: Windows allows it only to the process that owns the
+// foreground or has just received input. Proven on 09.11.2026 on an Office
+// dialog that pulled the foreground to itself and did not give it back.
+// Hence two stages: first attach the input queues (that grants the
+// permission), then SwitchToThisWindow as the last resort.
+func restoreFocus(target uintptr) bool {
 	if target == 0 {
 		return false
 	}
@@ -87,11 +87,11 @@ func fokusZurueck(target uintptr) bool {
 	}
 	var pid uint32
 	targetTid, _, _ := procGetWindowThread.Call(target, uintptr(unsafe.Pointer(&pid)))
-	eigeneTid, _, _ := procGetCurrentThread.Call()
+	ownTid, _, _ := procGetCurrentThread.Call()
 	if targetTid != 0 {
-		procAttachThreadInput.Call(eigeneTid, targetTid, 1)
+		procAttachThreadInput.Call(ownTid, targetTid, 1)
 		procSetForeground.Call(target)
-		procAttachThreadInput.Call(eigeneTid, targetTid, 0)
+		procAttachThreadInput.Call(ownTid, targetTid, 0)
 		time.Sleep(80 * time.Millisecond)
 		if foregroundWindow() == target {
 			return true
@@ -102,7 +102,7 @@ func fokusZurueck(target uintptr) bool {
 	return foregroundWindow() == target
 }
 
-// withFocusGuard führt die Aktion aus und gibt danach den Fokus zurück.
+// withFocusGuard runs the action and gives the focus back afterwards.
 func withFocusGuard(tun func() error) error {
 	before := foregroundWindow()
 	err := tun()
@@ -110,11 +110,11 @@ func withFocusGuard(tun func() error) error {
 		return err
 	}
 	time.Sleep(250 * time.Millisecond)
-	jetzt := foregroundWindow()
-	if jetzt == before {
+	now := foregroundWindow()
+	if now == before {
 		return err
 	}
-	if fokusZurueck(before) {
+	if restoreFocus(before) {
 		fmt.Println("focus restored.")
 	} else {
 		fmt.Println("warning: focus stayed with the target, restoring it failed.")
@@ -122,17 +122,17 @@ func withFocusGuard(tun func() error) error {
 	return err
 }
 
-// findElementByName sucht ein Element mit genau diesem Namen. kind leer heißt:
-// jede Art. Wird nichts gefunden, kommen ähnliche Namen als Hinweis zurück.
+// findElementByName searches for an element with exactly this name. An empty
+// kind means: any kind. If nothing is found, similar names come back as a hint.
 func findElementByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, maxDepth int, onlyIn string, kind string) (*wa.IUIAutomationElement, string, []string) {
 	elem, path, similar, _, _ := findElementByNameFull(root, walker, name, maxDepth, onlyIn, kind)
 	return elem, path, similar
 }
 
-// findElementByNameFull liefert zusaetzlich das Fensterhandles des Fundorts.
-// Damit laesst sich vorher sagen, ob eine Aktion das Fenster nach vorn holen
-// wuerde - das ist disruptiv und braucht eine ausdrueckliche Erlaubnis.
+// findElementByNameFull additionally returns the window handle of the finding
+// site. That tells beforehand whether an action would pull the window to the
+// front - that is disruptive and needs explicit permission.
 func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, maxDepth int, onlyIn string, kind string) (*wa.IUIAutomationElement, string, []string, string, int32) {
 	want := strings.ToLower(strings.TrimSpace(name))
@@ -202,10 +202,10 @@ func logAction(action, target, window string, pid int32, path, stage, result, fi
 		action, target, window, pid, stage, result, path, finding)
 }
 
-// handleAction ist der gemeinsame Ablauf für alle Element-Aktionen.
+// handleAction is the common flow for all element actions.
 func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	word string, name string, dryRun bool, maxDepth int, onlyIn string, kind string,
-	patternID int32, methode int, yes bool) {
+	patternID int32, method int, yes bool) {
 	if strings.TrimSpace(name) == "" {
 		fmt.Printf("name required, for example: --%s OK\n", word)
 		return
@@ -241,7 +241,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	fgBefore := foregroundWindow()
 	stateBefore := patternState(elem, patternID)
 	windowsBefore, titleBefore := windowSet(root, walker)
-	err := withFocusGuard(func() error { _, e := patternMethod(elem, patternID, methode); return e })
+	err := withFocusGuard(func() error { _, e := patternMethod(elem, patternID, method); return e })
 	if err != nil {
 		fmt.Println("error:", err)
 		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "error", err.Error())
@@ -258,14 +258,14 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "not confirmed", finding)
 }
 
-// modePress drückt einen Knopf, der so heißt wie angegeben.
+// modePress presses a button that is named as given.
 func modePress(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, dryRun bool, maxDepth int, onlyIn string, yes bool) {
 	handleAction(root, walker, "press", name, dryRun, maxDepth, onlyIn, "Button",
 		UIA_InvokePatternId, 0, yes)
 }
 
-// modeAction deckt die Muster ab, die ohne Tippen auskommen.
+// modeAction covers the patterns that work without typing.
 func modeAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	word string, name string, dryRun bool, maxDepth int, onlyIn string, yes bool) {
 	switch word {
@@ -280,7 +280,7 @@ func modeAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 	}
 }
 
-// modeClose schließt ein Fenster über das WindowPattern.
+// modeClose closes a window through the WindowPattern.
 func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	title string, index int, dryRun bool) {
 	var target *wa.IUIAutomationElement
@@ -289,13 +289,13 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		if target != nil {
 			return true
 		}
-		passt := false
+		hit := false
 		if index > 0 {
-			passt = w.index == index
+			hit = w.index == index
 		} else if title != "" {
-			passt = strings.Contains(strings.ToLower(w.node.name), strings.ToLower(title))
+			hit = strings.Contains(strings.ToLower(w.node.name), strings.ToLower(title))
 		}
-		if passt {
+		if hit {
 			w.elem.AddRef()
 			target = w.elem
 			header = w.header()
@@ -333,8 +333,8 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	logAction("close", header, header, 0, "", "-", "not confirmed", finding)
 }
 
-// modeCheck sagt vorher, was die Politik zu einer Aktion sagen wuerde -
-// ohne zu handeln. Ausgabe englisch wie die uebrige Politik.
+// modeCheck says beforehand what the policy would say about an action -
+// without acting. Output in English like the rest of the policy.
 func modeCheck(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, maxDepth int, onlyIn string, yes bool) {
 	elem, path, _, windowTitle, windowPID := findElementByNameFull(root, walker, name, maxDepth, onlyIn, "Button")
@@ -359,9 +359,9 @@ func modeCheck(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	os.Exit(3)
 }
 
-// musterTabelle ordnet die Kennungen den Namen zu, wie sie in der IDL stehen.
-// Wird für --patterns gebraucht: statt zu raten, welches Muster ein Element
-// anbietet, fragt chen alle bekannten ab und nennt die vorhandenen.
+// patternTable maps the IDs to the names as they stand in the IDL.
+// Needed for --patterns: instead of guessing which pattern an element
+// offers, chen asks for all known ones and names the present ones.
 var patternTable = []struct {
 	ID   int32
 	Name string
@@ -397,7 +397,7 @@ var patternTable = []struct {
 	{10028, "CustomNavigation"},
 }
 
-// modePatterns nennt die Muster, die ein Element anbietet.
+// modePatterns names the patterns that an element offers.
 func modePatterns(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, maxDepth int, onlyIn string) {
 	elem, path, similar := findElementByName(root, walker, name, maxDepth, onlyIn, "")
@@ -419,7 +419,7 @@ func modePatterns(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	}
 }
 
-// modeDefault ruft die Vordergrundaktion der alten Zugänglichkeitsschicht auf.
+// modeDefault calls the default action of the legacy accessibility layer.
 func modeDefault(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, dryRun bool, maxDepth int, onlyIn string, yes bool) {
 	handleAction(root, walker, "default", name, dryRun, maxDepth, onlyIn, "",

@@ -2,16 +2,17 @@
 
 package main
 
-// Schriftformat aus dem TextPattern. Das ist der Weg, den NVDA für Word und
-// Browser geht: nicht das Element beschreiben, sondern den Textbereich, und
-// dessen Merkmale einzeln abfragen (GetAttributeValue je Attribut).
+// Font format from the TextPattern. That is the way NVDA goes for Word and
+// browsers: do not describe the element, but the text range, and query its
+// features one by one (GetAttributeValue per attribute).
 //
-// Reihenfolge der Methoden aus uiautomationclient.idl, IUIAutomationTextRange:
+// Order of the methods from uiautomationclient.idl, IUIAutomationTextRange:
 // Clone, Compare, CompareEndpoints, ExpandToEnclosingUnit, FindAttribute,
 // FindText, GetAttributeValue, GetBoundingRectangles, GetEnclosingElement,
 // GetText.
 //
-// Gelesen wird die aktuelle Auswahl; gibt es keine, der ganze Dokumentbereich.
+// What is read is the current selection; if there is none, the whole document
+// range.
 
 import (
 	"encoding/json"
@@ -25,7 +26,7 @@ import (
 	wa "github.com/hnakamur/w32uiautomation"
 )
 
-// Attributkennungen aus der IDL.
+// Attribute IDs from the IDL.
 var fontAttributes = []struct {
 	ID   int32
 	Name string
@@ -40,7 +41,7 @@ var fontAttributes = []struct {
 	{40030, "underline"},
 }
 
-// findeTextKind sucht das erste Kindelement mit TextPattern.
+// findTextKind searches for the first child element with TextPattern.
 func findTextKind(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int) *wa.IUIAutomationElement {
 	var matches *wa.IUIAutomationElement
@@ -75,15 +76,16 @@ func findTextKind(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	return matches
 }
 
-// textBereich liefert die aktuelle Auswahl, sonst den ganzen Dokumentbereich.
-// TextPattern-Methoden: RangeFromPoint 0, RangeFromChild 1, GetSelection 2,
-// GetVisibleRanges 3, DocumentRange 4. Bereichsliste: get_Length 3,
+// textRange returns the current selection, otherwise the whole document range.
+// TextPattern methods: RangeFromPoint 0, RangeFromChild 1, GetSelection 2,
+// GetVisibleRanges 3, DocumentRange 4. Range list: get_Length 3,
 // GetElement 4.
 func textRange(e *wa.IUIAutomationElement) *ole.IUnknown {
 	return textRangeSelection(e, true)
 }
 
-// textBereichWahl mit auswahl=false liefert immer den ganzen Dokumentbereich.
+// textRangeSelection with selection=false always returns the whole document
+// range.
 func textRangeSelection(e *wa.IUIAutomationElement, selection bool) *ole.IUnknown {
 	p, hr := currentPattern(e, wa.PATTERNID(wa.UIA_TextPatternId))
 	if p == nil || hr != 0 {
@@ -96,12 +98,12 @@ func textRangeSelection(e *wa.IUIAutomationElement, selection bool) *ole.IUnknow
 	}
 	defer q.Release()
 	vtbl := *(*uintptr)(unsafe.Pointer(q))
-	methode := func(i int) uintptr {
+	method := func(i int) uintptr {
 		return *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+i)*unsafe.Sizeof(uintptr(0))))
 	}
 	var list *ole.IUnknown
 	if selection {
-		hr, _, _ = syscall.Syscall(methode(2), 2,
+		hr, _, _ = syscall.Syscall(method(2), 2,
 			uintptr(unsafe.Pointer(q)), uintptr(unsafe.Pointer(&list)), 0)
 		if hr == 0 && list != nil {
 			lvtbl := *(*uintptr)(unsafe.Pointer(list))
@@ -110,9 +112,9 @@ func textRangeSelection(e *wa.IUIAutomationElement, selection bool) *ole.IUnknow
 			syscall.Syscall(countMethod, 2,
 				uintptr(unsafe.Pointer(list)), uintptr(unsafe.Pointer(&count)), 0)
 			if count > 0 {
-				elementMethode := *(*uintptr)(unsafe.Pointer(lvtbl + 4*unsafe.Sizeof(uintptr(0))))
+				elementMethod := *(*uintptr)(unsafe.Pointer(lvtbl + 4*unsafe.Sizeof(uintptr(0))))
 				var rng *ole.IUnknown
-				hr, _, _ = syscall.Syscall6(elementMethode, 3,
+				hr, _, _ = syscall.Syscall6(elementMethod, 3,
 					uintptr(unsafe.Pointer(list)), 0,
 					uintptr(unsafe.Pointer(&rng)), 0, 0, 0)
 				if hr == 0 && rng != nil {
@@ -122,7 +124,7 @@ func textRangeSelection(e *wa.IUIAutomationElement, selection bool) *ole.IUnknow
 		}
 	}
 	var rng *ole.IUnknown
-	hr, _, _ = syscall.Syscall(methode(4), 2,
+	hr, _, _ = syscall.Syscall(method(4), 2,
 		uintptr(unsafe.Pointer(q)), uintptr(unsafe.Pointer(&rng)), 0)
 	if hr != 0 || rng == nil {
 		return nil
@@ -130,11 +132,12 @@ func textRangeSelection(e *wa.IUIAutomationElement, selection bool) *ole.IUnknow
 	return rng
 }
 
-// rangeRechteck ist nur für die Vtbl-Rechnung da; die Felder davor zählen.
+// rangeAttribut is only there for the vtable arithmetic; the fields before it
+// count.
 func rangeAttribut(e *ole.IUnknown, attrID int32) (ole.VARIANT, uintptr) {
 	var v ole.VARIANT
 	vtbl := *(*uintptr)(unsafe.Pointer(e))
-	// IUnknown 3 + GetAttributeValue an Position 6
+	// IUnknown 3 + GetAttributeValue at position 6
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+6)*unsafe.Sizeof(uintptr(0))))
 	hr, _, _ := syscall.Syscall(fn, 3,
 		uintptr(unsafe.Pointer(e)),
@@ -143,16 +146,17 @@ func rangeAttribut(e *ole.IUnknown, attrID int32) (ole.VARIANT, uintptr) {
 	return v, hr
 }
 
-// expandToEnclosingUnit wächst den Bereich auf die umgebende Einheit.
-// TextUnit: Zeichen 0, Format 1, Wort 2, Zeile 3, Absatz 4, Seite 5, Dokument 6.
-func expandToEnclosingUnit(r *ole.IUnknown, einheit int32) uintptr {
+// expandToEnclosingUnit grows the range to the enclosing unit.
+// TextUnit: character 0, format 1, word 2, line 3, paragraph 4, page 5,
+// document 6.
+func expandToEnclosingUnit(r *ole.IUnknown, unit int32) uintptr {
 	vtbl := *(*uintptr)(unsafe.Pointer(r))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+3)*unsafe.Sizeof(uintptr(0))))
-	hr, _, _ := syscall.Syscall(fn, 2, uintptr(unsafe.Pointer(r)), uintptr(einheit), 0)
+	hr, _, _ := syscall.Syscall(fn, 2, uintptr(unsafe.Pointer(r)), uintptr(unit), 0)
 	return hr
 }
 
-// rangeText liefert den Text eines Bereichs (Methode GetText, Position 9).
+// rangeText returns the text of a range (method GetText, position 9).
 func rangeText(e *ole.IUnknown) string {
 	vtbl := *(*uintptr)(unsafe.Pointer(e))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+9)*unsafe.Sizeof(uintptr(0))))
@@ -169,9 +173,9 @@ func rangeText(e *ole.IUnknown) string {
 	return s
 }
 
-// beschreibeAttribut macht aus einem VARIANT eine lesbare Angabe.
+// describeAttribute turns a VARIANT into a readable statement.
 func describeAttribute(id int32, v ole.VARIANT) string {
-	roh := func() string {
+	raw := func() string {
 		switch v.VT {
 		case ole.VT_EMPTY, ole.VT_NULL:
 			return "not set"
@@ -181,10 +185,10 @@ func describeAttribute(id int32, v ole.VARIANT) string {
 		return fmt.Sprint(v.Value())
 	}
 	switch id {
-	case 40007: // Gewicht
+	case 40007: // weight
 		n, ok := v.Value().(int32)
 		if !ok {
-			return roh()
+			return raw()
 		}
 		switch {
 		case n >= 700:
@@ -200,17 +204,17 @@ func describeAttribute(id int32, v ole.VARIANT) string {
 			return "none"
 		}
 		return fmt.Sprintf("yes (kind %d)", n)
-	case 40026: // durchgestrichen
+	case 40026: // strikethrough
 		n, _ := v.Value().(int32)
 		if n == 0 {
 			return "no"
 		}
 		return "yes"
-	case 40006: // Größe in Punkt
+	case 40006: // size in points
 		if f, ok := v.Value().(float64); ok {
 			return fmt.Sprintf("%.1f pt", f)
 		}
-		return roh()
+		return raw()
 	}
 	if b, ok := v.Value().(bool); ok {
 		if b {
@@ -218,17 +222,17 @@ func describeAttribute(id int32, v ole.VARIANT) string {
 		}
 		return "no"
 	}
-	return roh()
+	return raw()
 }
 
-// modeAttrs liest die Schriftmerkmale des fokussierten Textes bzw. Dokuments.
+// modeAttrs reads the font features of the focused text or document.
 func modeAttrs(root *wa.IUIAutomationElement,
 	walker *wa.IUIAutomationTreeWalker, title string, index int, jsonOut bool) {
 	var target *wa.IUIAutomationElement
 	var header string
 	if index == 0 && title == "" {
-		// Ohne Angabe: das Vordergrundfenster. GetFocusedElement stürzt in
-		// der 32-Bit-Binary ab (belegt 09.11.2026), deshalb dieser Weg.
+		// Without an argument: the foreground window. GetFocusedElement crashes
+		// in the 32-bit binary (proven 09.11.2026), hence this way.
 		fg := foregroundWindow()
 		scanWindows(root, walker, func(w winRef) bool {
 			if target != nil {
@@ -246,13 +250,13 @@ func modeAttrs(root *wa.IUIAutomationElement,
 			if target != nil {
 				return true
 			}
-			passt := false
+			hit := false
 			if index > 0 {
-				passt = w.index == index
+				hit = w.index == index
 			} else {
-				passt = strings.Contains(strings.ToLower(w.node.name), strings.ToLower(title))
+				hit = strings.Contains(strings.ToLower(w.node.name), strings.ToLower(title))
 			}
-			if passt {
+			if hit {
 				w.elem.AddRef()
 				target = w.elem
 				header = w.header()
@@ -267,8 +271,8 @@ func modeAttrs(root *wa.IUIAutomationElement,
 
 	rng := textRange(target)
 	if rng == nil {
-		// Text steht oft nicht am Fenster selbst, sondern in einem Kind
-		// (Terminal: TermControl, Dokumente: RichEdit).
+		// Text often is not on the window itself, but in a child
+		// (terminal: TermControl, documents: RichEdit).
 		if kind := findTextKind(target, walker, 10); kind != nil {
 			defer kind.Release()
 			rng = textRange(kind)
@@ -285,9 +289,9 @@ func modeAttrs(root *wa.IUIAutomationElement,
 
 	txt := rangeText(rng)
 	if strings.TrimSpace(txt) == "" {
-		// Keine Auswahl: der Cursor steht, ohne dass etwas markiert ist.
-		// Dann auf die umgebende Zeile wachsen - das ist die Frage "ist diese
-		// Zeile richtig formatiert", nicht "ist das Dokument einheitlich".
+		// No selection: the cursor stands without anything being marked.
+		// Then grow to the enclosing line - that is the question "is this
+		// line formatted correctly", not "is the document uniform".
 		expandToEnclosingUnit(rng, 3) // TextUnit_Line
 		txt = rangeText(rng)
 		if strings.TrimSpace(txt) != "" {
@@ -295,7 +299,7 @@ func modeAttrs(root *wa.IUIAutomationElement,
 		}
 	}
 	if strings.TrimSpace(txt) == "" {
-		// Immer noch leer: ganzer Dokumentbereich.
+		// Still empty: whole document range.
 		tr := target
 		if kind := findTextKind(target, walker, 10); kind != nil {
 			tr = kind

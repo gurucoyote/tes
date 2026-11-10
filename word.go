@@ -2,9 +2,9 @@
 
 package main
 
-// Word ueber sein eigenes Objektmodell - derselbe Gedanke wie bei Excel:
-// nicht den Baum abklopfen, sondern das Programm fragen. Gelesen wird das
-// Dokument, der Absatz am Cursor und dessen Schrift.
+// Word through its own object model - the same idea as with Excel: do not
+// knock on the tree, ask the program. What is read is the document, the
+// paragraph at the cursor and its font.
 
 import (
 	"fmt"
@@ -17,15 +17,15 @@ import (
 	wa "github.com/hnakamur/w32uiautomation"
 )
 
-// wordAnwendung holt die laufende Word-Instanz. Word traegt sich in die
-// laufende Objekttabelle ein, deshalb reicht GetActiveObject - anders als bei
-// Excel, wo nur das Gitterfenster das Objekt herausgibt.
+// wordApplication fetches the running Word instance. Word registers itself in
+// the running object table, so GetActiveObject is enough - unlike Excel,
+// where only the grid window hands out the object.
 func wordApplication(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) (*ole.IDispatch, string, error) {
 	hwnd := findWindowByClass(root, walker, "OpusApp")
 	if hwnd != 0 {
-		// Wie bei Excel: das native Objektmodell am Dokumentfenster abholen.
-		// Der Weg ueber die laufende Objekttabelle stuerzt aus der
-		// 32-Bit-Binary ab (0xc0000005 in getIDsOfName, belegt 09.11.2026).
+		// As with Excel: fetch the native object model at the document window.
+		// The way through the running object table crashes from the 32-bit
+		// binary (0xc0000005 in getIDsOfName, proven 09.11.2026).
 		if g := childWindowOfClass(hwnd, "_WwG"); g != 0 {
 			if d, _ := nativeDispatch(g); d != nil {
 				if app := sub(d, "Application"); app != nil {
@@ -50,15 +50,15 @@ func wordApplication(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 	return (*ole.IDispatch)(unsafe.Pointer(unk)), "laufende Anwendung", nil
 }
 
-// absatzAmCursor liefert den Text des Absatzes, in dem der Cursor steht.
+// paragraphAtCursor returns the text of the paragraph the cursor is in.
 func paragraphAtCursor(app *ole.IDispatch) string {
 	sel := sub(app, "Selection")
 	if sel == nil {
 		return ""
 	}
-	// .First statt .Item(1): die Absatzliste hat ueber spaete Bindung kein
-	// benanntes Item-Mitglied (wie die Excel-Namensliste), die Eigenschaft
-	// First dagegen liefert (belegt am 09.11.2026).
+	// .First instead of .Item(1): through late binding the paragraph list has
+	// no named Item member (like the Excel name list), the property First on
+	// the other hand returns (proven on 09.11.2026).
 	paragraph := sub(sel, "Paragraphs")
 	if paragraph == nil {
 		if area := sub(sel, "Range"); area != nil {
@@ -79,7 +79,7 @@ func paragraphAtCursor(app *ole.IDispatch) string {
 	return strings.TrimRight(prop(area, "Text"), "\r\a\n")
 }
 
-// wordBefund ist die Ausgabe von --word in der Maschinenform.
+// wordFinding is the output of --word in machine form.
 type wordFinding struct {
 	Via       string       `json:"via"`
 	Document  string       `json:"document"`
@@ -99,8 +99,8 @@ type fontFinding struct {
 	Alignment     string `json:"alignment"`
 }
 
-// modeWord liest die laufende Word-Anwendung: Dokument, Absatz am Cursor und
-// dessen Schriftformat. jsonAus true liefert dieselben Angaben als JSON.
+// modeWord reads the running Word application: document, paragraph at the
+// cursor and its font format. jsonOut true returns the same data as JSON.
 func modeWord(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, jsonOut bool) {
 	defer guardForeground()()
 	app, via, err := wordApplication(root, walker)
@@ -167,7 +167,7 @@ func modeWord(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	fmt.Printf("  %-16s %s\n", "alignment:", sch.Alignment)
 }
 
-// jaNeinBool ist die Gegenrichtung von jaNein fuer die Textausgabe.
+// yesNoBool is the reverse direction of yesNo for the text output.
 func yesNoBool(w bool) string {
 	if w {
 		return "yes"
@@ -175,7 +175,7 @@ func yesNoBool(w bool) string {
 	return "no"
 }
 
-// jaNein uebersetzt Words Wahrheitswerte. Word liefert -1 fuer wahr, nicht 1.
+// yesNo translates Word's truth values. Word returns -1 for true, not 1.
 func yesNo(value string) string {
 	switch value {
 	case "-1", "1", "true":
@@ -186,19 +186,19 @@ func yesNo(value string) string {
 	return value
 }
 
-// kuerzen schneidet lange Texte fuer die Ausgabe ab und macht die weichen
-// Zeilenumbrueche von Word lesbar.
-func truncate(text string, laenge int) string {
+// truncate cuts long texts for the output and makes Word's soft line breaks
+// readable.
+func truncate(text string, length int) string {
 	text = strings.ReplaceAll(text, "\v", " / ")
 	text = strings.ReplaceAll(text, "\r", " ")
-	if len(text) <= laenge {
+	if len(text) <= length {
 		return text
 	}
-	return text[:laenge] + "..."
+	return text[:length] + "..."
 }
 
-// unterstreichung uebersetzt den Zahlenwert von Font.Underline. 0 ist keine,
-// 9999999 bedeutet "mixed".
+// underline translates the numeric value of Font.Underline. 0 is none,
+// 9999999 means "mixed".
 func underline(value string) string {
 	switch value {
 	case "0", "":
@@ -209,7 +209,7 @@ func underline(value string) string {
 	return "yes (" + value + ")"
 }
 
-// ausrichtung uebersetzt ParagraphFormat.Alignment.
+// alignment translates ParagraphFormat.Alignment.
 func alignment(value string) string {
 	switch value {
 	case "0":
@@ -224,7 +224,7 @@ func alignment(value string) string {
 	return value
 }
 
-// farbeAusZahl dreht Words BGR in RRGGBB.
+// colorFromNumber turns Word's BGR into RRGGBB.
 func colorFromNumber(value string) string {
 	// Excel hands out some colours as double (16777215) and prints them in
 	// scientific notation; Word hands out integers. Both are BGR.

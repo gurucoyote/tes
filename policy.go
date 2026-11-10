@@ -179,7 +179,7 @@ func guardForeground() func() {
 		if foregroundWindow() == before {
 			return
 		}
-		if fokusZurueck(before) {
+		if restoreFocus(before) {
 			fmt.Println("foreground restored.")
 			return
 		}

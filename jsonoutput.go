@@ -1,7 +1,7 @@
 package main
 
-// Gemeinsame JSON-Ausgabe. Die Textausgabe bleibt fuer Menschen, --json ist
-// fuer Skripte und Makros; beide beschreiben denselben Befund.
+// Shared JSON output. The text output stays for humans, --json is for
+// scripts and macros; both describe the same finding.
 
 import (
 	"encoding/json"

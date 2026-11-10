@@ -2,8 +2,8 @@
 
 package main
 
-// TextPattern-Pfad: der Text von Terminals und Dokumenten steht nicht im Baum.
-// Er kommt über IUIAutomationTextPattern -> DocumentRange -> GetText.
+// TextPattern path: the text of terminals and documents is not in the tree.
+// It comes through IUIAutomationTextPattern -> DocumentRange -> GetText.
 
 import (
 	"fmt"
@@ -49,9 +49,9 @@ type textRangeVtbl struct {
 	GetText               uintptr
 }
 
-// textPatternState sagt, ob ein Element Text anbietet (Known), nicht anbietet
-// (Absent) oder ob die Abfrage gescheitert ist (Unknown). Die drei Fälle
-// werden nicht auf zwei zusammengedrückt.
+// textPatternState says whether an element offers text (Known), does not
+// offer it (Absent) or whether the query failed (Unknown). The three cases are
+// not pressed together into two.
 type textPatternState int
 
 const (
@@ -60,9 +60,9 @@ const (
 	textKnown
 )
 
-// currentPattern ruft GetCurrentPattern direkt auf, damit rohe HRESULTs
-// sichtbar bleiben: "Muster nicht vorhanden" und "Lesen gescheitert" sind
-// zwei verschiedene Antworten und dürfen nicht zusammenfallen.
+// currentPattern calls GetCurrentPattern directly, so that raw HRESULTs stay
+// visible: "pattern not present" and "read failed" are two different answers
+// and must not collapse into one.
 func currentPattern(e *wa.IUIAutomationElement, id wa.PATTERNID) (*ole.IUnknown, uintptr) {
 	var p *ole.IUnknown
 	hr, _, _ := syscall.Syscall(e.VTable().GetCurrentPattern, 3,
@@ -78,14 +78,14 @@ func unhide(hr uintptr) int32 { return int32(hr) }
 func textOfElement(e *wa.IUIAutomationElement) (string, textPatternState, int32) {
 	p, hr := currentPattern(e, wa.PATTERNID(wa.UIA_TextPatternId))
 	if hr == 0 && p == nil {
-		// S_OK mit leerem Zeiger ist die Antwort "hat kein TextPattern" -
-		// belegt am 09.11.2026 an XAML-Elementen (Tab, List, TabItem, Pane).
-		// Das ist Absent, nicht Unknown.
+		// S_OK with an empty pointer is the answer "has no TextPattern" -
+		// proven on 09.11.2026 on XAML elements (Tab, List, TabItem, Pane).
+		// That is Absent, not Unknown.
 		return "", textAbsent, 0
 	}
 	if hr != 0 {
-		// UIA_E_ELEMENTNOTAVAILABLE und E_FAIL heißen: der Anbieter hat
-		// geantwortet und hat kein TextPattern. Alles andere ist Unknown.
+		// UIA_E_ELEMENTNOTAVAILABLE and E_FAIL mean: the provider answered
+		// and has no TextPattern. Everything else is Unknown.
 		switch int32(hr) {
 		case -2147220991, -2147467259, -2147024891: // 0x80040201, 0x80004005, 0x80070005
 			return "", textAbsent, int32(hr)
@@ -117,7 +117,7 @@ func textOfElement(e *wa.IUIAutomationElement) (string, textPatternState, int32)
 	var b *uint16
 	hr, _, _ = syscall.Syscall(tr.GetText, 3,
 		uintptr(unsafe.Pointer(rng)),
-		^uintptr(0), // maxLength = -1: alles
+		^uintptr(0), // maxLength = -1: everything
 		uintptr(unsafe.Pointer(&b)))
 	if hr != 0 {
 		return "", textUnknown, unhide(hr)
@@ -130,8 +130,8 @@ func textOfElement(e *wa.IUIAutomationElement) (string, textPatternState, int32)
 	return s, textKnown, 0
 }
 
-// dumpText geht den Baum ab und gibt fuer jeden Knoten mit TextPattern den
-// Text aus. Abbruch bei Zeitgrenze, mit ehrlicher Marke.
+// dumpText walks the tree and prints the text for every node with a
+// TextPattern. Aborted at the time limit, with an honest marker.
 func dumpText(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, maxDepth int, deadline func() bool) {
 	var walk func(e *wa.IUIAutomationElement, depth int) bool
 	walk = func(e *wa.IUIAutomationElement, depth int) bool {
@@ -187,8 +187,8 @@ func indent(n int) string {
 }
 
 func splitLines(s string, max int) []string {
-	// Zeilenenden können CRLF, LF oder nur CR sein. Zieht man nur auf \n,
-	// kleben CR-getrennte Zeilen zusammen (belegt 2026-11-09 an RichEdit).
+	// Line endings can be CRLF, LF or only CR. If one only splits on \n,
+	// CR separated lines stick together (proven 2026-11-09 on RichEdit).
 	var out []string
 	var cur strings.Builder
 	for i := 0; i < len(s); i++ {

@@ -2,9 +2,9 @@
 
 package main
 
-// Ereignisse statt Polling: UIA ruft eine Go-Funktion auf, sobald sich etwas
-// ändert. Der Nachweis nimmt Namensänderungen (die Taskleisten-Uhr) und
-// Strukturänderungen eines Fensters.
+// Events instead of polling: UIA calls a Go function as soon as something
+// changes. The proof uses name changes (the taskbar clock) and structure
+// changes of a window.
 
 import (
 	"fmt"
@@ -25,7 +25,7 @@ const (
 	TreeScope_Subtree                 = 7
 )
 
-// IID der beiden Handler-Schnittstellen.
+// IIDs of the two handler interfaces.
 var (
 	IID_IUIAutomationEventHandler                = &ole.GUID{0x146c3c17, 0xf12e, 0x4e22, [8]byte{0x8c, 0x27, 0xf8, 0x94, 0xb9, 0xb7, 0x9c, 0x69}}
 	IID_IUIAutomationPropertyChangedEventHandler = &ole.GUID{0x40cd37d4, 0xc756, 0x4b0c, [8]byte{0x8c, 0x6f, 0xbd, 0xdf, 0xee, 0xb1, 0x3b, 0x50}}
@@ -46,12 +46,12 @@ type msgStruct struct {
 	pt      struct{ x, y int32 }
 }
 
-// pumpMessages verteilt die Nachrichten der aktuellen (STA-)Faden-Schleife.
-// Ohne das kommen keine COM-Rückrufe an.
+// pumpMessages distributes the messages of the current (STA) thread loop.
+// Without that no COM callbacks arrive.
 func pumpMessages(d time.Duration) {
-	ende := time.Now().Add(d)
+	deadline := time.Now().Add(d)
 	var m msgStruct
-	for time.Now().Before(ende) {
+	for time.Now().Before(deadline) {
 		for {
 			r, _, _ := procPeekMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0, 1) // PM_REMOVE
 			if r == 0 {
@@ -64,7 +64,7 @@ func pumpMessages(d time.Duration) {
 	}
 }
 
-// --- Handler für Eigenschaftsänderungen -------------------------------------
+// --- Handler for property changes ------------------------------------------
 
 type propHandler struct {
 	ole.IUnknown
@@ -80,25 +80,25 @@ var (
 	eventZaehler int
 	lastKey      string
 	lastGleich   int
-	wartend      []erinnerung
+	pending      []pendingEvent
 )
 
-// erinnerung ist ein Ereignis, das im Rückruf nur vorgemerkt wurde. Gelesen
-// wird erst in der Hauptschleife: im Rückruf selbst UIA zu fragen führt bei
-// Ereignis-Lawinen zum Absturz.
-type erinnerung struct {
+// pendingEvent is an event that was only noted down in the callback. It is read
+// first in the main loop: asking UIA inside the callback itself leads to a
+// crash under event avalanches.
+type pendingEvent struct {
 	elem  *wa.IUIAutomationElement
 	prop  int32
 	event int32
 }
 
-// drain liest die vorgemerkten Ereignisse und gibt sie aus.
+// drain reads the noted events and prints them.
 func drain() {
-	if len(wartend) == 0 {
+	if len(pending) == 0 {
 		return
 	}
-	local := wartend
-	wartend = nil
+	local := pending
+	pending = nil
 	for _, it := range local {
 		name, _ := cachedString(it.elem, it.elem.VTable().Get_CachedName)
 		kind := ""
@@ -108,20 +108,20 @@ func drain() {
 			}
 		}
 		if it.event != 0 {
-			was := "Struktur"
+			was := "structure"
 			if it.event == UIA_AutomationFocusChangedEventId {
-				was = "Fokus"
+				was = "focus"
 			}
-			melde(fmt.Sprintf("%s: %s %q", was, kind, name))
+			emitEvent(fmt.Sprintf("%s: %s %q", was, kind, name))
 		} else {
-			melde(fmt.Sprintf("Eigenschaft %d: %s %q", it.prop, kind, name))
+			emitEvent(fmt.Sprintf("property %d: %s %q", it.prop, kind, name))
 		}
 		it.elem.Release()
 	}
 }
 
-// melde druckt ein Ereignis, unterdrückt aber Wiederholungen desselben Werts.
-func melde(text string) {
+// emitEvent prints an event but suppresses repetitions of the same value.
+func emitEvent(text string) {
 	if text == lastKey {
 		lastGleich++
 		return
@@ -134,7 +134,7 @@ func melde(text string) {
 	fmt.Printf("[%s] %s\n", time.Now().Format("15:04:05"), text)
 }
 
-// handlePropertyChanged läuft im UIA-Faden. Nur Lesen, kein Blockieren.
+// handlePropertyChanged runs in the UIA thread. Read only, no blocking.
 func handlePropertyChanged(this *ole.IUnknown, sender *wa.IUIAutomationElement, propertyId int32, newValue uintptr) uintptr {
 	if sender == nil {
 		return 0
@@ -142,7 +142,7 @@ func handlePropertyChanged(this *ole.IUnknown, sender *wa.IUIAutomationElement, 
 	eventZaehler++
 	ev := sender
 	ev.AddRef()
-	wartend = append(wartend, erinnerung{elem: ev, prop: propertyId})
+	pending = append(pending, pendingEvent{elem: ev, prop: propertyId})
 	return 0
 }
 
@@ -181,7 +181,7 @@ func newPropHandler() *propHandler {
 	return h
 }
 
-// addPropertyChanged meldet den Handler für eine Eigenschaft an einem Element an.
+// addPropertyChanged registers the handler for a property on an element.
 func addPropertyChanged(auto *wa.IUIAutomation, element *wa.IUIAutomationElement,
 	cache *wa.IUIAutomationCacheRequest, handler *propHandler, propertyID int32) uintptr {
 	prop := uintptr(propertyID)
@@ -200,7 +200,8 @@ func addPropertyChanged(auto *wa.IUIAutomation, element *wa.IUIAutomationElement
 	return hr
 }
 
-// addStructureChanged meldet Strukturänderungen (Kind hinzu, weg, umsortiert) an.
+// addStructureChanged registers structure changes (child added, gone,
+// reordered).
 func addStructureChanged(auto *wa.IUIAutomation, element *wa.IUIAutomationElement,
 	cache *wa.IUIAutomationCacheRequest, handler *structHandler) uintptr {
 	hr, _, _ := syscall.Syscall6(
@@ -215,7 +216,7 @@ func addStructureChanged(auto *wa.IUIAutomation, element *wa.IUIAutomationElemen
 	return hr
 }
 
-// --- Handler für Struktur- und Fokus-Ereignisse -----------------------------
+// --- Handlers for structure and focus events -------------------------------
 
 type structHandler struct {
 	ole.IUnknown
@@ -256,7 +257,7 @@ func handleAutomationEvent(this *ole.IUnknown, sender *wa.IUIAutomationElement, 
 	eventZaehler++
 	ev := sender
 	ev.AddRef()
-	wartend = append(wartend, erinnerung{elem: ev, event: eventId})
+	pending = append(pending, pendingEvent{elem: ev, event: eventId})
 	return 0
 }
 
@@ -274,10 +275,10 @@ func newStructHandler() *structHandler {
 	return h
 }
 
-// modeEvents wartet auf Ereignisse eines Fensters und gibt sie mit Zeitstempel aus.
+// modeEvents waits for events of a window and prints them with a timestamp.
 func modeEvents(auto *wa.IUIAutomation, target *wa.IUIAutomationElement, seconds int) {
-	// Eigener Cache-Request: Name und Steuerelementtyp, damit der Rückruf nicht
-	// selbst über die Prozessgrenze fragen muss.
+	// Own cache request: name and control type, so that the callback does not
+	// have to ask across the process boundary itself.
 	evCache, err := createCacheRequest(auto)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "CacheRequest:", err)
