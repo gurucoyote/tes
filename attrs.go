@@ -45,6 +45,7 @@ var fontAttributes = []struct {
 func findTextKind(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int) *wa.IUIAutomationElement {
 	var matches *wa.IUIAutomationElement
+	bestLen := -1
 	var walk func(x *wa.IUIAutomationElement, depth int) bool
 	walk = func(x *wa.IUIAutomationElement, depth int) bool {
 		// Too deep ends this branch only; the search continues with the next
@@ -52,18 +53,24 @@ func findTextKind(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		if depth > maxDepth {
 			return true
 		}
-		if matches != nil {
-			return false
-		}
 		child, err := walker.GetFirstChildElement(x)
 		if err != nil || child == nil {
 			return true
 		}
 		for {
-			if _, state, _ := textOfElement(child); state == textKnown {
-				child.AddRef()
-				matches = child
-				return false
+			// Not the first hit wins, but the biggest: Word's window exposes
+			// text in the ribbon search box while the document body carries the
+			// text that was marked. Taking the first hit gave an empty range
+			// (measured 11.11.2026).
+			if t, state, _ := textOfElement(child); state == textKnown {
+				if len(t) > bestLen {
+					if matches != nil {
+						matches.Release()
+					}
+					child.AddRef()
+					matches = child
+					bestLen = len(t)
+				}
 			}
 			if !walk(child, depth+1) {
 				child.Release()

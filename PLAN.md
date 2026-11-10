@@ -573,6 +573,22 @@ kein Menue zu sehen. Und der Befund nennt die Richtung verkehrt herum ("collapse
 ... collapsed -> expanded"). Beides steht als Ticket offen; fuer den Alltag
 taugt expand vorerst nicht, um ein Menue zu oeffnen.
 
+## attrs an markierter Auswahl (gemessen 11.11.2026, chen-ln0)
+
+Word-Dokument mit drei Absaetzen, der mittlere gemischt (fett, kursiv, beides),
+Text von Hand markiert, chen32.exe --attrs "attrs-word":
+  text: "ist fettund kursivgemischt, dazu beideshintereinander."
+  font: Calibri, size 14.0 pt, weight mixed, italic mixed, underline none
+Die gemischte Auswahl wird also richtig als "mixed" gemeldet, nicht als eine
+Schrift - das war die offene Frage.
+Dabei zwei Fehler gefunden, beide behoben bzw. notiert:
+- --attrs nahm den ersten Treffer mit TextPattern. In Word ist das das
+  Suchfeld im Menueband, das Ergebnis war ein leerer Bereich ("the text range is
+  empty"). Jetzt gewinnt der groesste Text, also der Dokumentkoerper (behoben).
+- Der gelesene Text verliert Leerzeichen an den Formatgrenzen: "fettund",
+  "kursivgemischt". Unklar, ob Word sie weglaesst oder wir sie verlieren; offen
+  als Ticket, weil derselbe Text auch die Tippkontrolle traegt.
+
 ## Zwei Aufnahmen vergleichen (Diskussion, 10.11.2026, Ticket chen-tpt)
 
 Entschieden am 10.11.2026 (Auftrag: "nimm deine Empfehlungen") - die Vorschlaege
