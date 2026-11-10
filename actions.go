@@ -160,6 +160,27 @@ func withFocusGuard(tun func() error) error {
 	return err
 }
 
+// patternMethodArg is patternMethod with one extra argument, needed for
+// ILegacyIAccessiblePattern.Select(flags), which takes a LONG. Vtable order
+// from mingw-w64 uiautomationclient.h: Select 0, DoDefaultAction 1, SetValue 2.
+// SELFLAG_TAKESELECTION = 2 (oleacc.h); adding TAKEFOCUS would raise the window.
+func patternMethodArg(e *wa.IUIAutomationElement, patternID int32, method int, arg uintptr) (uintptr, error) {
+	p, hr := currentPattern(e, wa.PATTERNID(patternID))
+	if p == nil {
+		if hr == 0 {
+			return 0, fmt.Errorf("pattern %d absent (S_OK without pointer)", patternID)
+		}
+		return hr, fmt.Errorf("pattern %d not available (HRESULT 0x%08x)", patternID, uint32(hr))
+	}
+	vtbl := *(*uintptr)(unsafe.Pointer(p))
+	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+method)*unsafe.Sizeof(uintptr(0))))
+	hr, _, _ = syscall.Syscall(fn, 2, uintptr(unsafe.Pointer(p)), arg, 0)
+	if hr != 0 {
+		return hr, fmt.Errorf("call failed (HRESULT 0x%08x)", uint32(hr))
+	}
+	return 0, nil
+}
+
 // findElementByName searches for an element with exactly this name. An empty
 // kind means: any kind. If nothing is found, similar names come back as a hint.
 func findElementByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
@@ -283,7 +304,14 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	// Background stage: try the legacy layer first. It changes the element
 	// without raising the window (measured 10.11.2026: tick, button, selection).
 	if stage == stageBackground {
-		err := withFocusGuard(func() error { _, e := patternMethod(elem, UIA_LegacyPatternId, 1); return e })
+		err := withFocusGuard(func() error {
+			if patternID == UIA_SelectionItemPatternId {
+				_, e := patternMethodArg(elem, UIA_LegacyPatternId, 0, 2) // Select(SELFLAG_TAKESELECTION)
+				return e
+			}
+			_, e := patternMethod(elem, UIA_LegacyPatternId, 1) // DoDefaultAction
+			return e
+		})
 		if err == nil {
 			confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, windowsBefore, titleBefore)
 			if confirmed {
@@ -357,6 +385,8 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	title string, index int, dryRun bool) {
 	var target *wa.IUIAutomationElement
 	var header string
+	var windowTitle string
+	var windowPID int32
 	scanWindows(root, walker, func(w winRef) bool {
 		if target != nil {
 			return true
@@ -371,6 +401,7 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 			w.elem.AddRef()
 			target = w.elem
 			header = w.header()
+			windowTitle, windowPID = w.node.name, w.node.pid
 			return false
 		}
 		return true
@@ -386,8 +417,15 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		return
 	}
 	fgBefore := foregroundWindow()
-	windowsBefore, titleBefore := windowSet(root, walker)
-	state := patternState(target, UIA_WindowPatternId)
+	_, titleBefore := windowSet(root, walker)
+	// The window handle is the only reliable witness: comparing the whole
+	// window set counts any disappearing window as success, so a vanishing
+	// overlay next to a window that stays put looked like a close (measured
+	// 10.11.2026, ticket chen-nny).
+	var windowHandle uintptr
+	if h, herr := target.Get_CurrentNativeWindowHandle(); herr == nil {
+		windowHandle = uintptr(h)
+	}
 	err := withFocusGuard(func() error { _, e := patternMethod(target, UIA_WindowPatternId, 0); return e })
 	target.Release()
 	if err != nil {
@@ -395,14 +433,14 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		return
 	}
 	fmt.Printf("close triggered. foreground was 0x%x, now 0x%x\n", fgBefore, foregroundWindow())
-	confirmed, finding := confirmAction(root, walker, nil, UIA_WindowPatternId, state, windowsBefore, titleBefore)
+	confirmed, finding := waitWindowGone(windowHandle, windowTitle, root, walker, titleBefore)
 	if confirmed {
 		fmt.Println("check: confirmed -", finding)
-		logAction("close", header, header, 0, "", "-", "confirmed", finding)
+		logAction("close", header, header, windowPID, "", "-", "confirmed", finding)
 		return
 	}
-	fmt.Println("check: not confirmed - window still there. Check for a follow-up dialog.")
-	logAction("close", header, header, 0, "", "-", "not confirmed", finding)
+	fmt.Println("check: not confirmed -", finding)
+	logAction("close", header, header, windowPID, "", "-", "not confirmed", finding)
 }
 
 // modeCheck says beforehand what the policy would say about an action -
@@ -496,4 +534,43 @@ func modeDefault(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	name string, dryRun bool, maxDepth int, onlyIn string, yes bool) {
 	handleAction(root, walker, "default", name, dryRun, maxDepth, onlyIn, "",
 		10018, 1, yes) // LegacyIAccessible.DoDefaultAction
+}
+
+// waitWindowGone watches whether the closed window itself disappears. The
+// handle is checked with IsWindow; when there is none, the title has to vanish
+// from the window list. Other changes in the window set are only reported as a
+// hint, never as success.
+func waitWindowGone(windowHandle uintptr, windowTitle string, root *wa.IUIAutomationElement,
+	walker *wa.IUIAutomationTreeWalker, titleBefore string) (bool, string) {
+	deadline := time.Now().Add(confirmationWait)
+	lower := strings.ToLower(strings.TrimSpace(windowTitle))
+	for {
+		gone := false
+		if windowHandle != 0 {
+			ok, _, _ := procIsWindow.Call(windowHandle)
+			gone = ok == 0
+		} else if lower != "" {
+			gone = true
+			scanWindows(root, walker, func(w winRef) bool {
+				if strings.ToLower(strings.TrimSpace(w.node.name)) == lower {
+					gone = false
+					return false
+				}
+				return true
+			})
+		}
+		_, title := windowSet(root, walker)
+		added, _ := difference(titleBefore, title)
+		hint := ""
+		if added != "" {
+			hint = ", new: " + added
+		}
+		if gone {
+			return true, "window gone: " + windowTitle + hint
+		}
+		if time.Now().After(deadline) {
+			return false, "window still there: " + windowTitle + hint
+		}
+		time.Sleep(confirmationStep)
+	}
 }

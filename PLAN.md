@@ -311,13 +311,14 @@ Folgen für den Umbau (umgesetzt am 10.11.2026):
     Terminal, ohne --yes.
   - Kontrolle nicht am Muster festmachen: erledigt, der Zustand wird typrichtig
     gelesen (chen-e6q), deshalb meldet der Legacy-Weg jetzt "off -> on".
-  - Grenze: Auswahl (SelectionItem) wirkt über die alte Schicht nicht.
-    DoDefaultAction auf einem Listeneintrag änderte nichts, und ein Versuch
-    über den Select-Eintrag der Schnittstelle (Index geraten) ebenfalls nicht;
-    der richtige Index ist nicht belegt. --select auf ein verdecktes Fenster
-    braucht deshalb weiter --yes. Ein Knopf dagegen, der nur im Fenster wirkt,
-    lässt sich nicht bestätigen und meldet ehrlich "not confirmed (legacy
-    layer, no readable state)".
+  - Auswahl läuft ebenfalls: die alte Schicht hat Select an erster Stelle der
+    Schnittstelle (Flag SELFLAG_TAKESELECTION = 2), DoDefaultAction an zweiter,
+    belegt im mingw-w64-Header uiautomationclient.h. Ein früherer Versuch mit
+    Index 2 traf SetValue und ließ chen abstürzen - geratene Indizes sind
+    tabu, der Header ist die Quelle. Belegt: dreimal "not selected ->
+    selected (legacy layer)", Vordergrund blieb das Terminal.
+  - Ein Knopf, der nur im Fenster wirkt, lässt sich nicht bestätigen und meldet
+    ehrlich "not confirmed (legacy layer, no readable state)".
   - Restrisiko unverändert: bei Menüs, Baumknoten und alten Anwendungen kann
     die alte Schicht Fokus brauchen; die Erfolgskontrolle bleibt Pflicht, --yes
     bleibt der Rückfall.

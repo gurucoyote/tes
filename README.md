@@ -254,8 +254,9 @@ Ablehnung: englischer Satz und Rückgabewert 3.
 
 Bleibt die Wirkung im Hintergrund aus, oder bietet das Element die alte Schicht
 nicht, führt der Weg nur mit Hochholen weiter und braucht --yes (Makro
-{yes:true}). Auswahl ist so ein Fall: auf einem Listeneintrag wirkt die alte
-Schicht nicht, --select holt dort also weiter das Fenster nach vorn.
+{yes:true}). Das gilt auch für Haken, Auswahl, Auf-/Zuklappen und Drücken -
+alle vier laufen über die alte Schicht im Hintergrund, solange das Element sie
+anbietet.
 --check NAME zeigt vorher Stufe und Entscheidung, ohne zu handeln.
 
 ## Sprache
