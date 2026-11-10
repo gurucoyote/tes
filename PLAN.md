@@ -522,6 +522,22 @@ Offene Entscheidungen für Martin:
   nur auf Wunsch?
 - Grundlinie je Dokument im Cache, oder ausdrücklich nur mit Pfadangabe?
 
+## Suchtiefe: ein Zweig beendete die ganze Ebene (Fehler, 10.11.2026)
+
+Beim Bauen des Tastaturwegs fiel auf, dass die Suche den Dokumentkoerper von
+Word nicht erreichte: --pick N --text zeigte "Document / Edit 1-Seiteninhalt",
+--check, --press und --type fanden es nicht, obwohl Elemente im Menueband
+gefunden wurden. Ursache war kein UIA-Problem, sondern die Abbruchbedingung im
+Baumlauf: stand ein Zweig an der Tiefengrenze, gab der Lauf "false" zurueck und
+der Aufrufer brach die ganze Ebene ab - und damit alles, was hinter dem ersten
+tiefen Zweig stand. Bei Word ist das Menueband so tief, dass der Dokumentteil
+dahinter nie besucht wurde.
+Behoben in findElementByNameFull (actions.go), findTextKind (attrs.go),
+findDialogLike (notifications.go) und dem Sammellauf des Dialogberichts
+(report.go): Tiefengrenze beendet nur den Zweig, Treffer beenden den Lauf.
+Belegt: Dokument4, 1-Seiteninhalt, id:Body und "Zoom 100 %" werden jetzt
+gefunden, vorher keines davon.
+
 ## Stufe 2 - Dialogbericht
 
 Ziel: ein Bericht je offenem Dialog, den ein Mensch oder ein Agent in zwei

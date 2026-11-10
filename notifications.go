@@ -211,7 +211,11 @@ func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	var matches *wa.IUIAutomationElement
 	var walk func(x *wa.IUIAutomationElement, depth int) bool
 	walk = func(x *wa.IUIAutomationElement, depth int) bool {
-		if depth > maxDepth || matches != nil {
+		// Too deep ends this branch only; siblings are still searched.
+		if depth > maxDepth {
+			return true
+		}
+		if matches != nil {
 			return false
 		}
 		child, err := walker.GetFirstChildElement(x)

@@ -309,8 +309,10 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	var list []item
 	var walk func(x *wa.IUIAutomationElement, depth int) bool
 	walk = func(x *wa.IUIAutomationElement, depth int) bool {
+		// A branch that is too deep must not end the whole level, or the report
+		// loses everything that stands behind it (fixed 10.11.2026).
 		if depth > maxDepth {
-			return false
+			return true
 		}
 		child, err := walker.GetFirstChildElement(x)
 		if err != nil || child == nil {

@@ -47,7 +47,12 @@ func findTextKind(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	var matches *wa.IUIAutomationElement
 	var walk func(x *wa.IUIAutomationElement, depth int) bool
 	walk = func(x *wa.IUIAutomationElement, depth int) bool {
-		if depth > maxDepth || matches != nil {
+		// Too deep ends this branch only; the search continues with the next
+		// sibling (see findElementByNameFull, fixed 10.11.2026).
+		if depth > maxDepth {
+			return true
+		}
+		if matches != nil {
 			return false
 		}
 		child, err := walker.GetFirstChildElement(x)

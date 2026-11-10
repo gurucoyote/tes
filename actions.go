@@ -254,7 +254,14 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 		}
 		var walk func(x *wa.IUIAutomationElement, depth int, path string) bool
 		walk = func(x *wa.IUIAutomationElement, depth int, path string) bool {
-			if depth > maxDepth || matches != nil {
+			// A branch that is too deep ends, but the search goes on with the
+			// next sibling. Returning false here used to abort the whole level,
+			// and one deep branch (Word's ribbon) hid everything behind it - the
+			// document body was never reached (found 10.11.2026).
+			if depth > maxDepth {
+				return true
+			}
+			if matches != nil {
 				return false
 			}
 			child, err := walker.GetFirstChildElement(x)
