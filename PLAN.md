@@ -445,6 +445,83 @@ Geplant: chen32.exe --shot [--in TITEL | --pick N] [--out PFAD] [--json]
 Damit gilt weiter: "Screenshots als Grundlage" bleibt draußen - das Bild ist
 Ergebnis einer Prüfung, nicht Eingabe einer Aktion.
 
+## Zwei Aufnahmen vergleichen (Diskussion, 10.11.2026, Ticket chen-tpt)
+
+Martin hält den Bildvergleich für wichtig, will ihn aber erst durchdenken. Das
+hier ist die Antwort auf die acht Fragen; gebaut wird nichts, bevor Martin
+entschieden hat. Offene Punkte tragen das Wort "unsicher".
+
+1) Was gilt als Unterschied?
+   Vorschlag: drei Stufen, in dieser Reihenfolge geprüft.
+   - Text: chen liest den Text über TextPattern (Word, Excel, WinForms) und
+     vergleicht ihn. Das ist der belastbarste Vergleich und braucht kein Bild.
+   - Fläche: nur wenn Text fehlt oder das Aussehen zählt (Layout, Grafik), wird
+     das Bild in Kacheln geteilt und je Kachel die Farbe verglichen.
+   - Pixel: einzelne Pixel sind als Maß zu empfindlich für Schriftglättung;
+     sie dienen nur der Kachelprüfung, nicht der Aussage.
+   Empfehlung: immer mit dem Textvergleich anfangen; das Bild beantwortet dann
+   die Frage "sieht es auch so aus", nicht "steht das Richtige drin".
+
+2) Wieviel Toleranz?
+   Vorschlag: je Kachel ein Schwellwert für die mittlere Farbabweichung
+   (Startwert 8 von 255, unsicher), Kacheln mit weniger als 1 % abweichenden
+   Pixeln fallen weg. Ausgeblendet werden dürfen nur Flächen, die chen selbst
+   als unruhig kennt: Cursor, blinkende Einfügemarke, Auswahlhervorhebung.
+   Unsicher: ob Schriftglättung bei anderer Bildschirmskalierung schon unter
+   dieser Schwelle bleibt.
+
+3) Wo liegt die Grundlinie, und wer erneuert sie?
+   Vorschlag: --shot --diff REFERENZ vergleicht gegen eine benannte Datei.
+   Zusätzlich ein fester Ablageort je Dokument: /root/.hermes/cache/shots/
+   mit Name aus Fenstertitel und Zustand, daneben eine JSON-Datei mit Maßen,
+   Zoom, Scrollposition und Zeitpunkt. Erneuert wird sie ausschließlich auf
+   ausdrücklichen Aufruf (--save-baseline), nie stillschweigend; sonst wäre der
+   Vergleich wertlos, weil er sich selbst bestätigt.
+
+4) Scrollposition, Zoom, Fenstergröße, Theme: normalisieren oder melden?
+   Vorschlag: melden, nicht normalisieren. Weichen Maße, Zoom oder Theme
+   zwischen Aufnahme und Grundlinie ab, ist das ein eigener Befund ("nicht
+   vergleichbar: Fenster 1295x767 gegen 1600x900"), und der Vergleich wird
+   nicht durchgeführt. Eine stille Normalisierung würde Unterschiede erfinden
+   oder verstecken.
+   Unsicher: wie chen den Zoom zuverlässig liest; bei Word und Excel gibt es
+   dafür Wege, bei WinForms nicht.
+
+5) Ausgabe: Prozentsatz, Bild mit Markierungen, oder Sätze je Region?
+   Vorschlag: Sätze je Region, weil Martin sie mit dem Screenreader liest. Ein
+   Prozentsatz allein sagt nichts über den Ort.
+   Beispiel:
+     vergleich: 3 Unterschiede, 1,4 % der Fläche
+     - Kopfzeile, oben links (x 0-400, y 40-90): Text geändert, "Rechnung 7"
+       statt "Rechnung 6"
+     - Feld Betrag, rechts (x 900-1295, y 300-340): Zahl geändert
+     - Fußzeile: unverändert
+   Das Bild mit eingezeichneten Rechtecken kann zusätzlich entstehen (--out),
+   ist aber Beiwerk; das gesprochene Ergebnis ist die Hauptsache.
+
+6) Lohnt OCR?
+   Vorschlag: nein, solange TextPattern liefert. OCR erst, wenn ein Fenster
+   weder Text noch ValuePattern anbietet (Bild-in-Bild, gescannte Seite). Dann
+   wäre OCR ein eigenes, schweres Werkzeug mit eigener Fehlerquote - und es
+   würde nie zur Steuerung dienen, nur zur Prüfung.
+
+7) Ist der Vergleich reproduzierbar, auch bei Office mit Grafikbeschleunigung?
+   Ungemessen. Der erste Schritt vor jedem Bau: fünf Aufnahmen desselben
+   unveränderten Fensters hintereinander, Größe und Kachelabweichung
+   protokolliert. Bleibt die Abweichung nicht null, taugt der Pixelvergleich
+   für Office nicht, und dann zählt nur der Textvergleich.
+   Unsicher: ob PrintWindow bei laufender Grafikbeschleunigung stabil bleibt.
+
+8) Grenze
+   Der Vergleich ist Prüfung, nie Steuerweg. Er liefert Befunde und Sätze, er
+   drückt nichts. Auch ein "unverändert" ist keine Erlaubnis, weiterzumachen.
+
+Offene Entscheidungen für Martin:
+- Reicht der Textvergleich als erster Schritt, und kommt das Bild erst danach?
+- Sollen Befunde als Sätze (Screenreader) die Vorgabe sein, das markierte Bild
+  nur auf Wunsch?
+- Grundlinie je Dokument im Cache, oder ausdrücklich nur mit Pfadangabe?
+
 ## Stufe 2 - Dialogbericht
 
 Ziel: ein Bericht je offenem Dialog, den ein Mensch oder ein Agent in zwei
