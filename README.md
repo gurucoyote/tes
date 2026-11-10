@@ -192,6 +192,16 @@ Hintergrundlauf vor einer Aktion prüfen kann, ob der Nutzer gerade woanders arb
 Der Weg über die UIA-Schnittstelle GetFocusedElement stürzt in der 32-Bit-Fassung mit
 einer Zugriffsverletzung ab; deshalb die Abfrage über Windows direkt.
 
+## attrs: Formatierung lesen
+
+    ./chen32.exe --attrs "attrs-word"        # Fenster mit markiertem Text
+    ./chen32.exe --attrs --pick 3 --json
+
+Ohne Auswahl wächst der Bereich auf die Zeile unter dem Cursor. In Word nimmt
+--attrs den Bereich mit dem meisten Text, also den Dokumentkörper, nicht das
+Suchfeld im Menüband (vorher kam dort ein leerer Bereich heraus). Eine gemischte
+Auswahl meldet sich als "mixed", nicht als eine Schrift.
+
 ## Dialogbericht: auch die alten Office-Dialoge
 
 Word und Excel zeichnen ihre klassischen Dialoge (Seite einrichten, Schriftart,
