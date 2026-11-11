@@ -59,6 +59,10 @@ type shotResult struct {
 	Colors    int    `json:"colors"`
 	Method    string `json:"method"`
 	Note      string `json:"note,omitempty"`
+	// BodyBox is where the document body sits inside the picture; empty when
+	// the window has no text element. The comparison uses it as the default
+	// cut: title bar and status bar differ for reasons that are not the content.
+	BodyBox [4]int `json:"bodyBox"`
 }
 
 // shotTarget finds the window to photograph: by number from the window list or
@@ -201,6 +205,7 @@ func takeShot(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		return shotResult{}, fmt.Errorf("%s: %w", header, err)
 	}
 	ok, colors := plausibleImage(img, 4)
+	bodyBox := documentBodyBox(elem, walker)
 	if out == "" {
 		name, _ := elem.Get_CurrentName()
 		out = shotDefaultPath(name)
@@ -218,7 +223,13 @@ func takeShot(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	}
 	res := shotResult{
 		Path: out, Width: img.Bounds().Dx(), Height: img.Bounds().Dy(),
-		Plausible: ok, Colors: colors, Method: "PrintWindow",
+		Plausible: ok, Colors: colors, Method: "PrintWindow", BodyBox: bodyBox,
+	}
+	// A small note beside the picture keeps what the picture cannot tell: its
+	// size and where the document body sat. A later comparison needs both, and
+	// the window may be gone by then.
+	if data, err := json.MarshalIndent(res, "", " "); err == nil {
+		os.WriteFile(out+".json", append(data, '\n'), 0o644)
 	}
 	if !ok {
 		res.Note = "picture looks blank or single-coloured; PrintWindow often fails on hardware-rendered surfaces"
@@ -231,6 +242,9 @@ func modeShot(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	title, out := "", ""
 	index := 0
 	jsonOut := false
+	diffRef, crop := "", ""
+	cropBody := false
+	tile, threshold := 16, 8.0
 	for i := 0; i < len(args); i++ {
 		switch {
 		case args[i] == "--json":
@@ -240,6 +254,22 @@ func modeShot(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 			i++
 		case args[i] == "--out" && i+1 < len(args):
 			out = args[i+1]
+			i++
+		case args[i] == "--diff" && i+1 < len(args):
+			diffRef = args[i+1]
+			i++
+		case args[i] == "--crop" && i+1 < len(args):
+			crop = args[i+1]
+			i++
+		case args[i] == "--crop-body":
+			cropBody = true
+		case args[i] == "--tile" && i+1 < len(args):
+			tile = intArg(args, i+1, 16)
+			i++
+		case args[i] == "--threshold" && i+1 < len(args):
+			if v, err := strconv.ParseFloat(args[i+1], 64); err == nil {
+				threshold = v
+			}
 			i++
 		case args[i] == "--pick" && i+1 < len(args):
 			n, err := strconv.Atoi(args[i+1])
@@ -276,4 +306,45 @@ func modeShot(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		return
 	}
 	fmt.Println("check: plausible - the picture carries content.")
+	if diffRef == "" {
+		return
+	}
+	box := [4]int{}
+	if cropBody {
+		box = res.BodyBox
+		if box == [4]int{} {
+			fmt.Println("note: no document body found, comparing the whole picture.")
+		}
+	} else if crop != "" {
+		n, err := parseCrop(crop)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "crop:", err)
+			os.Exit(2)
+		}
+		box = n
+	}
+	regions := reportPictureDiff(diffRef, res.Path, box, pictureBox(diffRef), tile, threshold)
+	if regions > 0 {
+		os.Exit(1)
+	}
+	if regions < 0 {
+		os.Exit(2)
+	}
+}
+
+// parseCrop reads x,y,width,height from the command line.
+func parseCrop(text string) ([4]int, error) {
+	var out [4]int
+	parts := strings.Split(text, ",")
+	if len(parts) != 4 {
+		return out, fmt.Errorf("expected x,y,width,height, got %q", text)
+	}
+	for i, p := range parts {
+		v, err := strconv.Atoi(strings.TrimSpace(p))
+		if err != nil {
+			return out, fmt.Errorf("not a number: %q", p)
+		}
+		out[i] = v
+	}
+	return out, nil
 }

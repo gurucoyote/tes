@@ -237,6 +237,35 @@ Grenze: Absätze werden über ihre Nummer zugeordnet. Wird oben ein Absatz
 eingefügt, verschiebt sich alles, und der Bericht zeigt viele Unterschiede. Für
 den Umbau auf Vorlagen passt das, weil dort die Zahl der Absätze gleich bleibt.
 
+## shot: Aufnahme und Vergleich zweier Stände
+
+    ./chen32.exe --shot --in "alt.rtf" --out alt.png
+    ./chen32.exe --shot --in "neu.rtf" --diff alt.png --crop-body
+
+Die Aufnahme schreibt neben das Bild eine kleine Notiz (alt.png.json) mit Größe
+und der Lage des Dokumentkörpers im Bild. Der Vergleich braucht beides, und das
+Fenster ist später vielleicht nicht mehr da.
+
+--diff REFERENZ vergleicht die neue Aufnahme mit einer älteren und nennt je
+geändertem Bereich einen Satz:
+
+    vergleich: 1 Regionen geaendert, 3.6 Prozent der Flaeche.
+    - Region 1, unten in der Mitte (im Ausschnitt x 240 bis 336, y 304 bis 440,
+      96 mal 136 Pixel).
+
+Schalter: --crop-body schneidet beide Bilder auf den Dokumentkörper (in Word das
+Element mit der Kennung Body, sonst der größte Textbereich), --crop x,y,w,h
+schneidet auf ein eigenes Rechteck in Bildkoordinaten, --tile 16 die Kachelgröße,
+--threshold 8 die Schwelle der mittleren Farbabweichung (0 bis 255).
+
+Rückgabewerte: 0 gleich, 1 Unterschiede gefunden, 2 nicht vergleichbar (etwa
+verschiedene Bildgrößen nach dem Schnitt), 3 Aufnahme gescheitert.
+
+Grenzen, gemessen 11.11.2026: verglichen wird nur, was im Fenster sichtbar ist;
+ein geänderter Absatz unterhalb der Seitenkante erscheint nicht. Fenster mit
+gleichem Zoom und ohne Markierung sind Voraussetzung, und den Zoom stellt der
+Aufrufer, nicht chen.
+
 ## attrs: Formatierung lesen
 
     ./chen32.exe --attrs "attrs-word"        # Fenster mit markiertem Text
