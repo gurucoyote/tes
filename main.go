@@ -621,6 +621,33 @@ func main() {
 		}
 		modeAttrs(root, walker, title, index, jsonOut)
 		return
+	case "--formats", "--dump-attributes":
+		// Same argument shape as --attrs: a window title, --pick N, --json.
+		formats := args[0] == "--formats"
+		title, index, jsonOut, paragraph := "", 0, false, 1
+		for i := 1; i < len(args); i++ {
+			switch {
+			case args[i] == "--json":
+				jsonOut = true
+			case args[i] == "--para" && i+1 < len(args):
+				paragraph = intArg(args, i+1, 1)
+				i++
+			case args[i] == "--pick" && i+1 < len(args):
+				index = intArg(args, i+1, 0)
+				i++
+			case strings.HasPrefix(args[i], "--"):
+				fmt.Fprintf(os.Stderr, "unknown option: %s\n", args[i])
+				os.Exit(2)
+			default:
+				title = args[i]
+			}
+		}
+		if formats {
+			modeFormats(root, walker, title, index, jsonOut)
+		} else {
+			modeDumpAttributes(root, walker, title, index, paragraph)
+		}
+		return
 	case "--macro", "--makro":
 		if len(args) < 2 {
 			fmt.Println("usage: chen32.exe --macro script.js")

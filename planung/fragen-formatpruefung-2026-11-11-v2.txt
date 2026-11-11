@@ -1,0 +1,66 @@
+Fragen zur Formatprüfung, Runde 2
+Stand: 11.11.2026, für Martin
+Deine Antworten aus Runde 1 sind eingearbeitet: Prüfung auf Zuruf, Formatierung vor Bild, Textgleichheit ist
+kein Ziel.
+
+So funktioniert die Datei
+Nach jeder Frage steht meine Empfehlung.
+Schreib hinter "Antwort:" ein ja, ein nein oder deinen eigenen Satz.
+Bleibt die Zeile leer, gilt meine Empfehlung.
+
+Frage 1, was "Formatierung" umfasst
+Welche Werte soll die Prüfung vergleichen?
+Zur Wahl stehen: Schriftart, Größe, fett, kursiv, unterstrichen, Farbe, Ausrichtung, Einzug, Abstand vor und
+nach dem Absatz, Zeilenabstand, Rahmen, Nummerierung, Name der Formatvorlage.
+Meine Empfehlung: alle genannten, der Name der Vorlage an letzter Stelle, weil er beim Umbau das eigentliche
+Ziel ist.
+Antwort:ja
+
+Frage 2, wie zwei Stellen einander zugeordnet werden
+Wenn zwei Dokumente verschiedenen Text haben, wie findet chen die Stellen, die verglichen werden sollen?
+Meine Empfehlung: gar nicht selbst. Der Aufrufer benennt sie, etwa "alle Absätze mit der Vorlage Überschrift
+1" oder "der Bereich ab Absatz 12".
+Antwort:ja
+
+Frage 3, woran eine Überschrift erkannt wird
+Woran erkennt chen, dass ein Absatz eine Überschrift ist?
+Meine Empfehlung: zuerst am Namen der Formatvorlage. Ist keiner gesetzt, an Schriftgröße und Fettdruck als
+Notlösung, und das wird im Befund als unsicher markiert.
+Antwort: auf die gleiche weise, wie Tools wie anydoc etc dies bei gescannten pdfs etc erkennen, bzw wie ein mensch das entscheiden würde (groß, evtl fett, meist eine zeile, kein Fließtext)
+
+Frage 4, zwei Fenster oder ein Fenster
+Für den Vergleich zweier Stände: zwei Word-Fenster nebeneinander, oder ein Fenster, in dem nacheinander
+geladen wird?
+Meine Empfehlung: zwei Fenster, weil man dann in einem Durchgang beide lesen kann, ohne hin und her zu
+schalten.
+Antwort: ist das für das tool von Relevanz? ich denke, es arbeitet die schritte eh squentiell ab, da genügt auch 1 fenster. lasse mich aber auch anders überzeugen, wenn es guten grund gibt ausser dem visuellen (den weder Agent noch ich haben oder brachen)
+
+Frage 5, "gleich formatiert" als eigene Prüfung
+"Alle Überschriften gleich formatiert" ist keine Frage an ein Vorher und Nachher, sondern an die Gleichheit
+untereinander. Soll das eine eigene Prüfung werden, getrennt vom Vorher-Nachher-Vergleich?
+Meine Empfehlung: ja, eigene Prüfung. Sonst baut man zwei verschiedene Fragen in einen Befehl.
+Antwort: das ist etwas, dass der aufrufer macht. fordert liste der fomatierungen alle Überschriften an, prüft dann auf Gleichheit. nix, was das tool können muss
+
+Frage 6, die Form des Befunds
+Wie soll der Befund klingen: ein Satz je abweichender Stelle mit den Werten vorher und nachher, oder eine
+Tabelle?
+Meine Empfehlung: ein Satz je Stelle, laut lesbar, etwa "Absatz 12: Schriftgröße 12 auf 11 geändert,
+Ausrichtung links auf zentriert".
+Antwort:ja
+
+Frage 7, gespeicherte Grundlinie
+Soll man die Formatwerte eines Standes als Datei ablegen können, damit man später ohne das alte Fenster
+vergleichen kann?
+Meine Empfehlung: ja, als einfache Textdatei neben dem Dokument, erneuert nur auf ausdrücklichen Aufruf.
+Antwort:ja
+
+Frage 8, der Bildvergleich im Aufgabenbezug
+Soll der Bildvergleich einen Ausschnitt aus der Aufgabe bekommen können, also ein Rechteck oder eine
+Elementliste, statt immer das ganze Fenster?
+Meine Empfehlung: ja, und ohne Angabe das Rechteck des Dokumentkörpers.
+Antwort:ja
+
+Frage 9, was zuerst gebaut wird
+Mit den Formatwerten anfangen, also dem eigenen Kommando --formats?
+Meine Empfehlung: ja, und zwar zuerst die Machbarkeit in Word messen, bevor gebaut wird.
+Antwort:ja

@@ -192,6 +192,29 @@ Hintergrundlauf vor einer Aktion prüfen kann, ob der Nutzer gerade woanders arb
 Der Weg über die UIA-Schnittstelle GetFocusedElement stürzt in der 32-Bit-Fassung mit
 einer Zugriffsverletzung ab; deshalb die Abfrage über Windows direkt.
 
+## formats: Formatwerte je Absatz
+
+    ./chen32.exe --formats "stylprobe"          # Absatzliste mit Werten
+    ./chen32.exe --formats --pick 8 --json
+    ./chen32.exe --dump-attributes --pick 8 --para 3   # Diagnose
+
+Je Absatz: Textanfang, Lage [links,oben BreitexHöhe], Schrift, Größe, fett,
+kursiv, unterstrichen, Name der Formatvorlage, Zeilenabstand.
+
+Was Word über TextPattern hergibt (gemessen 11.11.2026):
+- Schrift, Größe, Fett, Kursiv, Unterstreichen, Durchstreichen, Farben
+- Name der Formatvorlage (Attribut 40033, z. B. "Überschrift 1")
+- Zeilenabstand als Text (40040, z. B. "Einfach")
+- Lage jeder Zeile über GetBoundingRectangles, je Rechteck links, oben, Breite, Höhe
+
+Was Word nicht hergibt: Ausrichtung, Einzug und Absatzabstände als Attribut.
+Sie sind bei links, zentriert und rechts gesetzten Absätzen identisch. Sie sind
+aber an der Lage ablesbar: ein zentrierter Absatz beginnt weiter rechts, ein um
+einen Zoll eingerückter Absatz genau 96 Pixel weiter rechts als der Fließtext.
+
+Die Zahlen sind der Befund, das Urteil nicht: ob zwei Absätze gleich formatiert
+sein sollen, entscheidet der Aufrufer (entschieden 11.11.2026).
+
 ## attrs: Formatierung lesen
 
     ./chen32.exe --attrs "attrs-word"        # Fenster mit markiertem Text
