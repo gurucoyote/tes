@@ -614,6 +614,25 @@ Zoom nicht von selbst einstellen (gemessen 11.11.2026, 0:40)
   (Agent oder Martin von Hand), chen macht nur die Aufnahme. Oder es wird
   seitenweise verglichen, mit dem, was im Fenster steht.
 
+Machbarkeit gemessen (11.11.2026, umgesetzt in formats.go)
+- --formats listet jeden Absatz mit Textanfang, Lage, Schrift, Groesse, fett,
+  kursiv, unterstrichen, Zeilenabstand und dem Namen der Formatvorlage.
+- Der Vorlagenname ist da: Attribut 40033 liefert "Ueberschrift 1",
+  "Ueberschrift 2", "Standard" (gemessen an einem Dokument mit echten
+  Vorlagen). Attribut 40034 ist die numerische Kennung.
+- Zeilenabstand kommt als Text (40040, "Einfach").
+- Ausrichtung, Einzug und Absatzabstaende gibt Word NICHT als Attribut: bei
+  links, zentriert und rechts gesetzten Absaetzen sind die Werte identisch.
+  Sie sind aber an der Lage ablesbar, denn GetBoundingRectangles liefert je
+  Zeile links, oben, Breite, Hoehe (nicht rechts/unten - der erste Versuch
+  rechnete falsch und ergab negative Breiten). Gemessen: Fliesstext beginnt bei
+  x=318, zentriert bei 575, rechtsbuendig bei 795, ein Zoll Einzug bei 414
+  (also genau 96 Pixel mehr), Absatzabstand sichtbar im Sprung von y=349 auf
+  384.
+- --dump-attributes --para N fragt alle Kennungen 40001 bis 40040 ab und zeigt,
+  welche Word beantwortet. Das ist der Weg, weitere Werte zu finden statt zu
+  raten.
+
 Antworten Martins (11.11.2026, Datei planung/fragen-formatpruefung-2026-11-11.txt)
 - Ziel ist eine Design-Entscheidung, nicht Gleichheit der Darstellung. Zwei zu
   vergleichende Dokumente duerfen verschiedenen Text enthalten. Ein Textvergleich
