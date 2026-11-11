@@ -604,6 +604,21 @@ Schritt" muss also festlegen, was sichtbar ist: gleicher Zoom, gleiche
 Scrollposition, oder ein Durchgang Seite fuer Seite. Sonst meldet er "keine
 Unterschiede", obwohl sich die halbe Seite geaendert hat.
 
+Umgesetzt (11.11.2026): --shot --diff
+- Der Vergleich sitzt jetzt in chen (shotdiff.go), der Python-Prototyp ist
+  geloescht: zwei Fassungen derselben Regel laufen sonst auseinander.
+- Jede Aufnahme schreibt eine Notiz neben das Bild (Groesse, Lage des
+  Dokumentkoerpers). Ohne sie waere ein spaeterer Vergleich blind, weil das
+  Fenster dann meist geschlossen ist.
+- Geschnitten wird auf den Dokumentkoerper: in Word das Element mit der Kennung
+  "Body" (das Eltern-Element traegt denselben Text, ist aber 1263x552 statt
+  816x440 und damit zu gross), sonst der groesste Textbereich.
+- Gemessen: dasselbe Fenster gegen sich selbst ergibt "keine Unterschiede";
+  zwei Staende mit einer geaenderten Stelle ergeben eine Region mit 3,6 Prozent
+  der Flaeche, oben beginnend bei y=304. Rueckgabewerte 0 gleich, 1 anders,
+  2 nicht vergleichbar, 3 Aufnahme gescheitert.
+- Grenze bleibt: nur das Sichtbare wird verglichen.
+
 Zoom nicht von selbst einstellen (gemessen 11.11.2026, 0:40)
 - Der Zoom-Dialog von Word ist lesbar ("Ganze Seite" als RadioButton), aber
   chen bekommt ihn nicht bedient: --select auf den RadioButton scheitert mit
