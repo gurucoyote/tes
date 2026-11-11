@@ -1,0 +1,71 @@
+Fragen zur Formatprüfung und zum Bildvergleich
+Stand: 11.11.2026, für Martin
+Zuhause: /root/esar/tools/go/chen, PLAN.md, Abschnitt Bildvergleich
+
+So funktioniert die Datei
+Nach jeder Frage steht meine Empfehlung.
+Schreib hinter "Antwort:" ein ja, ein nein oder deinen eigenen Satz.
+Bleibt die Zeile leer, gilt meine Empfehlung.
+Am Ende speichern, dann lese ich die Datei und arbeite die Antworten ein.
+
+Frage 1, das Ziel des Checks
+Soll der Prüfschritt beweisen, dass sich nichts geändert hat, oder dass sich nur das geändert hat, was du
+ändern wolltest?
+Meine Empfehlung: nur das Gewollte. Sonst schlägt jeder richtige Schritt Alarm.
+Antwort:
+ja
+Frage 2, wer das Urteil fällt
+Entscheidet chen, ob ein Unterschied in Ordnung ist, oder liefert chen nur den Befund und der Agent urteilt?
+Meine Empfehlung: chen liefert, der Agent urteilt.
+Antwort:ja
+
+Frage 3, die Vergleichsgrundlage
+Verglichen wird gegen den Schritt davor, oder gegen einen freigegebenen Soll-Stand?
+Meine Empfehlung: gegen den Schritt davor. Einen Soll-Stand gibt es beim Umbau nicht.
+Antwort:ja
+
+Frage 4, die Reihenfolge der Quellen
+Erst der Text, dann die Formatwerte je Absatz, dann das Bild?
+Meine Empfehlung: ja, in dieser Reihenfolge, und der erste Befund entscheidet.
+Antwort:der text sollte evtl sogar ein anderer sein, je nach aufgabe. das ziel ist ja eine design Entscheidung, nicht equivalenz der Darstellung, also setzt es bei text-Formatierung, dann bild ein
+
+Frage 5, die erlaubten Änderungen
+Sagt der Schritt vorher an, was sich ändern darf, und ist alles andere ein Befund?
+Meine Empfehlung: ja, Ansage vor dem Schritt.
+Antwort:ja
+
+Frage 6, der Ausschnitt
+Wie kommt die Seite ins Bild: zoomst und scrollst du von Hand, oder läuft ein Durchgang Seite für Seite?
+Meine Empfehlung: Seite für Seite, oben beginnen, 100 Prozent Zoom, dann eine Seite weiter.
+Antwort:ja, es sei denn die aufgabe ist anders gestellt ("stelle sicher, dass für überschrifgen die gleiche Formatierung verwendet wird -> ganze seite macht hier keinen sinn)
+
+Frage 7, der Prüfrhythmus
+Prüfen nach jedem Schritt oder nur auf Zuruf?
+Meine Empfehlung: nach jedem Schritt.
+Antwort: prüfen auf zuruf. dies ist ein review step ähnliche inem codereview, evtl gibt es zwischen schritte, die falsch aussehen müssen...
+
+Frage 8, der Abbruch
+Beim ersten Befund stehen bleiben oder weiterlaufen und alles sammeln?
+Meine Empfehlung: stehen bleiben. Nach einem offenen Befund ist die Grundlinie für den nächsten Schritt
+verdorben.
+Antwort: siehe vorherige frage, das hängt von der aufgabe ab. aber ja, stehen bleiben und berichten ist vermutlich immer gut
+
+Frage 9, der Textvergleich
+Sollen Leerzeichen, Zeilenumbrüche und Anführungszeichen gefaltet werden, oder Zeichen für Zeichen?
+Meine Empfehlung: Leerraum falten, Zeichen sonst exakt vergleichen.
+Antwort: nochmal, es geht nicht um text Gleichheit. es kann gut sein dass zwei zu vergleichende dilkumente unterschiedlichen text enthalten.
+
+Frage 10, wo der Befund landet
+Soll jede Prüfung eine Zeile ins Akt-Protokoll schreiben, damit man später nachlesen kann, was geprüft wurde?
+Meine Empfehlung: ja, eine Zeile je Prüfung.
+Antwort: ja
+
+Frage 11, der Ort der Werkzeuge
+Formatwerte je Absatz als eigenes Kommando --formats, oder als Teil von --report?
+Meine Empfehlung: eigenes Kommando, weil --report schon viel trägt.
+Antwort:ja
+
+Frage 12, die Reihenfolge des Bauens
+Zuerst die Formatwerte je Absatz, oder zuerst der Bildvergleich?
+Meine Empfehlung: Formatwerte zuerst, weil sie deine Frage beim Styles-Umbau direkter beantworten.
+Antwort:ja

@@ -614,6 +614,25 @@ Zoom nicht von selbst einstellen (gemessen 11.11.2026, 0:40)
   (Agent oder Martin von Hand), chen macht nur die Aufnahme. Oder es wird
   seitenweise verglichen, mit dem, was im Fenster steht.
 
+Antworten Martins (11.11.2026, Datei planung/fragen-formatpruefung-2026-11-11.txt)
+- Ziel ist eine Design-Entscheidung, nicht Gleichheit der Darstellung. Zwei zu
+  vergleichende Dokumente duerfen verschiedenen Text enthalten. Ein Textvergleich
+  ist deshalb kein fester Teil des Verfahrens, sondern nur dann noetig, wenn die
+  Aufgabe ihn verlangt.
+- Reihenfolge der Quellen: Formatierung zuerst, dann das Bild. Der Text tritt
+  zurueck und wird je Aufgabe entschieden.
+- Geprueft wird auf Zuruf, nicht nach jedem Schritt. Das ist ein Review wie ein
+  Codereview; es gibt Zwischenschritte, die zwischendurch falsch aussehen
+  muessen. Bei einem Befund: stehen bleiben und berichten.
+- Der Ausschnitt richtet sich nach der Aufgabe. "Alle Ueberschriften gleich
+  formatiert" ist keine Frage an ein Seitenbild, "sieht die Seite aus wie vorher"
+  schon. Die Entscheidung darueber faellt der Aufrufer, nicht chen.
+- Erlaubte Aenderungen werden vorher angesagt, alles andere ist ein Befund.
+- Eigenes Kommando --formats fuer die Formatwerte je Absatz, nicht in --report.
+- Reihenfolge des Bauens: erst die Formatwerte, dann der Bildvergleich.
+Damit ist der Vergleich ausdruecklich eine Pruefung zweier Staende zu einem
+gewaehlten Zeitpunkt, kein Waechter, der bei jedem Schritt mitlaeuft.
+
 Empfehlung fuer den naechsten Bau (11.11.2026, noch nicht entschieden)
 1. Bildvergleich in chen: --shot --diff REFERENZ [--crop x,y,w,h] mit dem
    Prototyp scripts/shot-diff.py als Vorlage (Kacheln, Schwelle, ein Satz je
