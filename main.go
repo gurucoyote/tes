@@ -625,10 +625,17 @@ func main() {
 		// Same argument shape as --attrs: a window title, --pick N, --json.
 		formats := args[0] == "--formats"
 		title, index, jsonOut, paragraph := "", 0, false, 1
+		savePath, againstPath := "", ""
 		for i := 1; i < len(args); i++ {
 			switch {
 			case args[i] == "--json":
 				jsonOut = true
+			case args[i] == "--save" && i+1 < len(args):
+				savePath = args[i+1]
+				i++
+			case args[i] == "--against" && i+1 < len(args):
+				againstPath = args[i+1]
+				i++
 			case args[i] == "--para" && i+1 < len(args):
 				paragraph = intArg(args, i+1, 1)
 				i++
@@ -643,7 +650,7 @@ func main() {
 			}
 		}
 		if formats {
-			modeFormats(root, walker, title, index, jsonOut)
+			modeFormats(root, walker, title, index, jsonOut, savePath, againstPath)
 		} else {
 			modeDumpAttributes(root, walker, title, index, paragraph)
 		}

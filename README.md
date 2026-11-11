@@ -215,6 +215,28 @@ einen Zoll eingerückter Absatz genau 96 Pixel weiter rechts als der Fließtext.
 Die Zahlen sind der Befund, das Urteil nicht: ob zwei Absätze gleich formatiert
 sein sollen, entscheidet der Aufrufer (entschieden 11.11.2026).
 
+### Grundlinie: einen Stand festhalten und gegen ihn vergleichen
+
+    ./chen32.exe --formats "alt.rtf" --save alt-format.json
+    ./chen32.exe --formats "neu.rtf" --against alt-format.json
+
+--save schreibt die Absatzliste in eine Datei, und zwar nur auf ausdrücklichen
+Aufruf: eine Grundlinie, die sich selbst erneuert, taugt nicht als Bezug.
+--against liest die Datei und nennt je Absatz, was anders ist: Formatwerte,
+Lage und Text getrennt, weil ein anderer Text kein Formatbefund ist.
+
+Ausgabe in Sätzen, ein Absatz je Zeile, am Ende eine Summe:
+
+    Absatz 3 ("Ein Unterabschnitt"): style "Überschrift 2" auf "Standard".
+    Absatz 4: size "12.0 pt" auf "14.0 pt".
+    vergleich gegen alt-format.json (gespeichert 2026-11-11 01:45:38):
+    3 Absätze mit anderen Formatwerten, 2 mit anderem Text, 3 mit anderer Lage,
+    0 fehlend, 0 neu.
+
+Grenze: Absätze werden über ihre Nummer zugeordnet. Wird oben ein Absatz
+eingefügt, verschiebt sich alles, und der Bericht zeigt viele Unterschiede. Für
+den Umbau auf Vorlagen passt das, weil dort die Zahl der Absätze gleich bleibt.
+
 ## attrs: Formatierung lesen
 
     ./chen32.exe --attrs "attrs-word"        # Fenster mit markiertem Text

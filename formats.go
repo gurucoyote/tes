@@ -16,13 +16,127 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/go-ole/go-ole"
 	wa "github.com/hnakamur/w32uiautomation"
 )
+
+// paraInfo is one paragraph as chen reads it: text start, formatting and
+// geometry. It is also the shape of the baseline file.
+type paraInfo struct {
+	Number int               `json:"number"`
+	Text   string            `json:"text"`
+	Format map[string]string `json:"format"`
+	Box    [4]int            `json:"box"`
+}
+
+// baseline is one saved state of a document.
+type baseline struct {
+	Window     string     `json:"window"`
+	Saved      string     `json:"saved"`
+	Paragraphs []paraInfo `json:"paragraphs"`
+}
+
+// formatOrder keeps the report in a fixed, readable order instead of map order.
+var formatOrder = []string{"style", "font", "size", "weight", "italic",
+	"underline", "strikethrough", "lineSpacing"}
+
+// saveBaseline writes the paragraphs to a file. Only on an explicit call: a
+// baseline that renews itself cannot serve as a reference.
+func saveBaseline(path string, header string, paras []paraInfo) error {
+	b := baseline{Window: header, Saved: time.Now().Format("2006-01-02 15:04:05"), Paragraphs: paras}
+	data, err := json.MarshalIndent(b, "", " ")
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
+	return os.WriteFile(path, data, 0o644)
+}
+
+// compareBaseline names what differs from a saved state, paragraph by
+// paragraph. It reports, it does not judge: whether a difference is wanted is
+// the caller's question (decided 11.11.2026).
+func compareBaseline(path string, paras []paraInfo) error {
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var old baseline
+	if err := json.Unmarshal(raw, &old); err != nil {
+		return err
+	}
+	before := map[int]paraInfo{}
+	for _, p := range old.Paragraphs {
+		before[p.Number] = p
+	}
+	after := map[int]paraInfo{}
+	for _, p := range paras {
+		after[p.Number] = p
+	}
+
+	changedFormat, changedText, changedBox, missing, added := 0, 0, 0, 0, 0
+	numbers := make([]int, 0, len(after))
+	for n := range after {
+		numbers = append(numbers, n)
+	}
+	numsOld := make([]int, 0, len(before))
+	for n := range before {
+		numsOld = append(numsOld, n)
+	}
+	// Every paragraph number once: a plain concatenation printed each of them
+	// twice and doubled the counts (measured 11.11.2026).
+	all := append(append([]int{}, numsOld...), numbers...)
+	sort.Ints(all)
+
+	seen := map[int]bool{}
+	for _, n := range all {
+		if seen[n] {
+			continue
+		}
+		seen[n] = true
+		b, hadBefore := before[n]
+		a, hasNow := after[n]
+		switch {
+		case hadBefore && !hasNow:
+			missing++
+			fmt.Printf("Absatz %d fehlt jetzt: %q\n", n, b.Text)
+			continue
+		case !hadBefore && hasNow:
+			added++
+			fmt.Printf("Absatz %d ist neu: %q\n", n, a.Text)
+			continue
+		}
+		var parts []string
+		for _, key := range formatOrder {
+			if b.Format[key] != a.Format[key] {
+				parts = append(parts, fmt.Sprintf("%s %q auf %q", key, b.Format[key], a.Format[key]))
+			}
+		}
+		if len(parts) > 0 {
+			changedFormat++
+			fmt.Printf("Absatz %d (%q): %s.\n", n, a.Text, strings.Join(parts, ", "))
+		}
+		if b.Text != a.Text {
+			changedText++
+			fmt.Printf("Absatz %d: anderer Text, das ist kein Formatbefund (%q auf %q).\n", n, b.Text, a.Text)
+		}
+		if b.Box != a.Box {
+			changedBox++
+			fmt.Printf("Absatz %d: andere Lage, vorher [%d,%d %dx%d], jetzt [%d,%d %dx%d].\n", n,
+				b.Box[0], b.Box[1], b.Box[2]-b.Box[0], b.Box[3]-b.Box[1],
+				a.Box[0], a.Box[1], a.Box[2]-a.Box[0], a.Box[3]-a.Box[1])
+		}
+	}
+	fmt.Printf("vergleich gegen %s (gespeichert %s): %d Absätze mit anderen Formatwerten, "+
+		"%d mit anderem Text, %d mit anderer Lage, %d fehlend, %d neu.\n",
+		path, old.Saved, changedFormat, changedText, changedBox, missing, added)
+	return nil
+}
 
 const (
 	textUnitParagraph = 4
@@ -160,7 +274,7 @@ func paragraphFormat(r *ole.IUnknown) map[string]string {
 
 // modeFormats lists every paragraph with its formatting.
 func modeFormats(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	title string, index int, jsonOut bool) {
+	title string, index int, jsonOut bool, savePath string, againstPath string) {
 	kind, header := findTargetWindow(root, walker, title, index)
 	if kind == nil {
 		fmt.Println("no element found. Use --pick or give a title.")
@@ -175,13 +289,7 @@ func modeFormats(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	}
 	defer doc.Release()
 
-	type para struct {
-		Number int               `json:"number"`
-		Text   string            `json:"text"`
-		Format map[string]string `json:"format"`
-		Box    [4]int            `json:"box"`
-	}
-	var paras []para
+	var paras []paraInfo
 
 	cur := rangeClone(doc)
 	if cur == nil {
@@ -211,7 +319,7 @@ func modeFormats(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		if l, t, r, b, ok := rangeBox(one); ok {
 			box = [4]int{int(l), int(t), int(r), int(b)}
 		}
-		paras = append(paras, para{Number: i, Text: paragraphText(txt), Format: paragraphFormat(one), Box: box})
+		paras = append(paras, paraInfo{Number: i, Text: paragraphText(txt), Format: paragraphFormat(one), Box: box})
 		one.Release()
 		moved := rangeMove(cur, textUnitParagraph, 1)
 		if moved < 1 {
@@ -219,6 +327,20 @@ func modeFormats(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		}
 	}
 
+	if savePath != "" {
+		if err := saveBaseline(savePath, header, paras); err != nil {
+			fmt.Println("cannot write the baseline:", err)
+			return
+		}
+		fmt.Printf("baseline saved: %s (%d paragraphs)\n", savePath, len(paras))
+		return
+	}
+	if againstPath != "" {
+		if err := compareBaseline(againstPath, paras); err != nil {
+			fmt.Println("cannot compare with the baseline:", err)
+		}
+		return
+	}
 	if jsonOut {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetEscapeHTML(false)
