@@ -45,20 +45,23 @@ to a reader call, not inside one.`,
   chen gui probe.js &   # then: chen read "Probe"`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
-			return runGUIScript(args[0])
+			return runGUIScript(args[0], guiResultPath)
 		},
 	}
+	cmd.Flags().StringVar(&guiResultPath, "result", "", "write the values as JSON to this file at close")
 	return cmd
 }
 
-func runGUIScript(path string) error {
+var guiResultPath string
+
+func runGUIScript(path, resultPath string) error {
 	src, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("read script: %w", err)
 	}
 
 	vm := goja.New()
-	state := &guiState{vm: vm}
+	state := &guiState{vm: vm, resultPath: resultPath}
 	registerGUIAPI(vm, state)
 
 	vm.Set("close", func(goja.FunctionCall) goja.Value {
@@ -75,6 +78,23 @@ func runGUIScript(path string) error {
 			parts = append(parts, a.Export())
 		}
 		fmt.Fprintln(os.Stdout, parts...)
+		return goja.Undefined()
+	})
+
+	vm.Set("value", func(call goja.FunctionCall) goja.Value {
+		name := call.Argument(0).String()
+		if v, ok := state.valueOf(name); ok {
+			return vm.ToValue(v)
+		}
+		return goja.Undefined()
+	})
+
+	vm.Set("values", func(goja.FunctionCall) goja.Value {
+		return vm.ToValue(state.valueMap())
+	})
+
+	vm.Set("setResult", func(call goja.FunctionCall) goja.Value {
+		state.result = call.Argument(0)
 		return goja.Undefined()
 	})
 

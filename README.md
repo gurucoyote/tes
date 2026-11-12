@@ -122,6 +122,24 @@ Ereignisse: onClick, onTextChanged, onChecked, onSelected. Hilfen: `log(...)`
 schreibt auf stdout, `close()` schließt das Fenster, `messageBox(text, title?)`
 zeigt eine native Meldung.
 
+## Werte zurück ans Skript
+
+Jedes Element mit `name` meldet seinen Wert zurück, und beim Schließen kommt ein
+JSON heraus. Im Skript: `value("pfad")` liest den aktuellen Wert,
+`values()` alle benannten auf einmal, `setResult(x)` setzt die eigene Antwort.
+Ein Ereignis bekommt den Wert seines Elements als Argument:
+
+  lineEdit({name: "pfad", text: "C:\\Temp", onTextChanged: (v) => log("neu: " + v)})
+
+Am Ende des Laufs schreibt chen eine Zeile und, mit `--result`, eine Datei:
+
+  chen-gui-result {"values":{"pfad":"C:\\Temp","groesse":{"index":1,"text":"mittel"}},"result":{"knopf":"OK"}}
+
+Werte: Textfelder ihren Text, checkBox true/false, comboBox und listBox
+`{index, text}`, table `{row, cells}`. Der Abzug passiert im Closing-Handler:
+nach dem Schließen sind die Steuerelemente weg und antworten leer (gemessen
+12.11.2026 - Text "", checked false, Index 0).
+
 Drei Dinge, die man wissen muss:
 
 - Blockierend: das Fenster hält den Prozess, bis es geschlossen wird. Also im

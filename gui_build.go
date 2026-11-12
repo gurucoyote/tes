@@ -7,6 +7,7 @@ package main
 // and NVDA reads the same roles it reads in Office or Explorer.
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 
@@ -29,6 +30,46 @@ type guiState struct {
 	root *guiSpec
 	mw   *walk.MainWindow
 	vm   *goja.Runtime
+
+	// getters read the current value of every named element. They are filled
+	// while the window is built, because the widget pointers only exist then.
+	getters map[string]func() any
+
+	// result is what the script handed back with setResult(...). undefined
+	// means the script left no answer, which is not an error.
+	result goja.Value
+
+	// resultPath is where the JSON goes at close; empty keeps it on stdout.
+	resultPath string
+
+	// snapshot holds the values taken while the window still existed. After
+	// Close() the widgets are disposed and answer empty, so the values have to
+	// be read in the closing handler (measured 12.11.2026: text "", checked
+	// false, index 0 instead of what the user had entered).
+	snapshot map[string]any
+}
+
+// valueOf returns the current value of a named element.
+func (s *guiState) valueOf(name string) (any, bool) {
+	if s.getters == nil {
+		return nil, false
+	}
+	get, ok := s.getters[name]
+	if !ok {
+		return nil, false
+	}
+	return get(), true
+}
+
+// valueMap collects all named values for the result.
+func (s *guiState) valueMap() map[string]any {
+	out := map[string]any{}
+	for name := range s.getters {
+		if v, ok := s.valueOf(name); ok {
+			out[name] = v
+		}
+	}
+	return out
 }
 
 // buildAndRun creates the window the script described and enters the message
@@ -69,6 +110,14 @@ func buildAndRun(state *guiState) error {
 	}
 	state.mw = mw
 
+	// Take the values while the widgets are alive: Closing runs before the
+	// handles are destroyed.
+	mw.Closing().Attach(func(canceled *bool, reason walk.CloseReason) {
+		if state.snapshot == nil {
+			state.snapshot = state.valueMap()
+		}
+	})
+
 	// Closing from a callback, or from a script that runs while the window is
 	// up, has to happen on the UI thread.
 	b.onClose = func() {
@@ -76,7 +125,72 @@ func buildAndRun(state *guiState) error {
 	}
 
 	mw.Run()
+	return state.finish()
+}
+
+// finish hands the values back: every named element with its current value and,
+// if the script set one, its own result. One line for a shell script to cut,
+// and a file when --result was given.
+func (s *guiState) finish() error {
+	values := s.snapshot
+	if values == nil {
+		values = s.valueMap()
+	}
+	payload := map[string]any{"values": values}
+	if s.result != nil && !goja.IsUndefined(s.result) && !goja.IsNull(s.result) {
+		payload["result"] = s.result.Export()
+	}
+	enc, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Errorf("result: %w", err)
+	}
+	if s.resultPath != "" {
+		if err := os.WriteFile(s.resultPath, append(enc, '\n'), 0o644); err != nil {
+			return fmt.Errorf("write result: %w", err)
+		}
+	}
+	fmt.Fprintf(os.Stdout, "chen-gui-result %s\n", enc)
 	return nil
+}
+
+// selection is the answer of a combo box or a list box: which entry, and its
+// text. The index alone is useless once the list is rebuilt.
+type selection struct {
+	Index int    `json:"index"`
+	Text  string `json:"text"`
+}
+
+// tablePick is the answer of a table: the selected row and its cells.
+type tablePick struct {
+	Row   int      `json:"row"`
+	Cells []string `json:"cells,omitempty"`
+}
+
+func itemAt(items []string, i int) string {
+	if i < 0 || i >= len(items) {
+		return ""
+	}
+	return items[i]
+}
+
+func rowOf(rows [][]string, i int) ([]string, bool) {
+	if i < 0 || i >= len(rows) {
+		return nil, false
+	}
+	return rows[i], true
+}
+
+// registerValue remembers how to read a named element. Elements without a name
+// stay out: the map is the answer the caller gets, and unknown names in it
+// would just be noise.
+func (b *guiBinder) registerValue(s *guiSpec, get func() any) {
+	if s.name == "" || get == nil {
+		return
+	}
+	if b.state.getters == nil {
+		b.state.getters = map[string]func() any{}
+	}
+	b.state.getters[s.name] = get
 }
 
 // guiBinder carries the pieces widgets need at build time: the script runtime
@@ -99,7 +213,15 @@ func (b *guiBinder) handler(s *guiSpec, event string) walk.EventHandler {
 				fmt.Fprintf(os.Stderr, "gui: script error in %s.%s: %v\n", s.kind, event, r)
 			}
 		}()
-		if _, err := cb(goja.Undefined()); err != nil {
+		// The callback gets the current value of its own element, so a script
+		// can react to the text without asking for it again. goja.Callable
+		// takes this first and then the arguments - passing the value as the
+		// first parameter made it this, and the script saw undefined.
+		arg := goja.Undefined()
+		if v, ok := b.state.valueOf(s.name); ok && b.state.vm != nil {
+			arg = b.state.vm.ToValue(v)
+		}
+		if _, err := cb(goja.Undefined(), arg); err != nil {
 			fmt.Fprintf(os.Stderr, "gui: script error in %s.%s: %v\n", s.kind, event, err)
 		}
 	}
@@ -135,14 +257,30 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 	case "label":
 		return Label{Text: s.text}
 	case "lineEdit":
+		var le *walk.LineEdit
+		b.registerValue(s, func() any {
+			if le == nil {
+				return ""
+			}
+			return le.Text()
+		})
 		return LineEdit{
+			AssignTo:      &le,
 			Text:          s.text,
 			ReadOnly:      s.readOnly,
 			PasswordMode:  s.password,
 			OnTextChanged: b.handler(s, "textChanged"),
 		}
 	case "textEdit":
+		var te *walk.TextEdit
+		b.registerValue(s, func() any {
+			if te == nil {
+				return ""
+			}
+			return te.Text()
+		})
 		return TextEdit{
+			AssignTo:      &te,
 			Text:          s.text,
 			ReadOnly:      s.readOnly,
 			OnTextChanged: b.handler(s, "textChanged"),
@@ -153,7 +291,15 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			OnClicked: b.handler(s, "click"),
 		}
 	case "checkBox":
+		var cb *walk.CheckBox
+		b.registerValue(s, func() any {
+			if cb == nil {
+				return false
+			}
+			return cb.Checked()
+		})
 		return CheckBox{
+			AssignTo:         &cb,
 			Text:             s.text,
 			Checked:          s.checked,
 			OnCheckedChanged: b.handler(s, "checked"),
@@ -164,19 +310,45 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			OnClicked: b.handler(s, "click"),
 		}
 	case "comboBox":
+		var cb *walk.ComboBox
+		b.registerValue(s, func() any {
+			if cb == nil {
+				return nil
+			}
+			return selection{Index: cb.CurrentIndex(), Text: itemAt(s.items, cb.CurrentIndex())}
+		})
 		return ComboBox{
+			AssignTo:              &cb,
 			Model:                 s.items,
 			CurrentIndex:          s.selected,
 			OnCurrentIndexChanged: b.handler(s, "selected"),
 		}
 	case "listBox":
+		var lb *walk.ListBox
+		b.registerValue(s, func() any {
+			if lb == nil {
+				return nil
+			}
+			return selection{Index: lb.CurrentIndex(), Text: itemAt(s.items, lb.CurrentIndex())}
+		})
 		return ListBox{
+			AssignTo:              &lb,
 			Model:                 s.items,
 			CurrentIndex:          s.selected,
 			OnCurrentIndexChanged: b.handler(s, "selected"),
 		}
 	case "table":
+		var tv *walk.TableView
+		b.registerValue(s, func() any {
+			if tv == nil {
+				return nil
+			}
+			row := tv.CurrentIndex()
+			cells, _ := rowOf(s.rows, row)
+			return tablePick{Row: row, Cells: cells}
+		})
 		return TableView{
+			AssignTo:              &tv,
 			Model:                 &tableModel{rows: s.rows},
 			Columns:               tableColumns(s.columns),
 			OnCurrentIndexChanged: b.handler(s, "selected"),
