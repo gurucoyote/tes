@@ -28,6 +28,7 @@ type actRequest struct {
 	Action  string `json:"action"`
 	Element string `json:"element"`
 	Window  string `json:"window"`
+	Value   string `json:"value,omitempty"`
 	Yes     bool   `json:"yes"`
 	Depth   int    `json:"depth,omitempty"`
 
@@ -173,6 +174,11 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 
 	unlock := a.locks.lock(r.Window)
 	defer unlock()
+
+	// Browser orders never touch the tree: they go straight to the page.
+	if isBrowserOrder(r.Action) {
+		return browserOrder(r, started)
+	}
 
 	if r.Action == "close" {
 		return a.doClose(root, walker, r, out)

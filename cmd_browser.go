@@ -123,7 +123,10 @@ func runBrowser() error {
 
 	profile := browserFlags.profile
 	if profile == "" {
-		profile = filepath.Join(os.TempDir(), fmt.Sprintf("chen-browser-%d", os.Getpid()))
+		// One fixed profile, not one per process: the actor has to find the
+		// running browser again, and DevToolsActivePort lives in the profile
+		// (measured 12.11.2026, chen-bx4).
+		profile = filepath.Join(os.TempDir(), "chen-browser-profile")
 	}
 
 	var mw *walk.MainWindow

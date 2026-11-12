@@ -271,6 +271,41 @@ func (c *cdpConn) navigate(url string) error {
 	return err
 }
 
+// evalValue runs a script and returns its result as text. Used for browser
+// orders: the answer comes from the page, not from the accessibility tree.
+func (c *cdpConn) evalValue(script string) (string, error) {
+	raw, err := c.call("Runtime.evaluate", map[string]any{
+		"expression":    script,
+		"returnByValue": true,
+		"awaitPromise":  true,
+	})
+	if err != nil {
+		return "", err
+	}
+	var out struct {
+		Result struct {
+			Value any `json:"value"`
+		} `json:"result"`
+		ExceptionDetails *struct {
+			Text string `json:"text"`
+		} `json:"exceptionDetails"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return "", err
+	}
+	if out.ExceptionDetails != nil {
+		return "", fmt.Errorf("page script threw: %s", out.ExceptionDetails.Text)
+	}
+	switch v := out.Result.Value.(type) {
+	case nil:
+		return "", nil
+	case string:
+		return v, nil
+	default:
+		return fmt.Sprintf("%v", v), nil
+	}
+}
+
 // href returns the current page address, for keeping the bar in step.
 func (c *cdpConn) href() string {
 	raw, err := c.call("Runtime.evaluate", map[string]any{
