@@ -386,6 +386,19 @@ E_NOINTERFACE (beides 12.11.2026 gemessen).
 UIA meldet Fokus nur desktopweit; chen behält mit --pick die Meldungen des
 überwachten Prozesses und verwirft die übrigen.
 
+Mit --pick endet der Lauf, sobald das überwachte Fenster verschwindet, und
+schreibt vorher eine Zeile window-gone. Ohne das blieb der Strom still, bis die
+Zeit abgelaufen war (gemessen 12.11.2026 an Notepad: Strg+W, Speichern-Abfrage,
+Nicht speichern).
+
+Der ganze Ablauf sieht dann so aus:
+
+    [14:56:56] focus: Button "Speichern"
+    [14:56:56] dialog appeared: "Möchten Sie die Änderungen an ... speichern?" [Speichern, Nicht speichern, Abbrechen]
+    [14:57:03] focus: Button "Nicht speichern"
+    [14:57:03] dialog gone: "Möchten Sie die Änderungen an ... speichern?"
+    [14:57:03] window gone: "proben-mitschnitt.txt – Notepad"
+
 ## Geometrie im Baumdruck: --coords
 
     ./chen32.exe text --pick 2 --reading-order --coords

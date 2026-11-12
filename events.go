@@ -444,6 +444,10 @@ func modeEvents(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 	if treeWatched {
 		if nd, err := cachedNode(target); err == nil {
 			watchPID = nd.pid
+			watchTitle = nd.name
+		}
+		if h, err := target.Get_CurrentNativeWindowHandle(); err == nil {
+			watchHandle = uintptr(h)
 		}
 	}
 	// Room for the callbacks, so that the append in the hot path rarely has to
@@ -467,6 +471,11 @@ func modeEvents(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 			time.Now().Format("15:04:05"), ticks, noted, nPending)
 		pumpMessages(time.Second)
 		pollDialogs(root, walker, seen, watchPID)
+		if treeWatched && windowVanished(watchHandle, watchTitle, root, walker) {
+			emitEvent(fmt.Sprintf("window gone: %q", watchTitle))
+			eventLine("window-gone", map[string]any{"title": watchTitle, "pid": watchPID})
+			break
+		}
 	}
 	eventMu.Lock()
 	total := eventZaehler
@@ -490,8 +499,12 @@ var eventFilter string
 var treeWatched bool
 
 // watchPID holds the process of the watched window; focus events of every other
-// process are dropped, and the dialog search is limited to it.
+// process are dropped, and the dialog search is limited to it. watchHandle and
+// watchTitle identify the window itself, so the stream can report that it is
+// gone instead of staying silent until the timeout.
 var watchPID int32
+var watchHandle uintptr
+var watchTitle string
 
 func openEventSink(path string) error {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
@@ -542,6 +555,29 @@ func windowFields(d *dialog) map[string]any {
 		"class":    d.ClassName,
 		"embedded": d.Embedded,
 	}
+}
+
+// windowVanished reports whether the watched window is gone. With a native
+// handle IsWindow answers directly; a window without one is looked up by title.
+func windowVanished(handle uintptr, title string, root *wa.IUIAutomationElement,
+	walker *wa.IUIAutomationTreeWalker) bool {
+	if handle != 0 {
+		ok, _, _ := procIsWindow.Call(handle)
+		return ok == 0
+	}
+	lower := strings.ToLower(strings.TrimSpace(title))
+	if lower == "" {
+		return false
+	}
+	found := false
+	scanWindows(root, walker, func(w winRef) bool {
+		if strings.ToLower(strings.TrimSpace(w.node.name)) == lower {
+			found = true
+			return false
+		}
+		return true
+	})
+	return !found
 }
 
 // pollDialogs reports dialogs that appeared or disappeared since the last look.
