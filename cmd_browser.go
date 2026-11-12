@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 	"unsafe"
 
@@ -253,6 +254,10 @@ func runBrowser() error {
 			if err := cdp.navigate(url); err != nil {
 				fmt.Fprintln(os.Stderr, "browser:", err)
 			}
+			go func() {
+				time.Sleep(1200 * time.Millisecond)
+				focusRenderer(foreign)
+			}()
 			return
 		}
 		startAt(url)
@@ -328,6 +333,9 @@ func runBrowser() error {
 						goTo(address.Text())
 					}
 				}},
+				// Somebody who lost the page puts the focus back into it without
+				// touching the mouse.
+				PushButton{Text: "Seite", OnClicked: func() { focusRenderer(foreign) }},
 			},
 		})
 	}
@@ -438,6 +446,14 @@ func runBrowser() error {
 		win.SetParent(foreign, host.Handle())
 		place()
 		watchLayout()
+		go func() {
+			for i := 0; i < 10; i++ {
+				time.Sleep(700 * time.Millisecond)
+				if focusRenderer(foreign) {
+					return
+				}
+			}
+		}()
 	}
 
 	startBrowser := func() {
@@ -466,6 +482,31 @@ func runBrowser() error {
 	go startBrowser()
 	mw.Run()
 	return nil
+}
+
+// focusRenderer puts the keyboard focus into the page itself. NVDA decides to
+// offer browse mode from the focused element; while the focus stays on the bar
+// the page is only reachable through object navigation (reported 12.11.2026).
+func focusRenderer(browser win.HWND) bool {
+	if browser == 0 {
+		return false
+	}
+	var found win.HWND
+	cb := syscall.NewCallback(func(h win.HWND, lparam uintptr) uintptr {
+		buf := make([]uint16, 256)
+		win.GetClassName(h, &buf[0], len(buf))
+		if win.UTF16PtrToString(&buf[0]) == "Chrome_RenderWidgetHostHWND" {
+			found = h
+			return 0 // stop the enumeration
+		}
+		return 1
+	})
+	win.EnumChildWindows(browser, cb, 0)
+	if found == 0 {
+		return false
+	}
+	win.SetFocus(found)
+	return win.GetFocus() == found
 }
 
 func debugBrowser() bool {
