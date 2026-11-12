@@ -74,6 +74,8 @@ type recEvent struct {
 	X      int32  `json:"x,omitempty"`
 	Y      int32  `json:"y,omitempty"`
 	Element string `json:"element,omitempty"`
+	Role    string `json:"role,omitempty"`
+	Path    string `json:"path,omitempty"`
 	Window  string `json:"window,omitempty"`
 	PID    uint32 `json:"pid,omitempty"`
 	Note   string `json:"note,omitempty"`
@@ -87,6 +89,7 @@ type recorder struct {
 	start  time.Time
 	mu      sync.Mutex
 	count   int
+	events  []recEvent
 	saw     int32
 	dropKey int32
 	dropNoFocus int32
@@ -126,8 +129,7 @@ func recordFor(allow []string, outPath string, forDur time.Duration) (int, error
 		defer close(done)
 		kb, _, kerr := procSetWindowsHookEx.Call(whKeyboardLL, recCallbackPtr, 0, 0)
 		ms, _, merr := procSetWindowsHookEx.Call(whMouseLL, recCallbackPtr, 0, 0)
-		fmt.Fprintf(os.Stderr, "hooks: kb=%d ms=%d\n", kb, ms)
-		if kb == 0 && ms == 0 {
+			if kb == 0 && ms == 0 {
 			hookErr = fmt.Errorf("no hook: keyboard %v, mouse %v", kerr, merr)
 			return
 		}
@@ -148,8 +150,12 @@ func recordFor(allow []string, outPath string, forDur time.Duration) (int, error
 
 	<-done
 	activeRecorder = nil
+	r.resolveClicks()
 	r.mu.Lock()
 	r.closed = true
+	r.mu.Unlock()
+	r.flush()
+	r.mu.Lock()
 	n := r.count
 	r.mu.Unlock()
 	fmt.Fprintf(os.Stderr, "hook sees: %d, drops: nofocus=%d pwd=%d title=%d allow=%d\n",
@@ -377,17 +383,56 @@ func atomicAdd(p *int32) {
 	atomic.AddInt32(p, 1)
 }
 
-// write appends one line to the log.
+// write buffers one event. The log is written at the end, because a click still
+// has to be turned into an element, and that happens after the hooks are gone.
 func (r *recorder) write(e recEvent) {
-	line, err := json.Marshal(e)
-	if err != nil {
-		return
-	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.closed {
 		return
 	}
-	fmt.Fprintf(r.out, "%s\n", line)
-	r.count++
+	r.events = append(r.events, e)
+}
+
+// resolveClicks turns the coordinate of every click into the element under it.
+// What cannot be read keeps its coordinate and says so - a click that was not
+// understood must not look like one that was (chen-05w).
+func (r *recorder) resolveClicks() {
+	r.mu.Lock()
+	events := r.events
+	r.mu.Unlock()
+	for i := range events {
+		e := &events[i]
+		if e.Kind != "click" {
+			continue
+		}
+		pe, err := elementAtPoint(e.X, e.Y)
+		if err != nil {
+			e.Note = fmt.Sprintf("coordinate only, element not readable: %v", err)
+			continue
+		}
+		e.Note = pe.Note
+		e.Role = pe.Kind
+		e.Path = pe.Path
+		if pe.Name != "" {
+			e.Element = pe.Name
+		}
+		if e.Note == "" && (e.Element == "" || pe.Kind == "") {
+			e.Note = "coordinate only, element has no name"
+		}
+	}
+}
+
+// flush writes the buffered events as one JSON line each.
+func (r *recorder) flush() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, e := range r.events {
+		line, err := json.Marshal(e)
+		if err != nil {
+			continue
+		}
+		fmt.Fprintf(r.out, "%s\n", line)
+		r.count++
+	}
 }

@@ -29,14 +29,12 @@ the arrows and the modifiers); typed text is content and is never written. A
 recording pauses while the focus sits in a password field. No clipboard, no
 screenshots, no windows without a title.
 
-A click is written with its coordinate and marked as not yet usable: turning it
-into an element is the next step (chen-05w).
+A click is written as the element it hit, with its role and path. That reading
+happens after the recording, because UI Automation can block and the hook must
+not. A click that cannot be read keeps its coordinate and says so in the line.
 
 The recording runs for a fixed time and stops by itself.`,
 		Example: `  chen record --allow Hakenprobe --for 30s --out record.jsonl`,
-		Annotations: map[string]string{
-			"noUIA": "true",
-		},
 		RunE: func(c *cobra.Command, args []string) error {
 			if out == "" {
 				return fmt.Errorf("no log path: give --out FILE")
