@@ -1,0 +1,76 @@
+Übergabe 12.11.2026, 20:10 - Hintergrundsteuerung (chen-8x0 erledigt)
+
+Wofür diese Datei: der nächste Lauf soll ohne Rätselraten weiterarbeiten.
+Zahlen mit Datum, Vermutungen als Vermutung.
+
+Entschieden (12.11.2026, von Martin)
+Eigenständiges Browserprofil. chen startet den Browser selbst und steuert ihn
+über CDP; das laufende Standardprofil wird nie angefasst. `--profile` bleibt
+als Schalter für ein anderes Verzeichnis.
+Steht auch in docs/plan-hintergrund-steuerung-2026-11-12.md, offene Frage 5.
+
+Stand: was läuft
+`chen act` ist neu und nimmt Aufträge als JSON-Zeilen von stdin, eine
+Antwortzeile je Auftrag. Der Aktor (actor.go) hat einen eigenen STA-Thread mit
+eigener UIA-Instanz, führt Aufträge seriell aus, sperrt je Fenster
+(windowLocks) und antwortet mit verdict, raised und ms.
+
+    printf '%s\n' '{"num":1,"action":"toggle","element":"Testhaken","window":"Hakenprobe","yes":true}' | ./chen32.exe act
+
+Gemessen 12.11.2026 (docs/messmatrix-2026-11-12.md)
+- WinForms toggle im Hintergrund: legacy, raised 0, confirmed, 1354 ms.
+- WinForms Knopf press im Hintergrund: legacy, raised 0, Wirkung ja (Zähler
+  0 -> 1, genau einmal), Urteil unverifiable, 2674 ms.
+- WinForms default (Legacy DoDefaultAction): Wirkung ja, vor dem Umbau
+  fälschlich "not confirmed".
+- WindowPattern.Close (WinForms und Notepad): raised 0, confirmed.
+- Notepad type per ValuePattern, 15 Zeichen: raised 0, confirmed, Titel
+  bekommt "*".
+- In keiner Zeile kam ein Fenster nach vorn; Vordergrund war durchgehend das
+  Terminal 0x1904cc.
+Offen: Word, Excel, Chrome-CDP, Firefox. Grund: Word/Excel starten holt Fenster
+nach vorn, gehört in eine Pause.
+
+Was heute gebaut oder geändert wurde
+- actor.go und cmd_actor.go neu; root.go um `act` erweitert (Commit 9066ebb).
+- actions.go: Urteil `unverifiable` statt "not confirmed", wenn ein Element
+  keinen lesbaren Zustand hat (Commit e11ec92, Ticket chen-9qs geschlossen).
+- actions.go: "focus restored." und die Warnung gehen jetzt nach stderr, sonst
+  zerbricht der JSON-Strom von `chen act`.
+- AGENTS.md: der von `bd init` eingesetzte Block verlangte `git pull --rebase`
+  und `git push`; das Repo hat kein Remote. Ersetzt durch die lokalen Regeln.
+- Tickets: Epic chen-mrp plus chen-hpl (Messmatrix), chen-8x0 (Aktor, zu),
+  chen-b3p (Politik), chen-bsm (Inhalte), chen-bx4 (Browser), chen-p64 (GUI),
+  chen-f2o (Beobachter). Abhängigkeiten: b3p nach hpl; bsm, bx4, f2o nach 8x0;
+  p64 nach 8x0, b3p, bsm, bx4.
+
+Fallen, die Zeit gekostet haben
+- `bd create` ohne --priority nimmt die Priorität nicht aus `-p`; der erste
+  Schwung Tickets scheiterte still mit "invalid priority". Immer
+  `--priority <0-4>` schreiben.
+- chen32.exe ist in .gitignore; `git add` darauf bricht den ganzen Commit ab.
+  Nur die Quelldateien stagen.
+- Die Hakenprobe muss zwischen zwei Läufen geschlossen werden, sonst zählt sie
+  weiter und die Messung lügt.
+- withFocusGuard wartet bis zu 800 ms, auch wenn nichts hochgeht. Jede
+  Hintergrundaktion kostet deshalb mindestens eine Sekunde. Kandidat für eine
+  eigene Optimierung, nicht gemessen.
+- Eine Aktion mit --yes lief nach der Legacy-Schicht noch einmal über das
+  Muster (Zähler 0 -> 2). Behoben, aber die Regel gilt: nach dem Legacy-Aufruf
+  nie den Musterweg nachschieben, wenn die Wirkung nicht lesbar ist.
+
+Qualitätstor
+GOOS=windows GOARCH=386 go build -o chen32.exe .
+Danach Smoke: chen (Liste), read "<Titelteil>", report, events --help,
+watch --help, gui --help. chen hat keine Unit-Tests; geprüft wird an Proben.
+
+Nächster Schritt
+chen-b3p (Politik): raised-Vermerk in der act-Zeile, Freigabe je Muster aus der
+Messmatrix statt pauschalem --yes, Fokuswächter von 250 auf 50 ms. Danach die
+offenen Matrixzeilen für Word und Excel, wenn Martin nicht am Rechner ist.
+
+Was der nächste Lauf nicht annehmen darf
+Die GUI benutzt den Aktor noch NICHT. chen gui und chen act sind heute zwei
+getrennte Wege; die Verbindung ist Aufgabe von chen-p64. Ebenso ist der
+Beobachter (chen-f2o) nicht gebaut, und `chen browser` startet weiterhin einen
+eigenen Chrome, ohne Aufträge über den Aktor.
