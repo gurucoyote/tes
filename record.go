@@ -323,7 +323,7 @@ func (r *recorder) describe(hwnd uintptr) (recEvent, bool) {
 	}
 	now := time.Now()
 	return recEvent{
-		Time:   now.Format("15:04:05.000"),
+		Time:   now.Format(time.RFC3339),
 		Ms:     now.Sub(r.start).Milliseconds(),
 		Source: "human",
 		Element: element,
@@ -423,12 +423,79 @@ func (r *recorder) resolveClicks() {
 	}
 }
 
+// recLine is one line in the format of stage B (actEntry), plus the fields that
+// only a recording can have. The same generator reads both (chen-7ek).
+type recLine struct {
+	Time    string `json:"time"`
+	Action  string `json:"action"`
+	Target  string `json:"target"`
+	Window  string `json:"window"`
+	PID     int32  `json:"pid"`
+	Path    string `json:"path"`
+	Stage   string `json:"stage"`
+	Result  string `json:"result"`
+	Finding string `json:"finding"`
+	Source  string `json:"source"`
+	Key     string `json:"key,omitempty"`
+	Role    string `json:"role,omitempty"`
+	X       int32  `json:"x,omitempty"`
+	Y       int32  `json:"y,omitempty"`
+	Ms      int64  `json:"ms,omitempty"`
+}
+
+// asLine turns an event into the line format. What a person did becomes the
+// action that is closest to it: Enter and Space press the focused element, Tab
+// and the arrows move between elements, Escape closes. A modifier alone has no
+// playable equivalent and is marked unusable, so a generator never mistakes it
+// for a step (chen-7ek).
+func (e recEvent) asLine() recLine {
+	line := recLine{
+		Time:    e.Time,
+		Window:  e.Window,
+		PID:     int32(e.PID),
+		Path:    e.Path,
+		Stage:   "recorded",
+		Result:  "confirmed",
+		Finding: e.Note,
+		Source:  e.Source,
+		Key:     e.Key,
+		Role:    e.Role,
+		Ms:      e.Ms,
+	}
+	if line.Source == "" {
+		line.Source = "human"
+	}
+	if e.Kind == "click" {
+		line.Action = "click"
+		line.Target = e.Element
+		line.X, line.Y = e.X, e.Y
+		if e.Element == "" || e.Role == "" || strings.Contains(e.Note, "not readable") {
+			line.Result = "unusable"
+		}
+		return line
+	}
+	line.Target = e.Element
+	switch e.Key {
+	case "Enter", "Space":
+		line.Action = "press"
+	case "Tab", "Left", "Right", "Up", "Down":
+		line.Action = "navigate"
+	case "Escape":
+		line.Action = "close"
+	default:
+		// A modifier on its own: recorded, but nothing a macro could replay.
+		line.Action = "key"
+		line.Result = "unusable"
+	}
+	return line
+}
+
 // flush writes the buffered events as one JSON line each.
 func (r *recorder) flush() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, e := range r.events {
-		line, err := json.Marshal(e)
+		line, err := json.Marshal(e.asLine())
 		if err != nil {
 			continue
 		}

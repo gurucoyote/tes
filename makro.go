@@ -15,6 +15,7 @@ package main
 
 import (
 	"encoding/json"
+	"sort"
 	"fmt"
 	"os"
 	"strconv"
@@ -181,6 +182,24 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		raw, _ := json.Marshal(dialogs)
 		var list []interface{}
 		_ = json.Unmarshal(raw, &list)
+		return vm.ToValue(list)
+	})
+
+	// windowList lists the open windows the way the observer sees them: title,
+	// class, process. Needed because dialogList only knows real dialogs
+	// (#32770); a recorded click in an ordinary window has to be checked
+	// against that ordinary window (chen-7ek).
+	_ = vm.Set("windowList", func(call goja.FunctionCall) goja.Value {
+		snap := windowsThroughWin32()
+		titles := make([]string, 0, len(snap))
+		for _, w := range snap {
+			titles = append(titles, w.title)
+		}
+		sort.Strings(titles)
+		list := make([]interface{}, 0, len(titles))
+		for _, t := range titles {
+			list = append(list, t)
+		}
 		return vm.ToValue(list)
 	})
 

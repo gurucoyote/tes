@@ -68,7 +68,10 @@ func macroFromLog(path string) (string, string, error) {
 			continue
 		}
 		switch e.Action {
-		case "press":
+		case "press", "click":
+			// press is what chen does, click is what a person did - both end up
+			// as pressing the named element in its window, so one case serves
+			// both (chen-7ek).
 			// dialogPress takes the button name and the window it lives in.
 			// Each step carries its two assertions: the dialog must be there
 			// before, and if the log saw it disappear, it must be gone after.
@@ -76,11 +79,18 @@ func macroFromLog(path string) (string, string, error) {
 			// check (chen-66z).
 			win := strconv.Quote(e.Window)
 			fmt.Fprintf(&b, "// step %d: %s %s\n", steps+1, e.Time, shortText(e.Finding))
-			fmt.Fprintf(&b, "assert(dialogList().some(function(d){return String(d.title||\"\").indexOf(%s)>=0;}), %s);\n",
-				win, strconv.Quote("step "+strconv.Itoa(steps+1)+": dialog in "+e.Window+" missing before pressing "+e.Target))
+			// A click can land in an ordinary window, a press comes from a
+			// dialog. The check follows the source of the step (chen-7ek).
+			if e.Action == "click" {
+				fmt.Fprintf(&b, "assert(windowList().some(function(t){return t.indexOf(%s)>=0;}), %s);\n",
+					win, strconv.Quote("step "+strconv.Itoa(steps+1)+": window "+e.Window+" missing before pressing "+e.Target))
+			} else {
+				fmt.Fprintf(&b, "assert(dialogList().some(function(d){return String(d.title||\"\").indexOf(%s)>=0;}), %s);\n",
+					win, strconv.Quote("step "+strconv.Itoa(steps+1)+": dialog in "+e.Window+" missing before pressing "+e.Target))
+			}
 			fmt.Fprintf(&b, "dialogPress(%s, %s);\n", strconv.Quote(e.Target), win)
 			if strings.Contains(strings.ToLower(e.Finding), "gone") {
-				fmt.Fprintf(&b, "assert(!dialogList().some(function(d){return String(d.title||\"\").indexOf(%s)>=0;}), %s);\n",
+				fmt.Fprintf(&b, "assert(!windowList().some(function(t){return t.indexOf(%s)>=0;}), %s);\n",
 					win, strconv.Quote("step "+strconv.Itoa(steps+1)+": dialog in "+e.Window+" still open after pressing "+e.Target))
 			}
 			steps++
@@ -93,6 +103,12 @@ func macroFromLog(path string) (string, string, error) {
 			// The log knows the number of characters, never the text.
 			notes = append(notes, fmt.Sprintf("// typing not recorded: %q in %q (%s)",
 				e.Target, e.Window, e.Time))
+			skipped++
+		case "navigate", "key":
+			// Moving with Tab or the arrows, or a modifier on its own: recorded,
+			// but nothing a macro can replay.
+			notes = append(notes, fmt.Sprintf("// keyboard step not replayed: %s %q in %q (%s)",
+				e.Action, e.Target, e.Window, e.Time))
 			skipped++
 		case "send-text":
 			notes = append(notes, fmt.Sprintf("// keyboard typing is not replayed: %q in %q (%s)",
