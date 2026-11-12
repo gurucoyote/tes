@@ -38,18 +38,20 @@ import (
 )
 
 var browserFlags struct {
-	url     string
-	exe     string
-	title   string
-	width   int
-	height  int
-	profile string
-	keep    bool
-	frame   bool
-	attach  int
-	overlay bool
-	toolbar bool
-	plain   bool
+	url      string
+	exe      string
+	title    string
+	width    int
+	height   int
+	profile  string
+	keep     bool
+	frame    bool
+	attach   int
+	overlay  bool
+	toolbar  bool
+	separate bool
+	embed    bool
+	plain    bool
 }
 
 func newBrowserCmd() *cobra.Command {
@@ -86,6 +88,8 @@ Closing the chen window closes the browser, unless --keep is given.`,
 	f.StringVar(&browserFlags.profile, "profile", "", "profile directory; default is a fresh one under the temp folder")
 	f.BoolVar(&browserFlags.keep, "keep", false, "leave the browser running when the window closes")
 	f.BoolVar(&browserFlags.frame, "frame", false, "keep the browser's own title bar instead of clipping it")
+	f.BoolVar(&browserFlags.separate, "separate", true, "leave the browser in its own window, which NVDA can read as a page")
+	f.BoolVar(&browserFlags.embed, "embed", false, "put the browser into the chen window; NVDA reaches it only through object navigation")
 	f.BoolVar(&browserFlags.toolbar, "toolbar", false, "show a bar with back, forward, reload and an address field above the page")
 	f.BoolVar(&browserFlags.overlay, "overlay", false, "keep the browser window separate and only lay it over the widget; keeps the page readable for chen")
 	f.BoolVar(&browserFlags.plain, "plain", false, "parent the browser directly into the widget, without a clip window")
@@ -99,6 +103,10 @@ var browserCaption int32
 func runBrowser() error {
 	if browserFlags.url == "" && browserFlags.attach == 0 {
 		return fmt.Errorf("browser: --url is required")
+	}
+
+	if browserFlags.embed {
+		browserFlags.separate = false
 	}
 
 	exe := browserFlags.exe
@@ -163,7 +171,7 @@ func runBrowser() error {
 		} else if debugBrowser() {
 			fmt.Fprintln(os.Stderr, "debug cdp:", err)
 		}
-		if browserFlags.overlay {
+		if browserFlags.overlay && !browserFlags.separate {
 			// The browser stays a top-level window: Chromium exposes the page
 			// tree only for such a window (measured 12.11.2026: as a child it
 			// ends at 19 nodes and no RootWebArea).
@@ -335,7 +343,13 @@ func runBrowser() error {
 				}},
 				// Somebody who lost the page puts the focus back into it without
 				// touching the mouse.
-				PushButton{Text: "Seite", OnClicked: func() { focusRenderer(foreign) }},
+				PushButton{Text: "Seite", OnClicked: func() {
+					if browserFlags.separate {
+						win.SetForegroundWindow(foreign)
+						return
+					}
+					focusRenderer(foreign)
+				}},
 			},
 		})
 	}
@@ -428,6 +442,13 @@ func runBrowser() error {
 	// visible at once. Starting first left the window hidden for up to fourteen
 	// seconds and looked like a hang (reported 12.11.2026).
 	embed := func() {
+		if browserFlags.separate {
+			// The browser keeps its own window on purpose. Embedding it made
+			// NVDA see it only through object navigation (reported twice,
+			// 12.11.2026), so the bar drives it from outside over the DevTools
+			// protocol instead.
+			return
+		}
 		if browserFlags.overlay {
 			ex := win.GetWindowLongPtr(foreign, win.GWL_EXSTYLE)
 			win.SetWindowLongPtr(foreign, win.GWL_EXSTYLE, ex|win.WS_EX_TOOLWINDOW)

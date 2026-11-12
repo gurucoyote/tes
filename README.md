@@ -436,24 +436,18 @@ chen-Fenster. Zwei Betriebsarten, weil Chromium sie erzwingt:
     ./chen32.exe browser --url ... --exe "C:\...\msedge.exe"
     ./chen32.exe browser --attach 13584 --title "Fenster"
 
-eingebettet, die Vorgabe: das Browserfenster wird echtes Kind der Fläche. Ein
-Container entfällt, Chromium rechnet sonst nach. Der Preis: der Browser behält
-seinen eigenen schmalen Titelbalken, weil das Abschneiden per Fensterstil
-Chromium dazu bringt, das Fenster als oberstes neu zu bauen; damit verschwindet
-der Seitenbaum wieder (alles gemessen 12.11.2026).
+getrennt, die Vorgabe: das Browserfenster bleibt ein eigenes Fenster, die Leiste
+steht daneben in einem eigenen chen-Fenster und steuert über das DevTools
+Protokoll. Für NVDA ist das der einzige Weg, der sich wie eine Webseite verhält:
+Lesemodus, Formularfelder, Tab-Navigation. Belegt 12.11.2026 am Seitenbaum mit
+Document [id=RootWebArea] und daran, dass die Seite im eigenen Fenster als
+Dokument vorgelesen wird.
 
-Startet der Browser, steht das Fenster mit der Leiste schon offen und die Seite
-kommt nach; es entsteht kein Fenster, das minutenlang unsichtbar bleibt. Eine
-Wache hängt das Browserfenster alle 700 ms erneut ein, falls Chromium es
-verschiebt oder neu baut.
-
-Wichtig und der Grund für diese Vorgabe: als echtes Kind ist der Seiteninhalt
-vollständig lesbar, 209 Knoten mit Document "testbild.tv" [id=RootWebArea]. Als
-Überlagerung sieht NVDA die Seite nicht, weil sie nicht zum Fensterbaum gehört.
-
-overlay, mit --overlay: das Fenster bleibt oberstes Fenster und wird nur
-deckungsgleich über die Fläche gelegt. Optisch gleich, aber für den Screenreader
-nicht Teil des Fensters, deshalb nur für Fälle ohne NVDA gedacht.
+eingebettet, mit --embed: das Browserfenster wird echtes Kind der Fläche, Titel
+und Leiste in einem Fenster. Der Seiteninhalt ist für chen lesbar, 209 bis 626
+Knoten je Seite, aber NVDA kommt nur über Objekt-Navigation an die Seite heran
+und bietet keinen Lesemodus. Zweimal von Martin bestätigt (12.11.2026), deshalb
+nicht mehr die Vorgabe.
 
 Der Grund ist Chromium, nicht chen: den Baum des Seiteninhalts gibt es nur für
 ein oberstes Fenster seines Prozesses frei. Drei Versuche halfen nicht:
