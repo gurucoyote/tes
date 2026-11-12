@@ -426,6 +426,18 @@ Schließt das gebundene Fenster, während das Programm ein anderes behält,
 schaltet der Lauf auf dieses Fenster um und schreibt window-changed. Erst wenn
 das Programm kein Fenster mehr hat, kommt window-gone.
 
+## Ereignisstrom: welche Eigenschaften gemeldet werden
+
+Name, Value und ToggleState. Nur Name war zu wenig: Tippen in ein Feld ändert
+Value, ein Haken ändert ToggleState, und beides blieb stumm (gemessen 12.11.2026
+an einem chen-gui-Fenster: 0 Ereignisse beim Tippen, seit dem Abonnement von
+30045 und 30086 kommen `property 30045: Edit "feld"` und
+`property 30086: CheckBox "haken"`).
+
+Ein Klick ist dagegen kein UIA-Ereignis. Wer mitloggen will, dass ein Knopf
+gedrückt wurde, merkt es am Zustand (Fenster zu, Dialog, Feld geändert), nicht
+am Klick selbst.
+
 Der ganze Ablauf sieht dann so aus:
 
     [14:56:56] focus: Button "Speichern"

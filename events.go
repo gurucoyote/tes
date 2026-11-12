@@ -26,7 +26,11 @@ const (
 	UIA_StructureChangedEventId       = 20002
 	UIA_AutomationFocusChangedEventId = 20005
 	UIA_NamePropertyId                = 30005
-	TreeScope_Subtree                 = 7
+	// UIA_ValueValuePropertyId and UIA_ToggleToggleStatePropertyId: the two
+	// that carry typing and ticking.
+	UIA_ValueValuePropertyId        = 30045
+	UIA_ToggleToggleStatePropertyId = 30086
+	TreeScope_Subtree               = 7
 )
 
 // IIDs of the two handler interfaces.
@@ -213,9 +217,16 @@ func newPropHandler() *propHandler {
 }
 
 // addPropertyChanged registers the handler for a property on an element.
+// addPropertyChanged registers the handler for a set of properties on an
+// element and its subtree. Name alone is not enough: typing into an edit
+// changes Value, ticking a box changes ToggleState, and both stayed silent
+// until they were listed here (measured 12.11.2026).
 func addPropertyChanged(auto *wa.IUIAutomation, element *wa.IUIAutomationElement,
-	cache *wa.IUIAutomationCacheRequest, handler *propHandler, propertyID int32) uintptr {
-	prop := uintptr(propertyID)
+	cache *wa.IUIAutomationCacheRequest, handler *propHandler, propertyIDs ...int32) uintptr {
+	props := make([]uintptr, len(propertyIDs))
+	for i, id := range propertyIDs {
+		props[i] = uintptr(id)
+	}
 	hr, _, _ := syscall.Syscall9(
 		auto.VTable().AddPropertyChangedEventHandlerNativeArray,
 		7,
@@ -224,8 +235,8 @@ func addPropertyChanged(auto *wa.IUIAutomation, element *wa.IUIAutomationElement
 		uintptr(TreeScope_Subtree),
 		uintptr(unsafe.Pointer(cache)),
 		uintptr(unsafe.Pointer(handler)),
-		uintptr(unsafe.Pointer(&prop)),
-		1,
+		uintptr(unsafe.Pointer(&props[0])),
+		uintptr(len(props)),
 		0,
 		0)
 	return hr
@@ -490,7 +501,7 @@ func modeEvents(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 	ph := newPropHandler()
 	sh := newStructHandler()
 
-	hr := addPropertyChanged(auto, target, evCache, ph, UIA_NamePropertyId)
+	hr := addPropertyChanged(auto, target, evCache, ph, watchedProperties()...)
 	fmt.Printf("subscribe property name: HRESULT 0x%08x\n", uint32(hr))
 	hr = addStructureChanged(auto, target, evCache, sh)
 	fmt.Printf("subscribe structure: HRESULT 0x%08x\n", uint32(hr))
@@ -546,7 +557,7 @@ func modeEvents(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 				if h, err := next.Get_CurrentNativeWindowHandle(); err == nil {
 					watchHandle = uintptr(h)
 				}
-				addPropertyChanged(auto, next, evCache, ph, UIA_NamePropertyId)
+				addPropertyChanged(auto, next, evCache, ph, watchedProperties()...)
 				addStructureChanged(auto, next, evCache, sh)
 				next.Release()
 				emitEvent(fmt.Sprintf("window changed: %q", watchTitle))
@@ -717,4 +728,11 @@ func dialogKey(d *dialog) string {
 		first = d.Texts[0]
 	}
 	return fmt.Sprintf("%d|%s|%s", d.PID, d.Title, first)
+}
+
+// watchedProperties is what the stream reports besides structure and dialogs.
+// Name covers labels and titles, Value the content of an edit, ToggleState the
+// state of a check box.
+func watchedProperties() []int32 {
+	return []int32{UIA_NamePropertyId, UIA_ValueValuePropertyId, UIA_ToggleToggleStatePropertyId}
 }
