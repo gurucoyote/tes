@@ -161,3 +161,20 @@ Martin es will. Aufgeraeumt: Hakenprobe mit Martins ok hart beendet (PID 5072),
 kein chen-Prozess, kein Probe-Fenster mehr offen. Ein Notepad mit
 "*Hintergrundtest" liegt noch offen (ungespeicherter Text aus einem frueheren
 Lauf) - nicht angefasst.
+
+## Nachtrag 22:12 - Epic chen-mrp abgenommen und zu
+
+Commit 2745ecc: zwei COM-Auftraege im Aktor (officeorder.go), word-append und
+excel-set, beide mit Rueckleseprobe. Abnahme gemessen: word confirmed
+raised=false 177 ms, navigate confirmed raised=false 186 ms, text confirmed
+raised=false 6 ms, Vordergrund blieb das Terminal. Damit sind alle Tickets des
+Epics geschlossen.
+
+Aufgeraeumt bis auf eine Ausnahme: chen-Browser zu, kein Chrome mit dem
+chen-Profil. WINWORD.EXE (PID 27264) mit abnahme.docx liess sich nicht
+schliessen (chen close not confirmed, COM Quit(0) ohne Wirkung); der harte
+Abbruch braucht Martins Zustimmung. Probe-Datei: ~/.hermes/cache/scratch/
+abnahme.docx, Skript abnahme.js daneben.
+
+Offen bleiben: chen-uqz (leere Fenstererfassung), chen-84u (Enter drueckt den
+fokussierten Knopf nicht) und die Stufe-C-Aufzeichnung (chen-jtb und Genossen).

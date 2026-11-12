@@ -151,3 +151,21 @@ ausgelesen mit `chen read "chen Fernbedienung"`.
 Grenzen: nur sichtbare Fenster mit Titel werden gemeldet. Ereignisse, die
 schneller kommen als die Drosselung erlaubt, fallen weg - fuer eine Anzeige
 richtig, fuer ein Protokoll zu grob.
+
+## Abnahme des Epics (gemessen 12.11.2026, 22:08)
+
+Ein Skriptfenster, ein Knopf, drei Auftraege - und das Fenster bleibt vorn.
+
+| Auftrag | Weg | raised | Dauer | Urteil |
+| --- | --- | --- | --- | --- |
+| word-append (Text ans Dokumentende) | COM, Range.InsertAfter | false | 177 ms | confirmed, Rueckleseprobe aus Content.Text |
+| navigate https://example.com | CDP, Runtime.evaluate | false | 186 ms | confirmed |
+| text (Seitentext lesen) | CDP | false | 6 ms | confirmed, 1301 Zeichen |
+
+Vordergrund vorher und nachher: Windows Terminal. Kein Fenster kam nach vorn.
+Die beiden neuen Auftraege stehen in officeorder.go und werden wie die
+Browser-Auftraege im Aktor abgewickelt, sind also auch aus der GUI erreichbar.
+
+Grenze aus dem Lauf: ein Word, das sich nicht schliessen laesst, blieb danach
+offen - chen close meldete "not confirmed", COM Quit(0) half nicht, WINWORD
+liess sich nur mit einem harten Abbruch beenden.
