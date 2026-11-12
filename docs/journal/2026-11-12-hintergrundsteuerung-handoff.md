@@ -93,8 +93,21 @@ watch --help, gui --help. chen hat keine Unit-Tests; geprüft wird an Proben.
 - Probe-Fenster zu, Word und Excel geschlossen, kein haengender Prozess.
 
 Naechster Schritt
-chen-bx4 (Browser-Auftraege ueber CDP), danach chen-p64 (GUI als Fernbedienung)
-und chen-f2o (Beobachter).
+chen-p64 (GUI als Fernbedienung): chen gui soll Auftraege an den Aktor geben,
+statt selbst zu arbeiten. Danach chen-f2o (Beobachter) und chen-uqz (leere
+Fenstererfassung).
+
+## Nachtrag 21:12 - chen-bx4 erledigt
+
+- Der Aktor kennt jetzt vier Browser-Auftraege ueber CDP: navigate, click (nach
+  sichtbarem Text), type (CSS-Selektor plus value), text (Seitentext). Gemessen
+  ohne Hochziehen: text 29 ms, navigate 489 ms, click 3-10 ms, type 9 ms, alle
+  confirmed. Commit 4125da2.
+- Das Browser-Profil ist jetzt fest (`%TEMP%\chen-browser-profile`), weil der
+  Aktor den Debug-Port nur dort findet. Nebenwirkung: nur ein chen-Browser
+  gleichzeitig.
+- Firefox bleibt aussen vor: kein CDP, kein Seiteninhalt im Baum.
+
 
 
 Was der nächste Lauf nicht annehmen darf

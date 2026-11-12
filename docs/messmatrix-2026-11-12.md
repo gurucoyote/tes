@@ -94,6 +94,19 @@ Damit ist der Umbau in chen-b3p kleiner als geplant: es fehlt nicht die Stufe,
 sondern (a) die Freigabe je Muster aus dieser Tabelle, (b) ein `raised`-Vermerk
 in der act-Zeile, (c) der Fokuswaechter von 50 ms.
 
+## Auftraege an den Browser (gemessen 12.11.2026, 21:10)
+
+| Auftrag | Aufruf | raised | Wirkung | Zeit |
+| --- | --- | --- | --- | --- |
+| text | `{"action":"text"}` | 0 | Seitentext, 1301 Zeichen | 29 ms |
+| navigate | `{"action":"navigate","element":"https://www.iana.org"}` | 0 | Adresse gewechselt | 489 ms |
+| click | `{"action":"click","element":"Learn more"}` | 0 | Knopf geklickt | 3-10 ms |
+| type | `{"action":"type","element":"#q","value":"hallo"}` | 0 | Feld haelt den Text | 9 ms |
+
+Der Browser laeuft mit einem festen Profil (`%TEMP%\chen-browser-profile`), weil
+der Aktor den Debug-Port nur dort findet. Nebenwirkung: nur ein chen-Browser
+gleichzeitig. Firefox faellt aus: kein CDP, kein Seiteninhalt im Baum.
+
 ## Schreiben ueber COM (gemessen 12.11.2026, 20:58)
 
 | Anwendung | Aktion | Weg | raised | Wirkung | Urteil |
