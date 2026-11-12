@@ -75,10 +75,27 @@ watch --help, gui --help. chen hat keine Unit-Tests; geprüft wird an Proben.
 - Commit cf3c471, Ticket chen-b3p zu. Offen: chen-fif, dann chen-bsm (COM) und
   chen-bx4 (Browser-Aufträge).
 
-Nächster Schritt
-chen-fif: ein Fensterwechsel im Umfeld darf nicht mehr als Wirkung gelten
-(confirmAction). Danach chen-bsm (Word-Text und Excel-Zellen über COM) und
-chen-bx4 (Browser-Aufträge über CDP).
+## Nachtrag 21:05 - chen-bsm erledigt, chen-blk und chen-fif zu
+
+- Schreiben geht jetzt ueber COM: `chen excel --set A1=42` und
+  `chen word --append "Text"`, beide mit Rueckleseprobe und ohne Hochziehen
+  (gemessen 12.11.2026, raised 0, Vordergrund blieb Windows Terminal).
+  Commit a4747e9.
+- chen word stuerzte bei Word ohne Dokument mit einer Zugriffsverletzung ab
+  (ActiveDocument liefert dann einen ungueltigen Dispatch); jetzt wird
+  Documents.Count geprueft, der Leseweg und der Schreibweg.
+- chen-blk: Legacy-Aufruf mit 1500-ms-Frist, Dialog-Erkennung ueber EnumWindows
+  (UIA in den blockierten Prozess lesen hing 180 s). Commit c1783aa.
+- chen-fif: ein Fensterwechsel zaehlt nur noch bei genau einem verschwundenen
+  Fenster oder bei einem Dialog des Zielprogramms. Commit c0574b7.
+- Neu offen: chen-uqz (Fenstererfassung kann leer zurueckkommen und meldet dann
+  alles als verschwunden; Sofortmassnahme in confirmation.go, Ursache offen).
+- Probe-Fenster zu, Word und Excel geschlossen, kein haengender Prozess.
+
+Naechster Schritt
+chen-bx4 (Browser-Auftraege ueber CDP), danach chen-p64 (GUI als Fernbedienung)
+und chen-f2o (Beobachter).
+
 
 Was der nächste Lauf nicht annehmen darf
 Die GUI benutzt den Aktor noch NICHT. chen gui und chen act sind heute zwei

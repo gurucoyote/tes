@@ -94,6 +94,17 @@ Damit ist der Umbau in chen-b3p kleiner als geplant: es fehlt nicht die Stufe,
 sondern (a) die Freigabe je Muster aus dieser Tabelle, (b) ein `raised`-Vermerk
 in der act-Zeile, (c) der Fokuswaechter von 50 ms.
 
+## Schreiben ueber COM (gemessen 12.11.2026, 20:58)
+
+| Anwendung | Aktion | Weg | raised | Wirkung | Urteil |
+| --- | --- | --- | --- | --- | --- |
+| Excel | `chen excel --set A1=42` | COM, Range.Value | 0 | ja, zurueckgelesen "42" | confirmed |
+| Word | `chen word --append "Text"` | COM, Range.InsertAfter | 0 | ja, Text im Dokument gefunden | confirmed |
+
+Damit ist der UIA-Weg fuer Zellen (ValuePattern, zieht hoch) ersetzt. Testdateien
+waren Kopien unter ~/.hermes/cache/scratch, ueber \\wsl.localhost geoeffnet und
+ohne Speichern geschlossen.
+
 ## Vollstaendig
 
 Alle Zeilen aus dem Ticket sind gemessen (Stand 12.11.2026, 20:28): WinForms,
