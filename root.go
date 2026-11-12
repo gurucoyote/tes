@@ -124,6 +124,7 @@ func newRootCmd() *cobra.Command {
 		newActCmd(),
 		newObserveCmd(),
 		newFocusCmd(),
+		newRecordCmd(),
 		newCheckCmd(),
 		newPatternsCmd(),
 		newTypeCmd(),
