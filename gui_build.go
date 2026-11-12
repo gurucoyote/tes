@@ -151,6 +151,12 @@ func buildAndRun(state *guiState) error {
 		mw.Synchronize(func() { mw.Close() })
 	}
 
+	// Enter presses the focused button (chen-84u). The hook must live on the
+	// thread that runs the message loop, and that is this one.
+	if err := installEnterKey(mw); err != nil {
+		fmt.Fprintf(os.Stderr, "enter key: %v\n", err)
+	}
+
 	mw.Run()
 	return state.finish()
 }
