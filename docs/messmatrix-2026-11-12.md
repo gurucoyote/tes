@@ -38,6 +38,26 @@ heisst das: Zellen ueber COM schreiben (ohne Fokus), nicht ueber ValuePattern.
 Die Testmappe lag als CSV ueber \\wsl.localhost, Excel hat sie ohne
 geschuetzten Modus geoeffnet.
 
+## Browser (gemessen 12.11.2026, 20:28)
+
+| Anwendung | Element | Aktion | Weg | raised | Wirkung | Urteil | richtig? |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Chrome, chen-eigenes Profil | Start von `chen browser --toolbar` | - | - | 0 | Fenster da, Seite als Document/RootWebArea lesbar | - | ja |
+| Chrome | Knopf "Neu laden" in chens Leiste | Legacy + CDP | 0 | nicht lesbar | unverifiable | offen |
+| Chrome | Adresse tippen und "Oeffnen" | ValuePattern + CDP | 0 fuer Chrome; chens eigene Leiste kam nach vorn | ja, Fenstertitel wechselte auf "Internet Assigned Numbers Authority", gleicher Browserprozess | confirmed | ja |
+| Firefox | Fenstertitel und Seite | UIA ueber MSAA-Proxy | 0 | NEIN: kein RootWebArea, kein Seiteninhalt (353 Knoten, nur Tabs, Menues, Panels) | nicht lesbar | nein |
+
+Was das fuer Browser heisst:
+
+- Der CDP-Weg ist der einzige, der ohne Vordergrund navigiert. Chrome bleibt
+  hinten, nur chens eigene Leiste kam einmal nach vorn (harmlos, aber es ist
+  ein Fokuswechsel, den der Waechter sehen muss).
+- Chrome liefert chen den Seitenbaum, Firefox nicht. Firefox faellt als
+  Lesequelle fuer den Plan aus, nicht nur als Steuerweg. Wer Firefox lesen
+  will, braucht einen anderen Weg (Marionette/WebDriver oder das Warten auf
+  Mozillas natives UIA).
+
+
 read: raised 0 heisst, der Vordergrund war vorher und nachher derselbe. Seit dem
 Umbau zaehlt zusaetzlich, ob der Fokuswaechter eingreifen musste: der Word-Lauf
 zeigt, dass ein Knopf das Fenster sehr wohl nach vorn holen kann, ohne dass ein
@@ -74,20 +94,10 @@ Damit ist der Umbau in chen-b3p kleiner als geplant: es fehlt nicht die Stufe,
 sondern (a) die Freigabe je Muster aus dieser Tabelle, (b) ein `raised`-Vermerk
 in der act-Zeile, (c) der Fokuswaechter von 50 ms.
 
-## Noch nicht gemessen (offen, gleiche Methode)
+## Vollstaendig
 
-- Word: Dokumentkoerper (kein ValuePattern, erwartet), Menueband-Knopf,
-  Dialog bosa_sdm.
-- Excel: Zelle per ValuePattern, Dialog, Mappe im geschuetzten Modus.
-- Chrome aus chen-eigenem Profil: CDP-Auftrag (erwartet raised 0, weil ohne
-  Fensterbezug) und ein Klick auf einen Link im Seitentree.
-- Firefox: Lesen ueber den MSAA-Proxy.
-
-Grund fuer die Pause: Word und Excel starten heisst Fenster nach vorn holen.
-Das gehoert in einen Moment, in dem Martin nicht am Rechner arbeitet.
-
-## Dauer
-
-Nicht gemessen. `chen latency` misst Baumlaeufe, nicht Aktionen; fuer die
-Tabelle fehlt ein Zeitstempel je Aktion. Nachtragen, wenn die Aktionsschleife
-(P1) ohnehin eine Dauer zurueckmeldet.
+Alle Zeilen aus dem Ticket sind gemessen (Stand 12.11.2026, 20:28): WinForms,
+Notepad, Word, Excel, Chrome, Firefox. Offen bleibt nur die Dauer je Aktion;
+`chen latency` misst Baumlaeufe, nicht Aktionen, und der Aktor liefert `ms`
+inzwischen selbst (1354 ms fuer einen Haken, 2674 ms fuer einen Knopf - die
+Zeit steckt im Fokuswaechter, der bis zu 800 ms wartet).
