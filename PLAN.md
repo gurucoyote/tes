@@ -1053,6 +1053,68 @@ Anleitung im Skill (roderik-goja-automation, references/extending-macro-engine):
 Erstes Makro: dialog-cleanup.js - offene Dialoge melden, den harmlosen
 wegdrücken, den Rest stehen lassen und berichten.
 
+## Aufrufschnittstelle: cobra (entschieden 12.11.2026)
+
+Martin, 12.11.2026: cobra wird jetzt eingefuehrt, nicht spaeter. Begruendung:
+das switch waechst mit jedem Schalter, und die Nutzungshilfe ist ein eigener
+Gewinn. Stand bis heute: main.go parst os.Args von Hand, 22 case-Zweige ab
+Zeile 378 in einer Datei mit 923 Zeilen, keine Unterbefehle, Hilfe als
+handgeschriebener Text.
+
+Zuschnitt, in dieser Reihenfolge (Ticket chen-adr):
+
+  Stufe 1 Geruest. cobra als Abhaengigkeit, ein Root-Command, alle heutigen
+    Schalter als Flags darauf. Die Aufrufsyntax bleibt unveraendert, damit
+    scripts/ und vorhandene Makros weiterlaufen. Hilfe kommt von cobra.
+  Stufe 2 Unterbefehle. Die case-Zweige werden zu Unterbefehlen, je Ziel eine
+    gemeinsame Flag-Gruppe (Fensterwahl, Aktion, Excel, Word, Makro, Bild).
+    Alte Schalter bleiben als verborgene Aliase.
+  Stufe 3 Aufraeumen. Aliase entfernen, README und PLAN auf die neue Form,
+    Skripte mitziehen.
+
+Regel: nach jeder Stufe Build 386 und die Laufprobe. Eine Stufe ohne gruene
+Probe gilt als offen, nicht als erledigt.
+
+Preis, der bewusst gezahlt wird: rund ein Megabyte mehr Binary durch cobra und
+pflag. Bei chen zaehlt Startzeit, nicht Groesse.
+
+## Proben-GUI aus goja (entschieden 12.11.2026)
+
+Martin, 12.11.2026: die goja-GUI ist ein eigener chen-Aufruf, nicht Teil des
+UIA-Laufs. chen ist klein genug fuer mehrere Aufrufe, jeder ein eigenes Exe.
+Damit bleiben Leser und Erzeuger getrennt.
+
+goja liegt schon im Haus (makro.go, macrogen.go, Version 06.08.2026). Die
+Makro-Regeln gelten auch hier: kein Dateisystem in der Sandbox, keine Shell,
+LockOSThread, Zeitlimit je Schritt.
+
+Form: Fenster aus Primitives, nicht aus statischem Go.
+
+  probe.window({title, width, height})
+  probe.button({name, onClick})
+  probe.edit({label})
+  probe.list({items})
+  probe.checkbox({label})
+  probe.dialog({kind})
+
+Eine Probe ist dann eine .js-Datei. Die Win32-Seite (CreateWindowEx,
+Nachrichtenschleife) bleibt in Go, goja legt nur den Aufruf frei.
+
+Warum Win32 und nicht selbst gezeichnet: nur echte Steuerelemente landen ueber
+den Proxy-Anbieter im UIA-Baum. Selbst gezeichnete Flaechen waeren als Probe
+wertlos, weil auch NVDA sie nicht sieht.
+
+Eine .js-Datei als Startpunkt braucht einen Schalter, der die Datei selbst
+liest (etwa chen probe DATEI). Das ist die einzige Stelle, an der die Probe das
+Dateisystem beruehrt, und sie liegt im Go-Teil, nicht in der Sandbox.
+
+Grenzen: Nachrichtenschleife und UIA-Lauf nie im selben Prozess. Eine Probe im
+Vordergrund blockiert die Shell, also aus einem getrennten Aufruf starten.
+
+Unsicher: eigener Unterbefehl `probe`, oder ein eigenes kleines Exe neben
+chen32.exe? Der Unterbefehl passt zu Stufe 2 oben und spart einen zweiten Build.
+Ticket: chen-dzx.
+
 ## Was bewusst nicht gebaut wird
 
   Klicken nach Koordinaten
