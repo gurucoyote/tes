@@ -1,0 +1,323 @@
+//go:build windows
+
+package main
+
+// The actor is the one place where another window is made to do something.
+// One goroutine, one STA thread with its own automation object, one request at
+// a time, serialised per window. The GUI submits requests and gets a reply;
+// nothing else in the process touches COM to act.
+//
+// Decision 2026-11-12 (docs/plan-hintergrund-steuerung-2026-11-12.md): the
+// action is always attempted in the background first, the effect is read back
+// afterwards, and the reply says whether the window came to the front.
+
+import (
+	"fmt"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+
+	ole "github.com/go-ole/go-ole"
+	wa "github.com/hnakamur/w32uiautomation"
+)
+
+// actRequest is one order. The reply channel is not part of the wire format.
+type actRequest struct {
+	Num     int    `json:"num"`
+	Action  string `json:"action"`
+	Element string `json:"element"`
+	Window  string `json:"window"`
+	Yes     bool   `json:"yes"`
+	Depth   int    `json:"depth,omitempty"`
+
+	reply chan actReply
+}
+
+// actReply is the answer to one order. Verdict is one of confirmed, refuted,
+// unverifiable, refused, notfound, error. Raised says the target window came
+// to the front while the action ran.
+type actReply struct {
+	Num     int    `json:"num"`
+	Action  string `json:"action"`
+	Element string `json:"element"`
+	Window  string `json:"window"`
+	Path    string `json:"path,omitempty"`
+	Verdict string `json:"verdict"`
+	Finding string `json:"finding,omitempty"`
+	Raised  bool   `json:"raised"`
+	Ms      int64  `json:"ms"`
+	Error   string `json:"error,omitempty"`
+}
+
+// windowLocks serialises access per window. The actor and a later observer
+// thread share one of these, so no two threads work on the same application.
+type windowLocks struct {
+	mu sync.Mutex
+	m  map[string]*sync.Mutex
+}
+
+func (w *windowLocks) lock(key string) func() {
+	if key == "" {
+		key = "*"
+	}
+	w.mu.Lock()
+	if w.m == nil {
+		w.m = map[string]*sync.Mutex{}
+	}
+	l, ok := w.m[key]
+	if !ok {
+		l = &sync.Mutex{}
+		w.m[key] = l
+	}
+	w.mu.Unlock()
+	l.Lock()
+	return l.Unlock
+}
+
+type actor struct {
+	req   chan actRequest
+	locks windowLocks
+	ready chan error
+	stop  chan struct{}
+	once  sync.Once
+}
+
+func newActor() *actor {
+	return &actor{stop: make(chan struct{})}
+}
+
+// start brings up the actor thread and waits until its automation object is
+// ready. A failure here is reported instead of leaving the GUI to guess.
+func (a *actor) start() error {
+	a.req = make(chan actRequest, 16)
+	a.ready = make(chan error, 1)
+	go a.loop()
+	return <-a.ready
+}
+
+// submit hands one order to the actor and waits for its reply. A GUI that must
+// stay responsive uses submitAsync instead.
+func (a *actor) submit(r actRequest) actReply {
+	r.reply = make(chan actReply, 1)
+	select {
+	case a.req <- r:
+	case <-a.stop:
+		return actReply{Num: r.Num, Action: r.Action, Verdict: "error", Error: "actor stopped"}
+	}
+	return <-r.reply
+}
+
+func (a *actor) loop() {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+
+	if err := ole.CoInitializeEx(0, ole.COINIT_APARTMENTTHREADED); err != nil {
+		a.ready <- fmt.Errorf("CoInitializeEx: %w", err)
+		return
+	}
+	defer ole.CoUninitialize()
+
+	auto, err := wa.NewUIAutomation()
+	if err != nil {
+		a.ready <- fmt.Errorf("NewUIAutomation: %w", err)
+		return
+	}
+	walker, err := wa.NewTreeWalker(auto)
+	if err != nil {
+		a.ready <- fmt.Errorf("NewTreeWalker: %w", err)
+		return
+	}
+	root, err := auto.GetRootElement()
+	if err != nil {
+		a.ready <- fmt.Errorf("GetRootElement: %w", err)
+		return
+	}
+	a.ready <- nil
+
+	for {
+		select {
+		case <-a.stop:
+			return
+		case r := <-a.req:
+			r.reply <- a.execute(root, walker, r)
+		}
+	}
+}
+
+// actionPattern maps an order to the UIA pattern, its method and the control
+// type it is expected to hit.
+func actionPattern(action string) (int32, int, string, bool) {
+	switch action {
+	case "toggle":
+		return UIA_TogglePatternId, 0, "", true
+	case "select":
+		return UIA_SelectionItemPatternId, 0, "", true
+	case "expand":
+		return UIA_ExpandCollapsePatternId, 0, "", true
+	case "collapse":
+		return UIA_ExpandCollapsePatternId, 1, "", true
+	case "press":
+		return UIA_InvokePatternId, 0, "Button", true
+	case "default":
+		return UIA_LegacyPatternId, 1, "", true
+	}
+	return 0, 0, "", false
+}
+
+func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	r actRequest) (out actReply) {
+	started := time.Now()
+	out = actReply{Num: r.Num, Action: r.Action, Element: r.Element, Window: r.Window}
+	defer func() { out.Ms = time.Since(started).Milliseconds() }()
+
+	unlock := a.locks.lock(r.Window)
+	defer unlock()
+
+	if r.Action == "close" {
+		return a.doClose(root, walker, r, out)
+	}
+
+	patternID, method, kind, ok := actionPattern(r.Action)
+	if !ok {
+		out.Verdict, out.Error = "error", "unknown action "+r.Action
+		return
+	}
+	depth := r.Depth
+	if depth <= 0 {
+		depth = 12
+	}
+	elem, path, _, windowTitle, windowPID := findElementByNameFull(root, walker, r.Element, depth, r.Window, kind)
+	if elem == nil {
+		out.Verdict = "notfound"
+		out.Finding = "no element " + r.Element
+		return
+	}
+	defer elem.Release()
+	out.Window, out.Path = windowTitle, path
+
+	nd, _ := cachedNode(elem)
+	inFront := sameAsForeground(root, walker, windowTitle, windowPID)
+	allowed, stage, reason := permission(patternID, nd.name, r.Window,
+		targetInDialog(root, walker, path), inFront, r.Yes)
+	if !allowed {
+		out.Verdict, out.Finding = "refused", reason
+		return
+	}
+
+	fgBefore := foregroundWindow()
+	stateBefore := patternState(elem, patternID)
+	want := -1
+	if patternID == UIA_ExpandCollapsePatternId {
+		want = 1 - method
+	}
+	windowsBefore, titleBefore := windowSet(root, walker)
+
+	// Background first: the legacy layer changes the element without raising
+	// the window. Measured 2026-11-10 and 2026-11-12 for tick, button, select.
+	if stage == stageBackground || patternID == UIA_LegacyPatternId {
+		err := withFocusGuard(func() error {
+			if patternID == UIA_SelectionItemPatternId {
+				_, e := patternMethodArg(elem, UIA_LegacyPatternId, 0, 2) // Select(SELFLAG_TAKESELECTION)
+				return e
+			}
+			_, e := patternMethod(elem, UIA_LegacyPatternId, 1) // DoDefaultAction
+			return e
+		})
+		if err == nil {
+			confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
+			if !confirmed {
+				if gone, msg := elementGone(root, walker, nd.name, nd.kind, depth, r.Window); gone {
+					confirmed, finding = true, msg
+				}
+			}
+			switch {
+			case confirmed:
+				out.Raised = fgBefore != foregroundWindow()
+				out.Verdict, out.Finding = "confirmed", "legacy layer: "+finding
+				return
+			case stateBefore < 0:
+				// No readable state: the legacy call already ran, so repeating
+				// the action through the pattern would act twice. Report that
+				// the effect cannot be read instead.
+				out.Raised = fgBefore != foregroundWindow()
+				out.Verdict, out.Finding = "unverifiable", "legacy layer: "+finding
+				return
+			case !r.Yes:
+				// Readable state that did not change, and no permission to
+				// raise the window.
+				out.Raised = fgBefore != foregroundWindow()
+				out.Verdict, out.Finding = "unverifiable", "no effect in the background, legacy layer: "+finding
+				return
+			}
+			// A readable state that did not change, or --yes: the pattern path
+			// is the only remaining way, and it may raise the window.
+		}
+	}
+
+	err := withFocusGuard(func() error { _, e := patternMethod(elem, patternID, method); return e })
+	out.Raised = fgBefore != foregroundWindow()
+	if err != nil {
+		out.Verdict, out.Error = "error", err.Error()
+		return
+	}
+	confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
+	if !confirmed {
+		if gone, msg := elementGone(root, walker, nd.name, nd.kind, depth, r.Window); gone {
+			confirmed, finding = true, msg
+		}
+	}
+	if confirmed {
+		out.Verdict, out.Finding = "confirmed", finding
+		return
+	}
+	out.Verdict, out.Finding = "refuted", finding
+	return
+}
+
+// doClose closes a window through WindowPattern.Close, which is the one path
+// measured never to raise it (2026-11-10).
+func (a *actor) doClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	r actRequest, out actReply) actReply {
+	var target *wa.IUIAutomationElement
+	var windowTitle string
+	var windowPID int32
+	scanWindows(root, walker, func(w winRef) bool {
+		if target != nil {
+			return true
+		}
+		if strings.Contains(strings.ToLower(w.node.name), strings.ToLower(r.Window)) {
+			w.elem.AddRef()
+			target = w.elem
+			windowTitle, windowPID = w.node.name, w.node.pid
+			return false
+		}
+		return true
+	})
+	if target == nil {
+		out.Verdict, out.Finding = "notfound", "no window "+r.Window
+		return out
+	}
+	defer target.Release()
+	out.Window = windowTitle
+
+	fgBefore := foregroundWindow()
+	_, titleBefore := windowSet(root, walker)
+	var windowHandle uintptr
+	if h, err := target.Get_CurrentNativeWindowHandle(); err == nil {
+		windowHandle = uintptr(h)
+	}
+	if err := withFocusGuard(func() error { _, e := patternMethod(target, UIA_WindowPatternId, 0); return e }); err != nil {
+		out.Verdict, out.Error = "error", err.Error()
+		return out
+	}
+	out.Raised = fgBefore != foregroundWindow()
+	confirmed, finding := waitWindowGone(windowHandle, windowTitle, root, walker, titleBefore)
+	if confirmed {
+		out.Verdict, out.Finding = "confirmed", finding
+		return out
+	}
+	out.Verdict, out.Finding = "refuted", finding
+	_ = windowPID
+	return out
+}

@@ -121,6 +121,7 @@ func newRootCmd() *cobra.Command {
 		newCollapseCmd(),
 		newDefaultCmd(),
 		newCloseCmd(),
+		newActCmd(),
 		newCheckCmd(),
 		newPatternsCmd(),
 		newTypeCmd(),

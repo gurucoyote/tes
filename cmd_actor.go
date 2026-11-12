@@ -1,0 +1,59 @@
+//go:build windows
+
+package main
+
+// chen act runs orders from standard input and answers one JSON line each.
+// It is the testable face of the actor: the GUI uses the same actor object
+// directly, this command only speaks JSON to it.
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+
+	"github.com/spf13/cobra"
+)
+
+func newActCmd() *cobra.Command {
+	var pretty bool
+	cmd := &cobra.Command{
+		Use:   "act",
+		Short: "Run action orders from standard input, one JSON line each",
+		Long: "Reads orders as JSON lines, one per line, and answers each with one\n" +
+			"JSON line. Orders run one after another on a single thread.\n\n" +
+			"Each order: {\"num\":1,\"action\":\"press\",\"element\":\"OK\",\"window\":\"Titel\",\"yes\":true}\n" +
+			"Actions: toggle, select, expand, collapse, press, default, close.\n\n" +
+			"Example:\n" +
+			"  echo '{\"num\":1,\"action\":\"press\",\"element\":\"OK\",\"window\":\"Setup\",\"yes\":true}' | chen act",
+		RunE: func(c *cobra.Command, args []string) error {
+			a := newActor()
+			if err := a.start(); err != nil {
+				return err
+			}
+			enc := json.NewEncoder(os.Stdout)
+			enc.SetEscapeHTML(false)
+			if pretty {
+				enc.SetIndent("", "  ")
+			}
+			in := bufio.NewScanner(os.Stdin)
+			in.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+			for in.Scan() {
+				line := in.Bytes()
+				if len(line) == 0 {
+					continue
+				}
+				var req actRequest
+				if err := json.Unmarshal(line, &req); err != nil {
+					fmt.Fprintf(os.Stderr, "act: bad order: %v\n", err)
+					enc.Encode(actReply{Verdict: "error", Error: err.Error()})
+					continue
+				}
+				enc.Encode(a.submit(req))
+			}
+			return in.Err()
+		},
+	}
+	cmd.Flags().BoolVar(&pretty, "pretty", false, "indent the JSON output")
+	return cmd
+}

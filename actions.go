@@ -160,9 +160,9 @@ func withFocusGuard(tun func() error) error {
 		return err
 	}
 	if restoreFocus(before) {
-		fmt.Println("focus restored.")
+		fmt.Fprintln(os.Stderr, "focus restored.")
 	} else {
-		fmt.Printf("warning: focus stayed with the target, restoring it failed (wanted 0x%x, now 0x%x).\n", before, foregroundWindow())
+		fmt.Fprintf(os.Stderr, "warning: focus stayed with the target, restoring it failed (wanted 0x%x, now 0x%x).\n", before, foregroundWindow())
 	}
 	return err
 }
