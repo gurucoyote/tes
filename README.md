@@ -458,6 +458,22 @@ Container und der Versatz für den Titelbalken. Ein Klick in das eingebettete
 Fenster geht an den Browser, Tastatur und Screenreader arbeiten wie gewohnt
 (mit NVDA geprüft, 12.11.2026).
 
+### Beispiel: Browser-Oberfläche mit Leiste
+
+    ./chen32.exe browser --toolbar --url file:///C:/Temp/probe.html --title "chen Browser"
+
+Oben eine Leiste mit Zurück, Vorwärts, Neu laden, einem Adressfeld (zugänglicher
+Name "Adresse") und Öffnen, darunter die Browserfläche. Enter im Adressfeld
+öffnet ebenfalls. Mit --toolbar ist der Überlagerungsmodus immer an, weil nur so
+der Seiteninhalt lesbar bleibt.
+
+Zurück und Vorwärts führen eine eigene Verlaufsliste und öffnen die Seite neu;
+sie stellen keine laufende Sitzung wieder her. Grund: Chromium hat im App-Modus
+keine eigenen Knöpfe für chen, und ohne Debug-Port kann chen den Browser nicht
+selbst umblättern. Gemessen 12.11.2026: Öffnen wechselte von "chen
+Einbettungsprobe" auf "Zweite Seite", Zurück wieder zurück, das Fenster blieb
+dabei jeweils an seinem Platz (Bildschirm 58,127 bei Fenster 51,51).
+
 ## Trägheit messen: latency
 
 Ein Sensor für das Gefühl "es hängt", ohne tickende Zahlen auf dem Schirm.

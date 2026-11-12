@@ -48,6 +48,7 @@ var browserFlags struct {
 	frame   bool
 	attach  int
 	overlay bool
+	toolbar bool
 	plain   bool
 }
 
@@ -85,6 +86,7 @@ Closing the chen window closes the browser, unless --keep is given.`,
 	f.StringVar(&browserFlags.profile, "profile", "", "profile directory; default is a fresh one under the temp folder")
 	f.BoolVar(&browserFlags.keep, "keep", false, "leave the browser running when the window closes")
 	f.BoolVar(&browserFlags.frame, "frame", false, "keep the browser's own title bar instead of clipping it")
+	f.BoolVar(&browserFlags.toolbar, "toolbar", false, "show a bar with back, forward, reload and an address field above the page")
 	f.BoolVar(&browserFlags.overlay, "overlay", false, "keep the browser window separate and only lay it over the widget; keeps the page readable for chen")
 	f.BoolVar(&browserFlags.plain, "plain", false, "parent the browser directly into the widget, without a clip window")
 	f.IntVar(&browserFlags.attach, "attach", 0, "embed the window of this running process instead of starting one")
@@ -98,6 +100,12 @@ func runBrowser() error {
 	if browserFlags.url == "" && browserFlags.attach == 0 {
 		return fmt.Errorf("browser: --url is required")
 	}
+	if browserFlags.toolbar {
+		// The bar is only useful with a page chen can read, and that needs the
+		// browser to keep its own top-level window.
+		browserFlags.overlay = true
+	}
+
 	exe := browserFlags.exe
 	if exe == "" {
 		var err error
@@ -115,54 +123,77 @@ func runBrowser() error {
 		profile = filepath.Join(os.TempDir(), fmt.Sprintf("chen-browser-%d", os.Getpid()))
 	}
 
-	args := []string{
-		"--user-data-dir=" + profile,
-		"--no-first-run",
-		"--no-default-browser-check",
-		// chen wants the tree: without this Chromium builds its accessibility
-		// tree only on demand, and the page stayed invisible to chen even
-		// though it painted (measured 12.11.2026: BrowserView empty, 19 nodes).
-		"--force-renderer-accessibility",
-		// Chromium marks windows it thinks are covered as occluded and then
-		// stops drawing and exposing them. Inside a host window that guess goes
-		// wrong, so the calculation is off.
-		"--disable-features=CalculateNativeWinOcclusion",
-		"--app=" + browserFlags.url,
-		fmt.Sprintf("--window-size=%d,%d", browserFlags.width, browserFlags.height),
-	}
-	pid := int32(browserFlags.attach)
-	if pid == 0 {
+	var mw *walk.MainWindow
+	var host *walk.CustomWidget
+	var foreign win.HWND
+
+	// launch starts one browser window and leaves its handle in foreign.
+	launch := func(url string) error {
+		args := []string{
+			"--user-data-dir=" + profile,
+			"--no-first-run",
+			"--no-default-browser-check",
+			// chen wants the tree: without this Chromium builds its
+			// accessibility tree only on demand, and the page stayed invisible
+			// to chen even though it painted (measured 12.11.2026).
+			"--force-renderer-accessibility",
+			"--disable-features=CalculateNativeWinOcclusion",
+			"--app=" + url,
+			fmt.Sprintf("--window-size=%d,%d", browserFlags.width, browserFlags.height),
+		}
 		browserProcess = exec.Command(exe, args...)
 		if err := browserProcess.Start(); err != nil {
 			return fmt.Errorf("browser: start: %w", err)
 		}
-		pid = int32(browserProcess.Process.Pid)
-	} else {
-		browserFlags.keep = true
+		pid := int32(browserProcess.Process.Pid)
+		child, err := waitForWindow(pid, 20*time.Second)
+		if err != nil {
+			stopBrowser()
+			return err
+		}
+		// Let the page finish its first layout as a normal window.
+		time.Sleep(2 * time.Second)
+		foreign = child
+		browserCaption = captionHeight(child, pid)
+		if browserFlags.overlay || browserFlags.toolbar {
+			// The browser stays a top-level window: Chromium exposes the page
+			// tree only for such a window (measured 12.11.2026: as a child it
+			// ends at 19 nodes and no RootWebArea).
+			ex := win.GetWindowLongPtr(foreign, win.GWL_EXSTYLE)
+			win.SetWindowLongPtr(foreign, win.GWL_EXSTYLE, ex|win.WS_EX_TOOLWINDOW)
+			browserCaption = 0
+		}
+		return nil
 	}
 
-	child, err := waitForWindow(pid, 20*time.Second)
-	if err != nil {
-		browserProcess.Process.Kill()
+	if browserFlags.attach != 0 {
+		browserFlags.keep = true
+		child, err := waitForWindow(int32(browserFlags.attach), 20*time.Second)
+		if err != nil {
+			return err
+		}
+		foreign = child
+		browserCaption = captionHeight(child, int32(browserFlags.attach))
+		if browserFlags.overlay || browserFlags.toolbar {
+			ex := win.GetWindowLongPtr(foreign, win.GWL_EXSTYLE)
+			win.SetWindowLongPtr(foreign, win.GWL_EXSTYLE, ex|win.WS_EX_TOOLWINDOW)
+			browserCaption = 0
+		}
+	} else if err := launch(browserFlags.url); err != nil {
 		return err
 	}
-	// Let the page finish its first layout as a normal window. Chromium builds
-	// the accessibility tree for a top-level window; the page area stayed empty
-	// in chen's read when the window was reparented too early (measured
-	// 12.11.2026: 19 nodes, no RootWebArea).
-	time.Sleep(3 * time.Second)
 
 	title := browserFlags.title
 	if title == "" {
 		title = browserFlags.url
 	}
 
-	var mw *walk.MainWindow
-	var host *walk.CustomWidget
-	var foreign win.HWND
 	var clip win.HWND
 
 	place := func() {
+		if debugBrowser() {
+			fmt.Fprintf(os.Stderr, "debug place: foreign=%v host=%v\n", foreign, host != nil)
+		}
 		if foreign == 0 || host == nil {
 			return
 		}
@@ -182,11 +213,15 @@ func runBrowser() error {
 		// its own bounds when it sits at a negative position and ends up with
 		// double height (measured 12.11.2026: 1084 became 2214).
 		if browserFlags.overlay {
-			var top win.POINT
-			top.X, top.Y = 0, 0
-			win.ClientToScreen(host.Handle(), &top)
-			win.SetWindowPos(foreign, win.HWND_TOP, top.X, top.Y-logo, r.Right, r.Bottom+logo,
-				win.SWP_SHOWWINDOW)
+			// The widget's own screen rectangle, straight from Windows. Asking
+			// ClientToScreen for the same point came back as 0,0 and the
+			// browser landed in the screen corner (measured 12.11.2026).
+			var wr win.RECT
+			if !win.GetWindowRect(host.Handle(), &wr) {
+				return
+			}
+			win.SetWindowPos(foreign, win.HWND_TOP, wr.Left, wr.Top-logo,
+				wr.Right-wr.Left, wr.Bottom-wr.Top+logo, win.SWP_SHOWWINDOW)
 			return
 		}
 		if browserFlags.plain {
@@ -200,39 +235,130 @@ func runBrowser() error {
 			win.SWP_NOZORDER|win.SWP_FRAMECHANGED|win.SWP_SHOWWINDOW)
 	}
 
+	// The bar keeps its own history: back and forward reopen a page from the
+	// list instead of restoring a live session. Chromium's own buttons are not
+	// reachable in app mode, and without a debugging port chen cannot ask the
+	// browser to go back.
+	var settle func()
+	history := []string{}
+	pos := -1
+	if browserFlags.url != "" {
+		history = []string{browserFlags.url}
+		pos = 0
+	}
+
+	startAt := func(url string) {
+		stopBrowser()
+		if err := launch(url); err != nil {
+			fmt.Fprintln(os.Stderr, "browser:", err)
+			return
+		}
+		settle()
+	}
+
+	goTo := func(url string) {
+		if url == "" {
+			return
+		}
+		if pos >= 0 && history[pos] == url {
+			return
+		}
+		history = append(history[:pos+1], url)
+		pos = len(history) - 1
+		startAt(url)
+	}
+
+	var address *walk.LineEdit
+	children := []Widget{}
+	if browserFlags.toolbar {
+		children = append(children, Composite{
+			Layout: HBox{},
+			Children: []Widget{
+				PushButton{Text: "Zurück", OnClicked: func() {
+					if pos > 0 {
+						pos--
+						startAt(history[pos])
+						if address != nil {
+							address.SetText(history[pos])
+						}
+					}
+				}},
+				PushButton{Text: "Vorwärts", OnClicked: func() {
+					if pos >= 0 && pos < len(history)-1 {
+						pos++
+						startAt(history[pos])
+						if address != nil {
+							address.SetText(history[pos])
+						}
+					}
+				}},
+				PushButton{Text: "Neu laden", OnClicked: func() {
+					if pos >= 0 {
+						startAt(history[pos])
+					}
+				}},
+				LineEdit{
+					AssignTo:      &address,
+					Text:          browserFlags.url,
+					StretchFactor: 1,
+					OnKeyDown: func(key walk.Key) {
+						if key == walk.KeyReturn && address != nil {
+							goTo(address.Text())
+						}
+					},
+				},
+				PushButton{Text: "Öffnen", OnClicked: func() {
+					if address != nil {
+						goTo(address.Text())
+					}
+				}},
+			},
+		})
+	}
+	children = append(children, CustomWidget{
+		AssignTo:            &host,
+		ClearsBackground:    true,
+		InvalidatesOnResize: true,
+		StretchFactor:       1,
+		Paint: func(canvas *walk.Canvas, update walk.Rectangle) error {
+			return nil
+		},
+		OnSizeChanged: func() { place() },
+	})
+
+	// settle places the window and keeps placing it for a moment: Chromium
+	// applies its own remembered bounds shortly after start and would otherwise
+	// win the race (measured 12.11.2026: the window sat at 0,0).
+	settle = func() {
+		place()
+		go func() {
+			for i := 0; i < 8; i++ {
+				time.Sleep(400 * time.Millisecond)
+				mw.Synchronize(func() { place() })
+			}
+		}()
+	}
+
 	ui := MainWindow{
 		AssignTo: &mw,
 		Title:    title,
 		Size:     Size{Width: browserFlags.width, Height: browserFlags.height},
 		Layout:   VBox{MarginsZero: true},
-		Children: []Widget{
-			CustomWidget{
-				AssignTo:            &host,
-				ClearsBackground:    true,
-				InvalidatesOnResize: true,
-				Paint: func(canvas *walk.Canvas, update walk.Rectangle) error {
-					return nil
-				},
-				OnSizeChanged: func() { place() },
-			},
-		},
+		Children: children,
 	}
 	if err := ui.Create(); err != nil {
 		stopBrowser()
 		return fmt.Errorf("browser: create window: %w", err)
 	}
 
-	foreign = child
-	browserCaption = captionHeight(child, pid)
+	if address != nil {
+		// walk puts every label in its own window, so the address field has no
+		// name NVDA could read. The MSAA annotation is what chen gui uses.
+		setAccessibleName(address.Handle(), "Adresse")
+	}
 
-	if browserFlags.overlay {
-		// The browser stays a top-level window of its own process. Chromium
-		// exposes the page tree only for such a window; as a child it keeps
-		// quiet (measured 12.11.2026: 19 nodes, no RootWebArea).
-		ex := win.GetWindowLongPtr(foreign, win.GWL_EXSTYLE)
-		win.SetWindowLongPtr(foreign, win.GWL_EXSTYLE, ex|win.WS_EX_TOOLWINDOW)
-		browserCaption = 0
-		place()
+	if browserFlags.overlay || browserFlags.toolbar {
+		settle()
 		mw.SizeChanged().Attach(func() { place() })
 		mw.BoundsChanged().Attach(func() { place() })
 		mw.Closing().Attach(func(canceled *bool, reason walk.CloseReason) {
