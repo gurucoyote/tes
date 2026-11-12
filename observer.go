@@ -6,13 +6,17 @@ package main
 // changed, condensed: "a dialog opened in Excel" instead of a stream of raw
 // polls.
 //
-// Why a thread of its own: UIA clients do not like being spread over threads
-// with a message loop, and the main thread belongs to the window. The observer
-// therefore brings its own automation object and hands out data only - never a
-// COM pointer, which would belong to another thread's apartment.
+// It reads through user32 only (EnumWindows, titles, classes, process ids) and
+// keeps no COM object of its own. Two reasons, both measured on 12.11.2026:
+// the same data through UIA took three to four seconds per round (chen-29t), so
+// a closed dialog was reported thirteen seconds late; and reading through UIA
+// hangs entirely while another program is stuck in a modal dialog (chen-blk).
+// Win32 asks the window manager, not the program, and answers in well under a
+// millisecond.
 //
 // It shares the window locks with the actor, so a window that is being worked
-// on is skipped instead of read half-way.
+// on is skipped instead of read half-way. Where the actor is a separate process
+// (chen gui), there is nothing to share and the observer passes no locks.
 
 import (
 	"fmt"
@@ -43,9 +47,10 @@ type observer struct {
 }
 
 // observerInterval is a compromise: often enough to notice a dialog, seldom
-// enough to leave the machine alone. A UIA scan of every window costs tens of
-// milliseconds, so a tight loop would keep the CPU warm for nothing.
-const observerInterval = 1500 * time.Millisecond
+// enough to leave the machine alone. A Win32 scan of every window costs a
+// fraction of a millisecond, so half a second is cheap; measured latency from
+// closing a window to the event is one to three seconds (12.11.2026).
+const observerInterval = 500 * time.Millisecond
 
 func newObserver(locks *windowLocks) *observer {
 	return &observer{

@@ -96,6 +96,16 @@ func buildAndRun(state *guiState) error {
 
 	b := &guiBinder{state: state}
 
+	// The event label sits under the script's own content: what happens in the
+	// windows behind this one is shown here, so a screen reader user finds it
+	// by reading the window from the bottom.
+	var eventLabel *walk.Label
+	children := b.widgets(state.root.children)
+	children = append(children, Label{
+		AssignTo: &eventLabel,
+		Text:     "",
+	})
+
 	var mw *walk.MainWindow
 	ui := MainWindow{
 		AssignTo: &mw,
@@ -103,7 +113,7 @@ func buildAndRun(state *guiState) error {
 		Size:     Size{Width: width, Height: height},
 		MinSize:  Size{Width: 320, Height: 200},
 		Layout:   VBox{},
-		Children: b.widgets(state.root.children),
+		Children: children,
 	}
 	if state.root.statusBar != "" {
 		ui.StatusBarItems = []StatusBarItem{{Text: state.root.statusBar}}
@@ -113,9 +123,19 @@ func buildAndRun(state *guiState) error {
 		return fmt.Errorf("create window: %w", err)
 	}
 	state.mw = mw
+	if state.getters == nil {
+		state.getters = map[string]func() any{}
+	}
+	state.getters["ereignisse"] = func() any { return eventLabel.Text() }
 	for _, f := range b.after {
 		f()
 	}
+
+	stopEvents, evErr := startEventDisplay(mw, eventLabel)
+	if evErr != nil {
+		fmt.Fprintf(os.Stderr, "observer: %v\n", evErr)
+	}
+	defer stopEvents()
 
 	// Take the values while the widgets are alive: Closing runs before the
 	// handles are destroyed.
