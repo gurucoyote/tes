@@ -187,3 +187,31 @@ Messung".
 Grenze: der urspruengliche Aussetzer liess sich nicht auf Zuruf nachstellen; er
 trat einmal beim Schliessen von Word auf. Behoben ist der Mechanismus, der ihn
 erzeugte, nicht ein abgefangener Einzelfall.
+
+## Tastatur im GUI-Fenster (gemessen 12.11.2026, 22:47)
+
+Enter drueckte den fokussierten Knopf nicht, Leertaste schon. Ursache: walk gibt
+jede Taste zuerst an IsDialogMessage, und das fragt ein Hauptfenster nach seinem
+Standardknopf (DM_GETDEFID), bekommt 0 und verwirft Enter.
+
+Loesung: Enter als Tastenkuerzel einer walk.Action. walk prueft Kuerzel vor
+IsDialogMessage, die Aktion drueckt dann den Knopf mit dem Fokus (BM_CLICK).
+
+| Frage | Ergebnis |
+| --- | --- |
+| Aktion angelegt | installed: visible=true enabled=true |
+| Enter erreicht die Aktion | triggered: focus=0x9308d4 class="Button" |
+| Wirkung | Skript meldet "Zweiter gedrueckt", also den Knopf mit Fokus |
+| Leertaste | unveraendert |
+
+Verworfen: WH_GETMESSAGE-Hook (sah keinen einzigen Tastendruck) und das
+Beantworten von DM_GETDEFID (ohne Wirkung).
+
+Messwerkzeug dafuer: `chen focus <Titel>` holt ein Fenster wirklich nach vorn.
+Windows verweigert das Hochholen aus einem Hintergrundprozess, ohne diesen
+Umweg ist keine Tastaturmessung moeglich. Das Probefenster steht dabei wirklich
+im Vordergrund - Martin vorher ansagen.
+
+Nebenbefund: solange ein Programm aus einem Pfad laeuft, sieht WSL einen neuen
+Build an diesem Pfad nicht. Der alte Stand laeuft weiter, ohne Fehlermeldung.
+Messlaeufe deshalb aus einer frischen Kopie starten.

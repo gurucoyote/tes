@@ -178,3 +178,25 @@ abnahme.docx, Skript abnahme.js daneben.
 
 Offen bleiben: chen-uqz (leere Fenstererfassung), chen-84u (Enter drueckt den
 fokussierten Knopf nicht) und die Stufe-C-Aufzeichnung (chen-jtb und Genossen).
+
+## Nachtrag 22:50 - chen-84u erledigt, chen-uqz und Epic zu
+
+Stand: Epic chen-mrp abgenommen und geschlossen, chen-uqz und chen-84u
+geschlossen. Damit ist die Reihe, die am 12.11. mit der Messmatrix begann,
+abgearbeitet.
+
+chen-84u (Commit 53f4825): Enter ist jetzt ein Tastenkuerzel einer walk.Action
+und drueckt den Knopf mit dem Tastaturfokus. Ein WH_GETMESSAGE-Hook war der
+falsche Weg (sah keine Taste), DM_GETDEFID zu beantworten half nicht.
+
+Neu: `chen focus <Titel>` holt ein Fenster nach vorn - nur fuer Messungen, weil
+Windows das aus einem Hintergrundprozess verweigert. Regel fuer die Zukunft:
+bevor ein Fenster fuer eine Messung in den Vordergrund kommt, Martin ansagen.
+
+Zwei Lehren fuer die naechste Sitzung: Messlaeufe aus einer frischen Kopie der
+Binardatei starten (WSL liefert an einem Pfad, aus dem gerade ein Programm
+laeuft, sonst den alten Stand ohne Fehler), und die Ausgabe von chen gui landet
+in einer Datei (%TEMP%\chen-enter.log) statt auf stderr, weil stderr aus einem
+Windows-Kindprozess nicht in der Shell ankommt.
+
+Offen bleibt nur die Stufe-C-Aufzeichnung (chen-jtb und Genossen).
