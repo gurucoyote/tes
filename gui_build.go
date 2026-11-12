@@ -39,6 +39,10 @@ type guiState struct {
 	// means the script left no answer, which is not an error.
 	result goja.Value
 
+	// actor is the remote control the script reaches through act({...}): a
+	// helper process, so the window thread keeps its message loop.
+	actor *actorClient
+
 	// resultPath is where the JSON goes at close; empty keeps it on stdout.
 	resultPath string
 

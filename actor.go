@@ -97,6 +97,12 @@ func (a *actor) start() error {
 	return <-a.ready
 }
 
+// shutdown ends the actor thread. Safe to call more than once, so a command can
+// defer it without watching for double calls.
+func (a *actor) shutdown() {
+	a.once.Do(func() { close(a.stop) })
+}
+
 // submit hands one order to the actor and waits for its reply. A GUI that must
 // stay responsive uses submitAsync instead.
 func (a *actor) submit(r actRequest) actReply {
@@ -113,7 +119,12 @@ func (a *actor) loop() {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	if err := ole.CoInitializeEx(0, ole.COINIT_APARTMENTTHREADED); err != nil {
+	// The actor needs no window of its own, and UIA is a client API: a
+	// multithreaded apartment needs no message pump. In an apartment with a
+	// pump on another thread the tree came back empty (measured 12.11.2026,
+	// chen-p64: "no element Testhaken" inside chen gui, same order fine from
+	// chen act).
+	if err := ole.CoInitializeEx(0, ole.COINIT_MULTITHREADED); err != nil {
 		a.ready <- fmt.Errorf("CoInitializeEx: %w", err)
 		return
 	}
