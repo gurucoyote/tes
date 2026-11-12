@@ -140,3 +140,24 @@ eigenen Chrome, ohne Aufträge über den Aktor.
   kein Excel-Prozess mehr, kein Dialog offen. Word/Excel nur starten, wenn
   Martin ausdrücklich zustimmt, und sofort danach schließen.
 
+
+## Nachtrag 21:47 - chen-f2o erledigt, chen-29t behoben und zu
+
+Der Beobachter steht (Commit 540515b). Er liest Fenster ueber user32
+(EnumWindows, GetWindowTextW, GetClassNameW) statt ueber UIA, weil eine UIA-
+Runde drei bis vier Sekunden kostete und ein geschlossener Dialog deshalb erst
+nach dreizehn Sekunden gemeldet wurde (chen-29t). Gemessen: 49 Runden in 25
+Sekunden bei 500 ms Takt, Dialog aufgegangen 21:42:19, geschlossen 21:42:31,
+verschwunden 21:42:32.
+
+Zwei Gesichter: `chen observe` (JSON-Zeilen, --for, --interval, --debug) und
+eine Zeile in `chen gui` (gui_events.go), die die letzten vier Ereignisse zeigt
+und als Element "ereignisse" lesbar ist. Gemessen im Skriptfenster: "21:45:49
+dialog Pruefdialog11", nach dem Schliessen "21:46:02 vanished Pruefdialog11".
+
+Damit sind aus dem Plan alle Phasen ausser chen-uqz (leere Fenstererfassung,
+Sofortbremse drin) erledigt; das Epic chen-mrp kann geschlossen werden, sobald
+Martin es will. Aufgeraeumt: Hakenprobe mit Martins ok hart beendet (PID 5072),
+kein chen-Prozess, kein Probe-Fenster mehr offen. Ein Notepad mit
+"*Hintergrundtest" liegt noch offen (ungespeicherter Text aus einem frueheren
+Lauf) - nicht angefasst.

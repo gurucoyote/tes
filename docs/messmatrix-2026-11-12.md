@@ -125,3 +125,29 @@ Notepad, Word, Excel, Chrome, Firefox. Offen bleibt nur die Dauer je Aktion;
 `chen latency` misst Baumlaeufe, nicht Aktionen, und der Aktor liefert `ms`
 inzwischen selbst (1354 ms fuer einen Haken, 2674 ms fuer einen Knopf - die
 Zeit steckt im Fokuswaechter, der bis zu 800 ms wartet).
+
+## Beobachter (gemessen 12.11.2026, 21:42)
+
+Der Beobachter liest die Fensterliste ueber user32, nicht ueber UIA. Das ist
+keine Geschmacksfrage, sondern gemessen:
+
+| Frage | UIA | user32 |
+| --- | --- | --- |
+| Dauer je Runde ueber alle Fenster | 3-4 s | unter 1 ms |
+| Dialog aufgegangen bis Ereignis | bis 13 s | eine Runde (0,5 s) |
+| Fenster geschlossen bis Ereignis | kam nicht an | 1-2 s |
+| Ueber einen haengenden Zielprozess | blockiert (chen-blk) | unberuehrt |
+
+Gemessener Lauf: `chen observe --debug --interval 500ms`, Dialog aufgegangen
+21:42:19, geschlossen per `chen press OK` (confirmed "window gone") 21:42:31,
+verschwunden gemeldet 21:42:32.
+
+In `chen gui` erscheint dasselbe als Zeile unter dem Inhalt des Skripts,
+neueste zuerst, hoechstens vier Zeilen, gedrosselt (gleiches Ereignis je Fenster
+5 s einmal, hoechstens eins je 300 ms). Gemessen am Skriptfenster: "21:45:49
+dialog Pruefdialog11", nach dem Schliessen "21:46:02 vanished Pruefdialog11",
+ausgelesen mit `chen read "chen Fernbedienung"`.
+
+Grenzen: nur sichtbare Fenster mit Titel werden gemeldet. Ereignisse, die
+schneller kommen als die Drosselung erlaubt, fallen weg - fuer eine Anzeige
+richtig, fuer ein Protokoll zu grob.
