@@ -391,6 +391,18 @@ schreibt vorher eine Zeile window-gone. Ohne das blieb der Strom still, bis die
 Zeit abgelaufen war (gemessen 12.11.2026 an Notepad: Strg+W, Speichern-Abfrage,
 Nicht speichern).
 
+--pick bindet an eine Nummer, an einen Teil des Titels oder an pid:N.
+Die Nummer ist nur ein Schnappschuss: während ein Programm startet, verschieben
+sich die Fensternummern, und ein Mitschnitt landet dann am falschen Fenster
+(gemessen 12.11.2026 mit Outlook, zweimal). Titelteil und pid:N bleiben stabil:
+
+    ./chen32.exe events --pick Posteingang 600
+    ./chen32.exe events --pick pid:7200 600
+
+Schließt das gebundene Fenster, während das Programm ein anderes behält,
+schaltet der Lauf auf dieses Fenster um und schreibt window-changed. Erst wenn
+das Programm kein Fenster mehr hat, kommt window-gone.
+
 Der ganze Ablauf sieht dann so aus:
 
     [14:56:56] focus: Button "Speichern"

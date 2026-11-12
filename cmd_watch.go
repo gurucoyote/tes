@@ -82,6 +82,12 @@ Use --sink FILE to write into a file and --filter TEXT to narrow the stream.
 Without --pick the structure and property events stay quiet, otherwise the
 whole desktop would flood the output.
 
+--pick binds to a window: a number from the window list, a part of its title,
+or pid:N. A number is a snapshot and shifts while a program starts, the other
+two stay stable. When the bound window closes and the program keeps another
+one (Outlook closes the mail window and keeps the main window), the stream
+moves on to that window instead of ending.
+
 Focus events come from the whole desktop, because UIA offers no per-window
 subscription for them; with --pick only focus changes of the watched process
 reach the stream. Dialogs are searched in that process too (2026-11-12).`,
@@ -93,8 +99,12 @@ reach the stream. Dialogs are searched in that process too (2026-11-12).`,
 				positional(&eventsSeconds, args[0])
 			}
 			target := uiaRoot
-			if eventsPick > 0 {
-				if e := findWindowByIndex(uiaRoot, uiaWalker, eventsPick); e != nil {
+			if eventsPickSpec != "" {
+				e, err := resolveWindowSpec(uiaRoot, uiaWalker, eventsPickSpec)
+				if err != nil {
+					return err
+				}
+				if e != nil {
 					target = e
 				}
 			}
@@ -103,12 +113,14 @@ reach the stream. Dialogs are searched in that process too (2026-11-12).`,
 		},
 	}
 	f := cmd.Flags()
-	f.IntVar(&eventsPick, "pick", 0, "limit the stream to this window number")
+	f.StringVar(&eventsPickSpec, "pick", "", "bind to a window: number, title part, or pid:N")
 	f.IntVarP(&eventsSeconds, "seconds", "s", 60, "how long to watch")
 	return cmd
 }
 
-var eventsPick int
+// eventsPickSpec is a window number, a title part or "pid:N". The number is a
+// snapshot and shifts while a program starts; the other two are stable.
+var eventsPickSpec string
 
 func newNotificationsCmd() *cobra.Command {
 	cmd := &cobra.Command{

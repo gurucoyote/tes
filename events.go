@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -397,6 +398,70 @@ func addFocusChanged(auto *wa.IUIAutomation, cache *wa.IUIAutomationCacheRequest
 	return hr
 }
 
+// resolveWindowSpec finds a window from a number, a title part or "pid:N".
+// A number is only a snapshot: while a program starts, its windows shift, and
+// a watcher bound to the number ends up on the wrong one (measured 12.11.2026
+// with Outlook). The title part and the process form stay stable.
+func resolveWindowSpec(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	spec string) (*wa.IUIAutomationElement, error) {
+	spec = strings.TrimSpace(spec)
+	if spec == "" {
+		return nil, nil
+	}
+	if n, err := strconv.Atoi(spec); err == nil {
+		e := findWindowByIndex(root, walker, n)
+		if e == nil {
+			return nil, fmt.Errorf("no window %d", n)
+		}
+		return e, nil
+	}
+	if strings.HasPrefix(spec, "pid:") {
+		pid, err := strconv.Atoi(strings.TrimPrefix(spec, "pid:"))
+		if err != nil {
+			return nil, fmt.Errorf("pid:%s is not a number", strings.TrimPrefix(spec, "pid:"))
+		}
+		e := firstWindowOfProcess(root, walker, int32(pid))
+		if e == nil {
+			return nil, fmt.Errorf("no window of process %d", pid)
+		}
+		return e, nil
+	}
+	lower := strings.ToLower(spec)
+	var found *wa.IUIAutomationElement
+	scanWindows(root, walker, func(w winRef) bool {
+		if strings.Contains(strings.ToLower(w.node.name), lower) {
+			w.elem.AddRef()
+			found = w.elem
+			return false
+		}
+		return true
+	})
+	if found == nil {
+		return nil, fmt.Errorf("no window with %q in the title", spec)
+	}
+	return found, nil
+}
+
+// firstWindowOfProcess returns the first top-level window of a process, with an
+// extra reference that the caller releases. It keeps a watcher working when the
+// window it started on closes while the program lives on.
+func firstWindowOfProcess(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	pid int32) *wa.IUIAutomationElement {
+	if pid == 0 {
+		return nil
+	}
+	var found *wa.IUIAutomationElement
+	scanWindows(root, walker, func(w winRef) bool {
+		if w.node.pid != pid {
+			return true
+		}
+		w.elem.AddRef()
+		found = w.elem
+		return false
+	})
+	return found
+}
+
 // modeEvents waits for events of a window and prints them with a timestamp.
 func modeEvents(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 	walker *wa.IUIAutomationTreeWalker, target *wa.IUIAutomationElement, seconds int, sinkPath string) {
@@ -472,6 +537,22 @@ func modeEvents(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 		pumpMessages(time.Second)
 		pollDialogs(root, walker, seen, watchPID)
 		if treeWatched && windowVanished(watchHandle, watchTitle, root, walker) {
+			// The program can outlive the window we started on: Outlook closes
+			// its item window and keeps the main window. Then the watcher moves
+			// to another window of the same process instead of ending.
+			if next := firstWindowOfProcess(root, walker, watchPID); next != nil {
+				nd, _ := cachedNode(next)
+				watchTitle = nd.name
+				if h, err := next.Get_CurrentNativeWindowHandle(); err == nil {
+					watchHandle = uintptr(h)
+				}
+				addPropertyChanged(auto, next, evCache, ph, UIA_NamePropertyId)
+				addStructureChanged(auto, next, evCache, sh)
+				next.Release()
+				emitEvent(fmt.Sprintf("window changed: %q", watchTitle))
+				eventLine("window-changed", map[string]any{"title": watchTitle, "pid": watchPID})
+				continue
+			}
 			emitEvent(fmt.Sprintf("window gone: %q", watchTitle))
 			eventLine("window-gone", map[string]any{"title": watchTitle, "pid": watchPID})
 			break
