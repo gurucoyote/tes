@@ -129,6 +129,11 @@ Drei Dinge, die man wissen muss:
   und ein UIA-Lauf im selben Prozess würden um denselben Thread streiten.
 - `onTextChanged` feuert schon beim Aufbau, weil das Setzen des Starttextes ein
   Änderungsereignis auslöst. Wer das nicht will, prüft im Skript auf den Wert.
+- Enter und Leertaste lösen den Knopf aus, der den Fokus hat. Windows selbst
+  schickt Enter an den Standardknopf eines Dialogs, und den gibt es im
+  Hauptfenster nicht - deshalb bekommt jeder Knopf eine eigene
+  Fensterprozedur, die Enter in einen Klick umsetzt. Gleiches gilt für das
+  Auslösen über NVDA.
 - Unter der Haube steht github.com/lxn/walk, also echte Controls:
   SysTreeView32, SysListView32, SysHeader32, Button, ComboBox,
   msctls_statusbar32. Nur die sind für NVDA und den UIA-Baum brauchbar.

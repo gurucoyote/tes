@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -83,6 +84,12 @@ var (
 	lastKey      string
 	lastGleich   int
 	pending      []pendingEvent
+
+	// eventMu guards pending and eventZaehler. UIA calls the handlers from
+	// COM threads, while drain() reads on the main thread. Without the lock
+	// the slice header tears under event load, which showed up as
+	// "unexpected return pc" and a corrupted stack inside the runtime.
+	eventMu sync.Mutex
 )
 
 // pendingEvent is an event that was only noted down in the callback. It is read
@@ -96,11 +103,14 @@ type pendingEvent struct {
 
 // drain reads the noted events and prints them.
 func drain() {
+	eventMu.Lock()
 	if len(pending) == 0 {
+		eventMu.Unlock()
 		return
 	}
 	local := pending
 	pending = nil
+	eventMu.Unlock()
 	for _, it := range local {
 		if !treeWatched && it.event != UIA_AutomationFocusChangedEventId {
 			it.elem.Release()
@@ -147,10 +157,12 @@ func handlePropertyChanged(this *ole.IUnknown, sender *wa.IUIAutomationElement, 
 	if sender == nil {
 		return 0
 	}
-	eventZaehler++
 	ev := sender
 	ev.AddRef()
+	eventMu.Lock()
+	eventZaehler++
 	pending = append(pending, pendingEvent{elem: ev, prop: propertyId})
+	eventMu.Unlock()
 	return 0
 }
 
@@ -262,10 +274,12 @@ func handleAutomationEvent(this *ole.IUnknown, sender *wa.IUIAutomationElement, 
 	if sender == nil {
 		return 0
 	}
-	eventZaehler++
 	ev := sender
 	ev.AddRef()
+	eventMu.Lock()
+	eventZaehler++
 	pending = append(pending, pendingEvent{elem: ev, event: eventId})
+	eventMu.Unlock()
 	return 0
 }
 
@@ -321,13 +335,22 @@ func modeEvents(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 	// appears is exactly what a waiting agent has to hear about, and UIA does
 	// not report it as a property change of the desktop.
 	treeWatched = target != root
+	// Room for the callbacks, so that the append in the hot path rarely has to
+	// grow: allocating inside a callback on a COM thread is the part we want
+	// to keep rare.
+	eventMu.Lock()
+	pending = make([]pendingEvent, 0, 256)
+	eventMu.Unlock()
 	seen := map[string]*dialog{}
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
 	for time.Now().Before(deadline) {
 		pumpMessages(time.Second)
 		pollDialogs(root, walker, seen)
 	}
-	fmt.Printf("\n%d events\n", eventZaehler)
+	eventMu.Lock()
+	total := eventZaehler
+	eventMu.Unlock()
+	fmt.Printf("\n%d events\n", total)
 }
 
 // --- Sink: the same events as JSON lines in a file -------------------------
