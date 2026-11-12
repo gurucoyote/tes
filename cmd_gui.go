@@ -27,10 +27,11 @@ import (
 func newGuiCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:         "gui FILE.js",
-		Short:       "Build probe windows from a script",
+		Short:       "Build a usable window from a script",
 		Annotations: map[string]string{"noUIA": "true"},
-		Long: `Build a real Win32 window from a JavaScript file, so a probe can create its
-own dialog instead of starting PowerShell.
+		Long: `Build a real Win32 window from a JavaScript file: a window that stays usable
+while chen works on programs behind it. It started as a way to make probe
+windows without PowerShell; it is now meant to be a program one can work with.
 
 The script calls window({...}) with children; every child is an element like
 label({text: "Datei"}) or pushButton({text: "OK", onClick: ...}). Elements can

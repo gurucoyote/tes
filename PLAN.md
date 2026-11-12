@@ -1240,6 +1240,11 @@ Menueleiste, Werkzeugleiste und NotifyIcon werden angebunden (entschieden
 Grenzen: Nachrichtenschleife und UIA-Lauf nie im selben Prozess. Eine Probe im
 Vordergrund blockiert die Shell, also aus einem getrennten Aufruf starten.
 
+Richtung (Martin, 13.11.2026): die GUI-Features sind von "wir stellen Win32-
+Elemente zum Testen dar" zu "verwendbare GUI" gewandert. Das Fenster ist das
+Ziel, nicht die Probe: es soll sich wie ein Programm verhalten, also Werte
+zurueckgeben, im Takt arbeiten und auf Ereignisse reagieren (Ticket chen-3lf).
+
 Aufruf (entschieden 12.11.2026): `chen gui DATEI.js`. Kein zweites Exe, kein
 eigener Unterbefehl-Name mit anderem Muster - gui ist ein Unterbefehl wie die
 anderen und wird vor dem UIA-Aufbau bedient, weil er keinen Baum braucht.
