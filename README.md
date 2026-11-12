@@ -359,6 +359,23 @@ Die Felder heißen bei Word alle "RichEdit Control"; chen nennt sie nach der
 Beschriftung links daneben. Doppelte Beschriftungen (Text und Steuerelement mit
 gleichem Namen auf einer Zeile) fallen weg.
 
+## Dialogbericht: auch die WinUI-Dialoge (Notepad)
+
+Das Windows-11-Notepad öffnet seinen Speichern-Dialog nicht mehr als eigenes
+Fenster der Klasse #32770, sondern als XAML-Popup im App-Fenster: ein Kind der
+Klasse Popup mit einer Frage als Text und den Knöpfen. chen erkennt solche
+Popups seit 12.11.2026, wenn sie mindestens zwei Knöpfe und einen Text von
+mindestens acht Zeichen tragen; Menüs und Tooltips fallen damit raus.
+Der Titel kommt aus der Frage, weil das Popup selbst keinen hat:
+
+    dialog 1: Die Datei C:\Temp\gibt es nicht.txt kann nicht gefunden werden.  Möchte...
+      process: Notepad.exe (pid 28796), Popup, embedded in the program window
+      buttons: Ja [default by name], Nein
+
+Für den Ereignisstrom zählt dabei nur noch der Prozess des überwachten
+Fensters: die Suche über alle Fenster kostete ein bis zwei Sekunden je Runde
+und verzögerte die Meldungen um dieselbe Zeit (gemessen 12.11.2026).
+
 ## Geometrie im Baumdruck: --coords
 
     ./chen32.exe text --pick 2 --reading-order --coords

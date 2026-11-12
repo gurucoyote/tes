@@ -205,6 +205,65 @@ func dumpCompact(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	walk(e, 1)
 }
 
+// xamlDialogHost reports whether a class hosts a WinUI/XAML content dialog.
+// Windows 11 Notepad and other current apps no longer open a #32770 window for
+// their prompts: the prompt lives inside the app window as a Popup (measured
+// 12.11.2026, save prompt of Notepad: Window "Popup" with three buttons and the
+// question as Text). Before this, report and the event stream said "no dialog
+// open" while the prompt was on screen.
+func xamlDialogHost(class string) bool {
+	switch class {
+	case "Popup", "ContentDialog", "Microsoft.UI.Xaml.Controls.ContentDialog":
+		return true
+	}
+	return false
+}
+
+// looksLikeContentDialog decides from the content whether a Popup is a prompt
+// and not a menu, a tooltip or a flyout: a prompt carries at least two buttons
+// and a text long enough to be a sentence. Menus hold menu items with short
+// labels and stay out.
+func looksLikeContentDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	maxDepth int) bool {
+	buttons, texts := 0, 0
+	var walk func(x *wa.IUIAutomationElement, depth int) bool
+	walk = func(x *wa.IUIAutomationElement, depth int) bool {
+		// Too deep ends this branch only; enough found ends the search.
+		if depth > maxDepth || (buttons >= 2 && texts >= 1) {
+			return false
+		}
+		child, err := walker.GetFirstChildElement(x)
+		if err != nil || child == nil {
+			return true
+		}
+		for {
+			cnd, _ := cachedNode(child)
+			switch cnd.kind {
+			case "Button":
+				if strings.TrimSpace(cnd.name) != "" {
+					buttons++
+				}
+			case "Text":
+				if len(strings.TrimSpace(cnd.name)) >= 8 {
+					texts++
+				}
+			}
+			if !walk(child, depth+1) {
+				child.Release()
+				return false
+			}
+			next, err := walker.GetNextSiblingElement(child)
+			child.Release()
+			if err != nil || next == nil {
+				return true
+			}
+			child = next
+		}
+	}
+	walk(e, 1)
+	return buttons >= 2 && texts >= 1
+}
+
 // embeddedDialog searches for an embedded dialog window inside a window.
 func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int) *wa.IUIAutomationElement {
@@ -231,6 +290,14 @@ func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 			// (measured 10.11.2026).
 			if nd.class == "NUIDialog" || nd.class == "NetUINetUIDialog" ||
 				strings.HasPrefix(nd.class, "bosa_sdm") {
+				child.AddRef()
+				matches = child
+				child.Release()
+				return false
+			}
+			// WinUI content dialogs: the container class alone is not enough
+			// (tooltips and flyouts use Popup too), so the content decides.
+			if xamlDialogHost(nd.class) && looksLikeContentDialog(child, walker, 4) {
 				child.AddRef()
 				matches = child
 				child.Release()

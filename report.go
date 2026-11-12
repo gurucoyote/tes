@@ -403,7 +403,46 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		}
 		b.Default, b.DefaultBy = isDefaultByName(b.Name)
 	}
+	// A WinUI content dialog is a Popup and carries no title of its own: its
+	// name is the container label ("Popup", "Editor", empty). The question is
+	// the only thing that names it, so it becomes the title.
+	if eingebettet && genericPopupName(d.Title, d.ClassName) && len(d.Texts) > 0 {
+		d.Title = shortenTitle(longestOfFirst(d.Texts, 3))
+	}
 	return d
+}
+
+// genericPopupName reports whether a name says nothing about the dialog.
+func genericPopupName(name, class string) bool {
+	switch name {
+	case "", "Popup", "Editor":
+		return true
+	}
+	return name == class
+}
+
+// longestOfFirst returns the longest of the first n entries.
+func longestOfFirst(list []string, n int) string {
+	best := ""
+	if n > len(list) {
+		n = len(list)
+	}
+	for _, s := range list[:n] {
+		if len(s) > len(best) {
+			best = s
+		}
+	}
+	return best
+}
+
+// shortenTitle cuts a text down to one readable line for a dialog title.
+func shortenTitle(s string) string {
+	s = strings.TrimSpace(strings.SplitN(s, "\n", 2)[0])
+	r := []rune(s)
+	if len(r) > 80 {
+		return strings.TrimSpace(string(r[:80])) + "..."
+	}
+	return s
 }
 
 // nameDialogFields names a field after the label standing to its left. Word's
@@ -497,10 +536,22 @@ func absInt(n int64) int64 {
 // collectDialogs finds own and embedded dialogs.
 func collectDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, deadline func() bool) []*dialog {
+	return collectDialogsOwned(root, walker, maxDepth, deadline, 0)
+}
+
+// collectDialogsOwned does the same but only for windows of one process when pid
+// is not zero. A watcher bound to one window passes its pid: scanning every
+// top-level window with the embedded-dialog search costs seconds per round and
+// stalls the event stream (measured 12.11.2026).
+func collectDialogsOwned(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	maxDepth int, deadline func() bool, pid int32) []*dialog {
 	var out []*dialog
 	scanWindows(root, walker, func(w winRef) bool {
 		if deadline() {
 			return false
+		}
+		if pid != 0 && w.node.pid != pid {
+			return true
 		}
 		if w.candidat && (w.kind == "Dialog" || w.node.class == "#32770") {
 			out = append(out, describeDialog(w.elem, walker, maxDepth, false))

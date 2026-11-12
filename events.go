@@ -335,6 +335,15 @@ func modeEvents(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 	// appears is exactly what a waiting agent has to hear about, and UIA does
 	// not report it as a property change of the desktop.
 	treeWatched = target != root
+	// A bound watcher only looks for dialogs of the watched process: the
+	// embedded-dialog search over every top-level window took one to two
+	// seconds per round and delayed the event stream by the same amount.
+	var watchPID int32
+	if treeWatched {
+		if nd, err := cachedNode(target); err == nil {
+			watchPID = nd.pid
+		}
+	}
 	// Room for the callbacks, so that the append in the hot path rarely has to
 	// grow: allocating inside a callback on a COM thread is the part we want
 	// to keep rare.
@@ -343,9 +352,19 @@ func modeEvents(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 	eventMu.Unlock()
 	seen := map[string]*dialog{}
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
+	ticks := 0
 	for time.Now().Before(deadline) {
+		ticks++
+		// A tick per second on stderr: when the loop hangs inside a UIA call
+		// the ticks stop, and that tells a hang apart from "no events".
+		eventMu.Lock()
+		noted := eventZaehler
+		nPending := len(pending)
+		eventMu.Unlock()
+		fmt.Fprintf(os.Stderr, "[%s] tick %d, %d events, %d pending\n",
+			time.Now().Format("15:04:05"), ticks, noted, nPending)
 		pumpMessages(time.Second)
-		pollDialogs(root, walker, seen)
+		pollDialogs(root, walker, seen, watchPID)
 	}
 	eventMu.Lock()
 	total := eventZaehler
@@ -422,9 +441,10 @@ func windowFields(d *dialog) map[string]any {
 // pollDialogs reports dialogs that appeared or disappeared since the last look.
 // This is the part that makes searching unnecessary: the stream says when a
 // dialog is there, with its text and buttons.
-func pollDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, seen map[string]*dialog) {
+func pollDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	seen map[string]*dialog, pid int32) {
 	deadline := func() bool { return false }
-	list := collectDialogs(root, walker, 8, deadline)
+	list := collectDialogsOwned(root, walker, 8, deadline, pid)
 	now := map[string]*dialog{}
 	filter := strings.ToLower(strings.TrimSpace(eventFilter))
 	for _, d := range list {
