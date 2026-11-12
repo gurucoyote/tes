@@ -399,9 +399,9 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 				}
 				fmt.Println("legacy layer had no effect; raising the window and using the pattern.")
 			} else {
-				fmt.Println("check: not confirmed -", finding, "(legacy layer, no readable state).")
-				fmt.Println("For a dialog button this usually means the old layer did nothing; repeat with --yes to raise the window.")
-				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "not confirmed", "via legacy layer: "+finding)
+				fmt.Println("check: unverifiable -", finding, "(legacy layer, no readable state).")
+				fmt.Println("The old layer ran, but this element has no state to read back, so the effect cannot be confirmed. Read the window to see the result.")
+				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "unverifiable", "via legacy layer: "+finding)
 				return
 			}
 		} else if !yes {
