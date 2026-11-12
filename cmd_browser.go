@@ -121,6 +121,7 @@ func runBrowser() error {
 	var host *walk.CustomWidget
 	var foreign win.HWND
 	var cdp *cdpConn
+	var browserPID int32
 
 	// launch starts one browser window and leaves its handle in foreign.
 	launch := func(url string) error {
@@ -145,6 +146,7 @@ func runBrowser() error {
 			return fmt.Errorf("browser: start: %w", err)
 		}
 		pid := int32(browserProcess.Process.Pid)
+		browserPID = pid
 		child, err := waitForWindow(pid, 20*time.Second)
 		if err != nil {
 			stopBrowser()
@@ -370,6 +372,49 @@ func runBrowser() error {
 		}()
 	}
 
+	// watchLayout holds the browser inside the widget. Chromium rebuilds and
+	// moves its window at moments we do not control: first paint, navigation,
+	// a DPI change. Without this the page landed outside the visible area and
+	// only the bar stayed visible (reported by Martin 12.11.2026).
+	watchLayout := func() {
+		go func() {
+			for {
+				time.Sleep(700 * time.Millisecond)
+				if host == nil || mw == nil {
+					continue
+				}
+				if foreign == 0 || win.GetWindowLongPtr(foreign, win.GWL_STYLE) == 0 {
+					if browserPID == 0 {
+						continue
+					}
+					if w, err := waitForWindow(browserPID, 2*time.Second); err == nil {
+						foreign = w
+						browserCaption = captionHeight(w, browserPID)
+					} else {
+						continue
+					}
+				}
+				done := make(chan struct{})
+				mw.Synchronize(func() {
+					defer close(done)
+					if browserFlags.overlay {
+						place()
+						return
+					}
+					if win.GetParent(foreign) != host.Handle() {
+						style := win.GetWindowLongPtr(foreign, win.GWL_STYLE)
+						style &^= win.WS_POPUP
+						style |= win.WS_CHILD | win.WS_VISIBLE
+						win.SetWindowLongPtr(foreign, win.GWL_STYLE, style)
+						win.SetParent(foreign, host.Handle())
+					}
+					place()
+				})
+				<-done
+			}
+		}()
+	}
+
 	ui := MainWindow{
 		AssignTo: &mw,
 		Title:    title,
@@ -390,6 +435,7 @@ func runBrowser() error {
 
 	if browserFlags.overlay {
 		settle()
+		watchLayout()
 		mw.SizeChanged().Attach(func() { place() })
 		mw.BoundsChanged().Attach(func() { place() })
 		mw.Closing().Attach(func(canceled *bool, reason walk.CloseReason) {
@@ -414,7 +460,7 @@ func runBrowser() error {
 	win.SetWindowLongPtr(foreign, win.GWL_STYLE, style)
 	win.SetParent(foreign, host.Handle())
 	place()
-	go wakeAccessibility(foreign, 15)
+	watchLayout()
 
 	mw.Closing().Attach(func(canceled *bool, reason walk.CloseReason) {
 		if !browserFlags.keep {
