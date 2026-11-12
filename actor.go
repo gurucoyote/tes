@@ -222,6 +222,10 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	if isBrowserOrder(r.Action) {
 		return browserOrder(r, started)
 	}
+	if isOfficeOrder(r.Action) {
+		// COM writes content without touching the window (chen-mrp).
+		return officeOrder(root, walker, r, started)
+	}
 
 	if r.Action == "close" {
 		return a.doClose(root, walker, r, out)
