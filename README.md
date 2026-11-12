@@ -442,6 +442,11 @@ seinen eigenen schmalen Titelbalken, weil das Abschneiden per Fensterstil
 Chromium dazu bringt, das Fenster als oberstes neu zu bauen; damit verschwindet
 der Seitenbaum wieder (alles gemessen 12.11.2026).
 
+Startet der Browser, steht das Fenster mit der Leiste schon offen und die Seite
+kommt nach; es entsteht kein Fenster, das minutenlang unsichtbar bleibt. Eine
+Wache hängt das Browserfenster alle 700 ms erneut ein, falls Chromium es
+verschiebt oder neu baut.
+
 Wichtig und der Grund für diese Vorgabe: als echtes Kind ist der Seiteninhalt
 vollständig lesbar, 209 Knoten mit Document "testbild.tv" [id=RootWebArea]. Als
 Überlagerung sieht NVDA die Seite nicht, weil sie nicht zum Fensterbaum gehört.

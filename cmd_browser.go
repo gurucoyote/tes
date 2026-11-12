@@ -157,7 +157,7 @@ func runBrowser() error {
 		foreign = child
 		browserCaption = captionHeight(child, pid)
 		cdp = nil
-		if c, err := cdpAttach(profile, 12*time.Second); err == nil {
+		if c, err := cdpAttach(profile, 6*time.Second); err == nil {
 			cdp = c
 		} else if debugBrowser() {
 			fmt.Fprintln(os.Stderr, "debug cdp:", err)
@@ -171,23 +171,6 @@ func runBrowser() error {
 			browserCaption = 0
 		}
 		return nil
-	}
-
-	if browserFlags.attach != 0 {
-		browserFlags.keep = true
-		child, err := waitForWindow(int32(browserFlags.attach), 20*time.Second)
-		if err != nil {
-			return err
-		}
-		foreign = child
-		browserCaption = captionHeight(child, int32(browserFlags.attach))
-		if browserFlags.overlay {
-			ex := win.GetWindowLongPtr(foreign, win.GWL_EXSTYLE)
-			win.SetWindowLongPtr(foreign, win.GWL_EXSTYLE, ex|win.WS_EX_TOOLWINDOW)
-			browserCaption = 0
-		}
-	} else if err := launch(browserFlags.url); err != nil {
-		return err
 	}
 
 	title := browserFlags.title
@@ -433,40 +416,54 @@ func runBrowser() error {
 		setAccessibleName(address.Handle(), "Adresse")
 	}
 
-	if browserFlags.overlay {
-		settle()
+	// The window is up before the browser starts, so an empty frame plus bar is
+	// visible at once. Starting first left the window hidden for up to fourteen
+	// seconds and looked like a hang (reported 12.11.2026).
+	embed := func() {
+		if browserFlags.overlay {
+			ex := win.GetWindowLongPtr(foreign, win.GWL_EXSTYLE)
+			win.SetWindowLongPtr(foreign, win.GWL_EXSTYLE, ex|win.WS_EX_TOOLWINDOW)
+			browserCaption = 0
+			settle()
+			watchLayout()
+			return
+		}
+		style := win.GetWindowLongPtr(foreign, win.GWL_STYLE)
+		// Only the child bit is added. Stripping WS_CAPTION made Chromium
+		// rebuild the window as a top-level one and the page tree vanished
+		// (measured 12.11.2026), so the browser keeps its small caption.
+		style &^= win.WS_POPUP
+		style |= win.WS_CHILD | win.WS_VISIBLE
+		win.SetWindowLongPtr(foreign, win.GWL_STYLE, style)
+		win.SetParent(foreign, host.Handle())
+		place()
 		watchLayout()
-		mw.SizeChanged().Attach(func() { place() })
-		mw.BoundsChanged().Attach(func() { place() })
-		mw.Closing().Attach(func(canceled *bool, reason walk.CloseReason) {
-			if !browserFlags.keep {
-				stopBrowser()
-			}
-		})
-		mw.Run()
-		return nil
 	}
 
-	// Embedded as a real child window. Chromium keeps its full page tree for
-	// such a window (measured 12.11.2026: RootWebArea present), while the
-	// container window used earlier hid it. To get rid of the browser's own
-	// caption the window style is stripped instead of shifting it up.
-	style := win.GetWindowLongPtr(foreign, win.GWL_STYLE)
-	// Only the child bit is added. Stripping WS_CAPTION made Chromium rebuild
-	// the window as a top-level one, and the page tree vanished again
-	// (measured 12.11.2026), so the browser keeps its own small caption.
-	style &^= win.WS_POPUP
-	style |= win.WS_CHILD | win.WS_VISIBLE
-	win.SetWindowLongPtr(foreign, win.GWL_STYLE, style)
-	win.SetParent(foreign, host.Handle())
-	place()
-	watchLayout()
+	startBrowser := func() {
+		if browserFlags.attach != 0 {
+			browserFlags.keep = true
+			child, err := waitForWindow(int32(browserFlags.attach), 20*time.Second)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "browser:", err)
+				return
+			}
+			foreign = child
+			browserCaption = captionHeight(child, int32(browserFlags.attach))
+		} else if err := launch(browserFlags.url); err != nil {
+			fmt.Fprintln(os.Stderr, "browser:", err)
+			return
+		}
+		embed()
+	}
 
 	mw.Closing().Attach(func(canceled *bool, reason walk.CloseReason) {
 		if !browserFlags.keep {
 			stopBrowser()
 		}
 	})
+
+	go startBrowser()
 	mw.Run()
 	return nil
 }
