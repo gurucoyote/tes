@@ -1104,6 +1104,32 @@ Stand 12.11.2026, gebaut und geprobt:
 Preis, der bewusst gezahlt wird: rund ein Megabyte mehr Binary durch cobra und
 pflag. Bei chen zaehlt Startzeit, nicht Groesse.
 
+## Groesse und Startzeit (gemessen 12.11.2026)
+
+Gemessen auf der Windows-Seite ueber den UNC-Pfad, also mit der Ladezeit der
+Datei ueber \\wsl.localhost - das ist der Weg, auf dem chen wirklich startet
+(eine Kopie unter /mnt/c gibt es nicht, Martins Regel).
+
+  ungestrippt  15.966.720 B = 15,23 MiB   version: Median 735 ms, min 549 ms
+                                          windows: Median 1168 ms
+  gestrippt    11.472.896 B = 10,94 MiB   version: Median 478 ms, min 427 ms
+                                          windows: Median  972 ms
+  (-ldflags "-s -w")                      4,29 MiB kleiner (28 Prozent)
+
+Laufzeit je 25 Starts (version) beziehungsweise 15 Starts (windows). Der
+Unterschied von 257 ms im Median kommt vom Laden, nicht von Go: die groessere
+Datei muss ueber die 9p-Bruecke mehr Seiten nachladen. Auf einer lokalen Platte
+waere der Abstand kleiner - nicht gemessen, weil dafuer eine Kopie unter /mnt/c
+noetig waere.
+
+Was das Strippen kostet: keine Zeilennummern in Stacktraces, kein Delve. Fuer
+ein Diagnosewerkzeug, das oft und kurz startet, ist das der bessere Tausch;
+wenn beim Bauen ein Fehler zu suchen ist, bleibt der ungestrippte Build.
+
+Skript fuer die Messung: scripts/windows-proben/measure-start.ps1 PFAD LAEUFE
+[args...] (Start ueber PowerShell mit -ExecutionPolicy Bypass, sonst verweigert
+Windows die Skriptdatei).
+
 ## Proben-GUI aus goja (entschieden 12.11.2026)
 
 Martin, 12.11.2026: die goja-GUI ist ein eigener chen-Aufruf, nicht Teil des
