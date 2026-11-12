@@ -426,6 +426,38 @@ Schließt das gebundene Fenster, während das Programm ein anderes behält,
 schaltet der Lauf auf dieses Fenster um und schreibt window-changed. Erst wenn
 das Programm kein Fenster mehr hat, kommt window-gone.
 
+## Browser im Fenster: chen browser
+
+Startet einen Chromium-Browser mit eigenem Profil und legt sein Fenster in ein
+chen-Fenster. Zwei Betriebsarten, weil Chromium sie erzwingt:
+
+    ./chen32.exe browser --url https://example.org --overlay
+    ./chen32.exe browser --url file:///C:/Temp/probe.html
+    ./chen32.exe browser --url ... --exe "C:\...\msedge.exe"
+    ./chen32.exe browser --attach 13584 --title "Fenster"
+
+overlay, die Vorgabe für Arbeit mit chen: das Browserfenster bleibt ein eigenes
+oberstes Fenster und wird nur deckungsgleich über die Fläche gelegt. Geprüft
+12.11.2026: Fenster auf 1085x723 über der Widget-Fläche, Parent 0, und der
+Seiteninhalt ist lesbar, Document "..." [id=RootWebArea], 125 Knoten.
+
+eingebettet, ohne --overlay: das Fenster wird echtes Kind einer Fläche, mit
+einem Container, der den fremden Titelbalken abschneidet. Die Optik stimmt,
+aber der Seiteninhalt ist für chen nicht lesbar, der Baum endet bei 19 Knoten
+an der Browser-Fläche.
+
+Der Grund ist Chromium, nicht chen: den Baum des Seiteninhalts gibt es nur für
+ein oberstes Fenster seines Prozesses frei. Drei Versuche halfen nicht:
+--force-renderer-accessibility, --disable-features=CalculateNativeWinOcclusion
+und eine eigene Zugriffsanfrage an das Renderer-Fenster. Mit --frame bleibt der
+Titelbalken, mit --plain hängt das Fenster ohne Container direkt an der Fläche
+(dann sieht man den Balken, bekommt aber mehr vom Browserbaum).
+
+Grenzen der Einbettung: Chromium rechnet seine Größe selbst nach, deshalb der
+Container und der Versatz für den Titelbalken. Ein Klick in das eingebettete
+Fenster geht an den Browser, Tastatur und Screenreader arbeiten wie gewohnt
+(mit NVDA geprüft, 12.11.2026).
+
 ## Trägheit messen: latency
 
 Ein Sensor für das Gefühl "es hängt", ohne tickende Zahlen auf dem Schirm.

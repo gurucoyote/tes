@@ -109,6 +109,7 @@ func newRootCmd() *cobra.Command {
 		newWatchCmd(),
 		newEventsCmd(),
 		newLatencyCmd(),
+		newBrowserCmd(),
 		newFocusedCmd(),
 		newNotificationsCmd(),
 		newFindCmd(),
