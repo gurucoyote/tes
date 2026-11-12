@@ -28,6 +28,15 @@ diesem Verzeichnis, nicht mit einem Nachbau.
 | Excel 2016 | Startbildschirm "Neu" | press | Legacy-Schicht | 0 | keine lesbare Wirkung | unverifiable | offen |
 | Excel 2016 | Startbildschirm "Leere Arbeitsmappe" | select | Legacy-Schicht | 0 (Waechter hob es kurz auf) | Auswahl blieb, keine Mappe | refuted | offen |
 | Excel 2016 | Startbildschirm "Leere Arbeitsmappe" | default | Legacy-Schicht | 0 | keine Mappe geoeffnet | unverifiable | offen |
+| Excel 2016 | Zelle A1 (DataItem) | type (ValuePattern) | Wert setzen | 1 | ja, 2 Zeichen zurueckgelesen | confirmed | ja, aber mit Hochziehen |
+
+Befund zu Excel: ValuePattern.SetValue schreibt in die Zelle und wird
+zurueckgelesen, holt aber das Fenster nach vorn (Vordergrund danach Excel,
+Klasse EXCEL7). Im Codepfad von `type` steckt kein SetFocus - das Hochziehen
+kommt von Excel selbst, weil die Zelle aktiv wird. Fuer die Hintergrundsteuerung
+heisst das: Zellen ueber COM schreiben (ohne Fokus), nicht ueber ValuePattern.
+Die Testmappe lag als CSV ueber \\wsl.localhost, Excel hat sie ohne
+geschuetzten Modus geoeffnet.
 
 read: raised 0 heisst, der Vordergrund war vorher und nachher derselbe. Seit dem
 Umbau zaehlt zusaetzlich, ob der Fokuswaechter eingreifen musste: der Word-Lauf
