@@ -541,6 +541,16 @@ Entschieden am 10.11.2026 (Martins Auftrag: "nimm deine Empfehlungen")
 - Loeschen bleibt Handarbeit. Ein Programm, das sein eigenes Protokoll
   wegwirft, nimmt die Spur, an der man einen Fehler nachvollziehen kann.
 
+## Aufzeichnung Stufe C: Stand nach dem Eingabehaken (12.11.2026)
+
+`chen record --allow TEXT --for 30s --out datei.jsonl` (Commit 96087ae) zeichnet
+Klicks und Aktions-Tasten auf. Gemessen an der Hakenprobe: Tasten kommen als
+Aktion mit Element und Fenster an, getippter Text nicht, nicht erlaubte Fenster
+werden verworfen (der Terminal blieb aussen vor). Offen: der Mausweg ist gebaut
+und markiert die Koordinate als noch nicht brauchbar (chen-05w), aber nicht
+belegt - ein injizierter Klick landete in einem nicht erlaubten Fenster und
+wurde dort richtig verworfen. Details im Ticket chen-udt.
+
 ## Lesereihenfolge an echtem Office-Dialog (chen-pdi, 10.11.2026)
 
 Gemessen am Word-Dialog Seite einrichten (Klasse bosa_sdm_msword, Kindfenster
