@@ -169,3 +169,21 @@ Browser-Auftraege im Aktor abgewickelt, sind also auch aus der GUI erreichbar.
 Grenze aus dem Lauf: ein Word, das sich nicht schliessen laesst, blieb danach
 offen - chen close meldete "not confirmed", COM Quit(0) half nicht, WINWORD
 liess sich nur mit einem harten Abbruch beenden.
+
+## Fenstervergleich nach der Umstellung (gemessen 12.11.2026, 22:26)
+
+`windowSet` liest die Fensterliste jetzt ueber user32 (derselbe Weg wie der
+Beobachter), nicht mehr ueber den UIA-Baum. Grund: der UIA-Lauf bricht beim
+ersten Anbieter ab, der nicht antwortet, und die kurze Restliste sah dann aus
+wie "alles verschwunden" (chen-uqz). Eine leere Liste gilt jetzt als "keine
+Messung".
+
+| Probe | Urteil |
+| --- | --- |
+| press "Fertig" auf der Hakenprobe | confirmed "window gone: Hakenprobe" |
+| press "Dialog" auf der Hakenprobe | confirmed "dialog opened via legacy layer: Dialogprobe", 2970 ms |
+| Mehrfach-Verschwinden | trat nicht mehr auf |
+
+Grenze: der urspruengliche Aussetzer liess sich nicht auf Zuruf nachstellen; er
+trat einmal beim Schliessen von Word auf. Behoben ist der Mechanismus, der ihn
+erzeugte, nicht ein abgefangener Einzelfall.
