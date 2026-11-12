@@ -553,8 +553,13 @@ Bildschirmskalierung: 150 Prozent, PowerShell rechnet in virtuellen Pixeln, chen
 und der Haken in echten, Faktor glatt 1,5. Seit 23:25 wird jede Klickkoordinate nach dem
 Lauf ueber ElementFromPoint zum Element (Name, Rolle, Pfad), unlesbare Treffer
 bleiben als markierte Koordinate stehen (chen-05w). Details in chen-udt und
-chen-05w. Als Naechstes: dasselbe Zeilenformat wie Stufe B, damit derselbe
-Generator beides frisst (chen-7ek).
+chen-05w. Seit 23:57 schreibt die Aufzeichnung dasselbe Zeilenformat wie Stufe B (Zeit als
+RFC3339, Aktion, Ziel, Fenster, Prozess, Pfad, Stufe, Ergebnis, Befund) plus
+source, key, role, x, y, ms; Enter und Leertaste werden press, Tab und Pfeile
+navigate. Der Generator baut daraus ein lauffaehiges Makro: gemessen, Zaehler der
+Hakenprobe 2 -> 3 (chen-7ek). Offen bleibt, dass die Wirkungspruefung des
+Generators fuer Klicks die Fenstermenge vergleicht - das meldet einen falschen
+Verdacht, gedrueckt wird trotzdem.
 
 ## Lesereihenfolge an echtem Office-Dialog (chen-pdi, 10.11.2026)
 
