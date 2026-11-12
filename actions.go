@@ -149,13 +149,13 @@ func focusGuard(tun func() error) (bool, error) {
 		return false, err
 	}
 	raised := false
-	deadline := time.Now().Add(800 * time.Millisecond)
+	deadline := time.Now().Add(400 * time.Millisecond)
 	for time.Now().Before(deadline) {
 		if foregroundWindow() != before {
 			raised = true
 			break
 		}
-		time.Sleep(40 * time.Millisecond)
+		time.Sleep(50 * time.Millisecond)
 	}
 	if !raised {
 		return false, err
@@ -377,7 +377,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	// Background stage: try the legacy layer first. It changes the element
 	// without raising the window (measured 10.11.2026: tick, button, selection).
 	if stage == stageBackground {
-		err := withFocusGuard(func() error {
+		raisedByLegacy, err := focusGuard(func() error {
 			if patternID == UIA_SelectionItemPatternId {
 				_, e := patternMethodArg(elem, UIA_LegacyPatternId, 0, 2) // Select(SELFLAG_TAKESELECTION)
 				return e
@@ -385,6 +385,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 			_, e := patternMethod(elem, UIA_LegacyPatternId, 1) // DoDefaultAction
 			return e
 		})
+		_ = raisedByLegacy
 		if err == nil {
 			confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
 			if !confirmed {
@@ -393,6 +394,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 				}
 			}
 			if confirmed {
+				fmt.Printf("raised: %v\n", raisedByLegacy || fgBefore != foregroundWindow())
 				fmt.Println("check: confirmed -", finding, "(legacy layer)")
 				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "confirmed", "via legacy layer: "+finding)
 				return
@@ -405,6 +407,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 				}
 				fmt.Println("legacy layer had no effect; raising the window and using the pattern.")
 			} else {
+				fmt.Printf("raised: %v\n", raisedByLegacy || fgBefore != foregroundWindow())
 				fmt.Println("check: unverifiable -", finding, "(legacy layer, no readable state).")
 				fmt.Println("The old layer ran, but this element has no state to read back, so the effect cannot be confirmed. Read the window to see the result.")
 				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "unverifiable", "via legacy layer: "+finding)
@@ -420,13 +423,13 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 		stage = stageDisruptive
 		fmt.Printf("policy: stage %s\n", stage)
 	}
-	err := withFocusGuard(func() error { _, e := patternMethod(elem, patternID, method); return e })
+	raisedByPattern, err := focusGuard(func() error { _, e := patternMethod(elem, patternID, method); return e })
 	if err != nil {
 		fmt.Println("error:", err)
 		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "error", err.Error())
 		return
 	}
-	fmt.Printf("done. foreground was 0x%x, now 0x%x\n", fgBefore, foregroundWindow())
+	fmt.Printf("raised: %v (foreground was 0x%x, now 0x%x)\n", raisedByPattern || fgBefore != foregroundWindow(), fgBefore, foregroundWindow())
 	confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
 	if !confirmed {
 		if gone, msg := elementGone(root, walker, nd.name, nd.kind, maxDepth, onlyIn); gone {

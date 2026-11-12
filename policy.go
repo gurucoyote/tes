@@ -138,6 +138,23 @@ func isDangerousName(name string) bool {
 	return false
 }
 
+// backgroundRelease names the patterns that may act on a window which is not
+// in front without --yes, each with the measurement that released it
+// (docs/messmatrix-2026-11-12.md). Everything else keeps the --yes gate: for
+// those, only the legacy attempt runs in the background, and the pattern
+// fallback needs a deliberate yes.
+func backgroundRelease(patternID int32) (bool, string) {
+	switch patternID {
+	case UIA_TogglePatternId:
+		return true, "toggle changed the element without raising the window (measured 12.11.2026, WinForms tick)"
+	case UIA_WindowPatternId:
+		return true, "close never raised the window (measured 12.11.2026, WinForms and Notepad)"
+	case UIA_LegacyPatternId:
+		return true, "the legacy layer changes the element without raising it; a raise is reported as raised (measured 12.11.2026)"
+	}
+	return false, ""
+}
+
 // permission decides whether an action may run. targetWindow is the title the
 // element was found in ("" when the search was not limited), inDialog tells
 // whether that window is a dialog, inFront whether its window is already the

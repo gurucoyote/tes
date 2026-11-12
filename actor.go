@@ -244,11 +244,14 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 				out.Verdict, out.Finding = "unverifiable", "legacy layer: "+finding
 				return
 			case !r.Yes:
-				// Readable state that did not change, and no permission to
-				// raise the window.
-				out.Raised = restored || fgBefore != foregroundWindow()
-				out.Verdict, out.Finding = "unverifiable", "no effect in the background, legacy layer: "+finding
-				return
+				// No permission to raise the window. Only a pattern the
+				// measurement matrix released may fall through to the
+				// pattern path anyway.
+				if safe, _ := backgroundRelease(patternID); !safe {
+					out.Raised = restored || fgBefore != foregroundWindow()
+					out.Verdict, out.Finding = "unverifiable", "no effect in the background, legacy layer: "+finding
+					return
+				}
 			}
 			// A readable state that did not change, or --yes: the pattern path
 			// is the only remaining way, and it may raise the window.
