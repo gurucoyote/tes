@@ -546,10 +546,13 @@ Entschieden am 10.11.2026 (Martins Auftrag: "nimm deine Empfehlungen")
 `chen record --allow TEXT --for 30s --out datei.jsonl` (Commit 96087ae) zeichnet
 Klicks und Aktions-Tasten auf. Gemessen an der Hakenprobe: Tasten kommen als
 Aktion mit Element und Fenster an, getippter Text nicht, nicht erlaubte Fenster
-werden verworfen (der Terminal blieb aussen vor). Offen: der Mausweg ist gebaut
-und markiert die Koordinate als noch nicht brauchbar (chen-05w), aber nicht
-belegt - ein injizierter Klick landete in einem nicht erlaubten Fenster und
-wurde dort richtig verworfen. Details im Ticket chen-udt.
+werden verworfen (der Terminal blieb aussen vor). Der Mausweg ist seit 23:13 ebenfalls belegt: ein
+Klick auf den Knopf Zaehlen steht mit Element und Fenster im Protokoll, und der
+Zaehler der Probe sprang von 1 auf 2. Die Fehlschlaege davor kamen von der
+Bildschirmskalierung: 150 Prozent, PowerShell rechnet in virtuellen Pixeln, chen
+und der Haken in echten, Faktor glatt 1,5. Offen bleibt nur das Deuten der
+Koordinate auf ein Element (chen-05w); bis dahin markiert das Protokoll den
+Klick als "coordinate only, no element yet". Details im Ticket chen-udt.
 
 ## Lesereihenfolge an echtem Office-Dialog (chen-pdi, 10.11.2026)
 
