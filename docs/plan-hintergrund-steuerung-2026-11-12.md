@@ -252,10 +252,12 @@ Gate: Ereignisse erscheinen, GUI bleibt vorn und fluessig.
 4. Braucht die GUI den Beobachter von Anfang an, oder reicht die Nachpruefung
    nach jeder Aktion?
    Vorschlag: Nachpruefung zuerst, Beobachter in P5.
-5. Browser: reicht ein von chen gestartetes Fenster mit eigenem Profil, oder
-   muss es dein laufendes Chrome mit deinen Anmeldungen sein?
-   Vorschlag: eigenes Profil zuerst (der Debug-Port ist dort erlaubt und der
-   Weg ist schon gebaut); das echte Profil erst messen, wenn der Bedarf da ist.
+5. Browser: eigenes Profil oder dein laufendes Chrome mit Anmeldungen?
+   ENTSCHIEDEN 12.11.2026: eigenstaendiges Profil. chen startet den Browser
+   selbst und steuert ihn ueber CDP; das echte Profil ist damit kein Thema
+   mehr. `--profile` bleibt als Schalter, um ein anderes Verzeichnis zu
+   waehlen (z.B. eines mit gespeicherten Anmeldungen fuer eine bestimmte
+   Seite), aber nie das laufende Standardprofil.
 
 ## Vorgeschlagene Tickets (noch nicht angelegt)
 
