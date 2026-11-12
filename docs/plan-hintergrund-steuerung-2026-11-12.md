@@ -214,8 +214,9 @@ Gegenprobe im Baum.
   navigieren, Element anklicken (Selektor), tippen, Wert lesen, JavaScript.
 - Ein Dialog, den CDP nicht sieht (Dateiauswahl, Berechtigung), laeuft ueber
   UIA und Legacy, mit Nachpruefung.
-- Firefox bleibt aussen vor: Lesen ueber UIA, Steuerung erst, wenn Mozillas
-  natives UIA draussen ist.
+- Firefox bleibt aussen vor (entschieden 13.11.2026): kein eigenes Ticket, kein
+  eigener Weg. Wenn Firefox je gesteuert wird, dann der Build aus Playwright -
+  der verhaelt sich ueber CDP wie Chrome, also derselbe Weg wie dort.
 
 Gate: eine Seite oeffnen, in ein Feld schreiben, Knopf druecken, Ergebnis
 lesen - chen bleibt vorn, `raised: 0` in jeder Zeile.
