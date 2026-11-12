@@ -205,15 +205,20 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 	}
 }
 
+// elementProcessID returns the process that owns an element, 0 when unknown.
+func elementProcessID(elem *wa.IUIAutomationElement) uint32 {
+	if v, err := elem.Get_CurrentPropertyValue(wa.UIA_ProcessIdPropertyId); err == nil {
+		return uint32(stateValue(v))
+	}
+	return 0
+}
+
 // appearedDialog reports whether one of the newly appeared titles belongs to a
 // dialog of the element's own process. A window of another program, a tooltip
 // or a shadow window is not an effect of the action.
 func appearedDialog(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	elem *wa.IUIAutomationElement, added string) (*dialog, bool) {
-	pid := int32(0)
-	if v, err := elem.Get_CurrentPropertyValue(wa.UIA_ProcessIdPropertyId); err == nil {
-		pid = int32(stateValue(v))
-	}
+	pid := int32(elementProcessID(elem))
 	wanted := map[string]bool{}
 	for _, t := range strings.Split(added, "|") {
 		if t != "" {

@@ -216,14 +216,24 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	// Background first: the legacy layer changes the element without raising
 	// the window. Measured 2026-11-10 and 2026-11-12 for tick, button, select.
 	if stage == stageBackground || patternID == UIA_LegacyPatternId {
-		restored, err := focusGuard(func() error {
-			if patternID == UIA_SelectionItemPatternId {
-				_, e := patternMethodArg(elem, UIA_LegacyPatternId, 0, 2) // Select(SELFLAG_TAKESELECTION)
-				return e
+		pid32 := elementProcessID(elem)
+		titlesBefore32 := topLevelTitlesOfProcess(pid32)
+		returned, err := legacyAction(elem, patternID)
+		restored := fgBefore != foregroundWindow()
+		if !returned {
+			// A modal dialog is holding the call. Detect it through user32 -
+			// UIA does not answer for a process stuck in a modal call - and
+			// keep the actor free.
+			fresh := newTitlesWin32(titlesBefore32, topLevelTitlesOfProcess(pid32))
+			if len(fresh) > 0 {
+				out.Raised = restored
+				out.Verdict, out.Finding = "confirmed", "dialog opened via legacy layer: "+strings.Join(fresh, ", ")
+				return
 			}
-			_, e := patternMethod(elem, UIA_LegacyPatternId, 1) // DoDefaultAction
-			return e
-		})
+			out.Raised = restored
+			out.Verdict, out.Finding = "unverifiable", "legacy call did not return within 1500 ms, a modal dialog is holding it"
+			return
+		}
 		if err == nil {
 			confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
 			if !confirmed {
