@@ -67,6 +67,42 @@ Ausgeschlossen: Tastatur. `--send-text` und jede SendInput-Variante setzen den
 Vordergrund voraus und sind mit "chen bleibt vorn" unvereinbar. Fuer Word
 heisst das: schreiben ueber COM, nicht ueber Tasten.
 
+## Browser sind ein Sonderfall - und zwar der leichte
+
+chen startet heute schon einen Browser selbst (cmd_browser.go) und spricht
+dann mit ihm ueber das DevTools-Protokoll: eigenes Profil, `--app=<url>`,
+`--remote-debugging-port=0`, Anschluss ueber `DevToolsActivePort`, dazu
+`--force-renderer-accessibility` (ohne das baute Chromium seinen Baum erst auf
+Anfrage und die Seite blieb unsichtbar, gemessen 12.11.2026). Das Fenster
+bleibt absichtlich ein Top-Level-Fenster, weil Chromium den Seitentree nur
+dafuer liefert.
+
+Damit hat der Browser einen Kanal, den Word nicht hat: CDP braucht weder Fokus
+noch Vordergrund, kann navigieren, klicken, tippen, Formulare fuellen und
+JavaScript auswerten. Das ist der staerkste Hintergrundweg von allen.
+
+Die Grenzen, belegt:
+
+- Chrome ab Version 136 ignoriert `--remote-debugging-port` und
+  `--remote-debugging-pipe` fuer das Standard-Datenverzeichnis; ein eigenes
+  `--user-data-dir` ist Pflicht (Google-Release-Notes zu Chrome 136,
+  developer.chrome.com/blog/remote-debugging-port). Chrome for Testing und
+  Chromium sind nicht betroffen.
+- Damit ist "Martins laufendes Chrome mit seinen Anmeldungen fernsteuern" der
+  harte Fall: der Port oeffnet sich am Standardprofil nicht. Bleibt entweder
+  eine Kopie des Profils (ob die Anmeldungen mitkommen, ist UNKNOWN und muss
+  gemessen werden) oder Steuerung allein ueber UIA.
+- Firefox spricht kein CDP. Nativ UIA ist noch nicht ausgeliefert, bis dahin
+  laeuft UIA ueber den MSAA/IA2-Proxy und ist laut Mozilla "somewhat buggy"
+  (Bug 1957255, Kommentar des Entwicklers). Firefox bleibt deshalb vorerst
+  Lesekanal ueber UIA, nicht Steuerkanal.
+- Was CDP nicht sieht, bleibt UIA: Dateiauswahl, Berechtigungsdialoge,
+  Downloadleiste, die Browser-Oberflaeche selbst.
+
+Folge fuer den Plan: fuer Browser wird kein UIA-Steuerweg gebaut. Aktionen
+laufen ueber CDP, UIA liest und bedient nur die nativen Dialoge.
+
+
 ## Leitplanken
 
 - Die GUI haelt den Vordergrund. Kein `SetForegroundWindow` vor einer Aktion,
@@ -107,10 +143,15 @@ Kombination aus Anwendung und Aktion messen: Handle vorher/nachher, Wirkung,
 Dauer.
 
 - Anwendungen: Notepad, Word (Dokument), Excel (Mappe), WinForms-Probe
-  (hakenprobe), Word-Dialog (bosa_sdm), Excel-Dialog.
+  (hakenprobe), Word-Dialog (bosa_sdm), Excel-Dialog, Chrome (eigenes Profil,
+  von chen gestartet), Firefox (nur Lesen).
 - Aktionen: Toggle, Invoke/press, SelectionItem, ExpandCollapse,
   LegacyIAccessible.DoDefaultAction, ValuePattern.SetValue auf einer Zelle,
   WindowPattern.Close.
+- Browser dazu getrennt: CDP navigieren/tippen (raised erwartet 0), UIA-Klick
+  auf einen Link im Seitentree, ValuePattern auf ein Eingabefeld der Seite,
+  Dateiauswahldialog oeffnen und per Legacy bedienen, dazu der Versuch, mit
+  einer Kopie des echten Profils den Debug-Port zu bekommen.
 - Je Zeile: raised (0/1), Wirkung (0/1), Dauer.
 
 Diese Tabelle speist die Politik. Ohne sie ist jede weitere Phase Raten.
@@ -146,6 +187,18 @@ Gate: Laufprobe gegen Notepad und Word, chen bleibt vorn, Log zeigt raised=nein.
 
 Gate: eine Zelle und ein Absatz geschrieben, beide Programme blieben hinten,
 Gegenprobe im Baum.
+
+### P3b - Browser ueber CDP
+
+- Der vorhandene Browser-Weg (cmd_browser.go) wird um Auftraege erweitert:
+  navigieren, Element anklicken (Selektor), tippen, Wert lesen, JavaScript.
+- Ein Dialog, den CDP nicht sieht (Dateiauswahl, Berechtigung), laeuft ueber
+  UIA und Legacy, mit Nachpruefung.
+- Firefox bleibt aussen vor: Lesen ueber UIA, Steuerung erst, wenn Mozillas
+  natives UIA draussen ist.
+
+Gate: eine Seite oeffnen, in ein Feld schreiben, Knopf druecken, Ergebnis
+lesen - chen bleibt vorn, `raised: 0` in jeder Zeile.
 
 ### P4 - GUI als Fernbedienung
 
@@ -199,6 +252,10 @@ Gate: Ereignisse erscheinen, GUI bleibt vorn und fluessig.
 4. Braucht die GUI den Beobachter von Anfang an, oder reicht die Nachpruefung
    nach jeder Aktion?
    Vorschlag: Nachpruefung zuerst, Beobachter in P5.
+5. Browser: reicht ein von chen gestartetes Fenster mit eigenem Profil, oder
+   muss es dein laufendes Chrome mit deinen Anmeldungen sein?
+   Vorschlag: eigenes Profil zuerst (der Debug-Port ist dort erlaubt und der
+   Weg ist schon gebaut); das echte Profil erst messen, wenn der Bedarf da ist.
 
 ## Vorgeschlagene Tickets (noch nicht angelegt)
 
@@ -206,6 +263,8 @@ Gate: Ereignisse erscheinen, GUI bleibt vorn und fluessig.
 - chen-xxx P1: Aktor mit Auftrags-Schlange und Fenster-Sperre.
 - chen-xxx P2: Politikebene background, act-Zeile mit raised, Waechter 50 ms.
 - chen-xxx P3: Excel-Zelle und Word-Absatz schreiben, Gegenprobe im Baum.
+- chen-xxx P3b: Browser-Auftraege ueber CDP (navigieren, klicken, tippen,
+  lesen), native Dialoge ueber UIA.
 - chen-xxx P4: GUI als Fernbedienung (Ziel, Auftrag, Ergebniszeile).
 - chen-xxx P5: Beobachter-Thread mit verdichteten Ereignissen.
 

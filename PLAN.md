@@ -1233,7 +1233,11 @@ anderen und wird vor dem UIA-Aufbau bedient, weil er keinen Baum braucht.
 Der echte Anwendungsfall: die chen-GUI bleibt vorn und bedient Word/Excel
 dahinter, ohne sie hochzuziehen. Drei Haende dafuer - UIA-Muster ohne Fokus,
 Legacy-Schicht als Rueckfall, COM fuer Inhalte (Word-Text, Excel-Zellen).
-Tastatur ist ausgeschlossen, weil sie Vordergrund verlangt. Zuerst eine
+Tastatur ist ausgeschlossen, weil sie Vordergrund verlangt. Browser sind der
+leichte Fall: chen spricht mit einem selbst gestarteten Chromium schon ueber
+CDP (cmd_browser.go), das braucht keinen Fokus; Firefox bleibt vorerst
+Lesekanal, und Chromes eigenes Profil ist seit Chrome 136 fuer den Debug-Port
+gesperrt. Zuerst eine
 Messmatrix je Anwendung und Muster, dann Aktor mit Auftrags-Schlange,
 Politikebene background, Inhalte, GUI als Fernbedienung, zuletzt Beobachter.
 Datei: `docs/plan-hintergrund-steuerung-2026-11-12.md`. Entschieden ist davon
