@@ -1181,25 +1181,38 @@ goja liegt schon im Haus (makro.go, macrogen.go, Version 06.08.2026). Die
 Makro-Regeln gelten auch hier: kein Dateisystem in der Sandbox, keine Shell,
 LockOSThread, Zeitlimit je Schritt.
 
-Form: Fenster aus Primitives, nicht aus statischem Go.
+Form: Fenster aus Primitives, nicht aus statischem Go. Umgesetzt am 12.11.2026
+als `chen gui DATEI.js` (cmd_gui.go, gui_script.go, gui_build.go).
 
-  probe.window({title, width, height})
-  probe.button({name, onClick})
-  probe.edit({label})
-  probe.list({items})
-  probe.checkbox({label})
-  probe.dialog({kind})
+Die Win32-Seite bleibt in Go, aber nicht handgeschrieben: sie steht auf
+github.com/lxn/walk (PoC in tools/go/walkpoc, Notiz docs/walk-poc-2026-11-12.md,
+Begruendung: Splitter, Layout, Statuszeile und DPI sind dort fertig, und der
+Bestand an Issues ist ueberwiegend Fragen, keine Fehler in den Controls).
+Entschieden von Martin: walk als Basis, kein Eigenbau, WebView2/Chrome spaeter.
 
-Eine Probe ist dann eine .js-Datei. Die Win32-Seite (CreateWindowEx,
-Nachrichtenschleife) bleibt in Go, goja legt nur den Aufruf frei.
+Tatsaechliche API (ohne probe-Praefix, weil jedes Skript nur ein Fenster baut):
 
-Warum Win32 und nicht selbst gezeichnet: nur echte Steuerelemente landen ueber
-den Proxy-Anbieter im UIA-Baum. Selbst gezeichnete Flaechen waeren als Probe
+  window({title, width, height, statusBar, children: [...]})
+  label({text})            lineEdit({text, onTextChanged})
+  textEdit({text})         pushButton({text, onClick})
+  checkBox({text, checked})    radioButton({text})
+  comboBox({items, selected})  listBox({items, selected})
+  table({columns, rows})   tree({nodes: [{text, children: [...]}]})
+  vbox/hbox/grid({children}), splitter({children, vertical}),
+  groupBox({title, children}), tabWidget({children: [tabPage({title, children})]})
+  close()  log(...)  messageBox(text, title?)
+
+Modelle sind JS-Arrays, Go uebersetzt sie in walk-Modelle. Callbacks laufen in
+einer Panic-Falle, damit ein Skriptfehler den Prozess nicht mitnimmt.
+
+Warum echte Controls und nicht selbst gezeichnet: nur sie landen ueber den
+Proxy-Anbieter im UIA-Baum. Selbst gezeichnete Flaechen waeren als Probe
 wertlos, weil auch NVDA sie nicht sieht.
 
-Eine .js-Datei als Startpunkt braucht einen Schalter, der die Datei selbst
-liest (etwa chen probe DATEI). Das ist die einzige Stelle, an der die Probe das
-Dateisystem beruehrt, und sie liegt im Go-Teil, nicht in der Sandbox.
+Offen: Werte aus dem Fenster ins Skript zurueckgeben (Text eines Feldes, die
+gewaehlte Zeile). Heute bekommen Callbacks keine Argumente, ein Skript kann
+also nur reagieren, nicht lesen. Ausserdem: Menues, Werkzeugleiste, NotifyIcon
+und WebView2 sind noch nicht angebunden.
 
 Grenzen: Nachrichtenschleife und UIA-Lauf nie im selben Prozess. Eine Probe im
 Vordergrund blockiert die Shell, also aus einem getrennten Aufruf starten.

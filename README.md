@@ -90,6 +90,58 @@ freigeben.
 Die Binary läuft aus WSL heraus über die Windows-Interop direkt, ohne Kopie nach /mnt/c.
 Alles ist reines Lesen: kein Klick, kein Fokus, keine Eingabe.
 
+## Fenster bauen: gui FILE.js
+
+Die Gegenrichtung zum Lesen: `chen gui` baut aus einem JavaScript ein echtes
+Win32-Fenster. Damit kann eine Probe ihren eigenen Dialog erzeugen, statt
+PowerShell und WinForms zu starten.
+
+  ./chen32.exe gui scripts/gui-beispiel.js &
+  ./chen32.exe read "chen gui Beispiel"
+
+Das Skript beschreibt das Fenster als Baum aus Objekten, ein Aufruf, ein Fenster:
+
+  window({title: "Probe", width: 640, height: 400, statusBar: "bereit",
+    children: [
+      label({text: "Datei wählen:"}),
+      hbox({children: [
+        lineEdit({text: "C:\\Temp", onTextChanged: () => log("geändert")}),
+        pushButton({text: "OK", onClick: () => close()}),
+      ]}),
+    ]})
+
+Elemente: window, label, lineEdit, textEdit, pushButton, checkBox,
+radioButton, comboBox, listBox, table, tree, separator, spacer, vbox, hbox,
+grid, splitter, groupBox, tabWidget, tabPage.
+
+Eigenschaften: text, title, name, items, columns, rows, nodes, children,
+checked, selected, width, height, vertical, readOnly, password, disabled,
+layout (vbox, hbox, grid), gridColumns, statusBar.
+
+Ereignisse: onClick, onTextChanged, onChecked, onSelected. Hilfen: `log(...)`
+schreibt auf stdout, `close()` schließt das Fenster, `messageBox(text, title?)`
+zeigt eine native Meldung.
+
+Drei Dinge, die man wissen muss:
+
+- Blockierend: das Fenster hält den Prozess, bis es geschlossen wird. Also im
+  Hintergrund starten und in einem zweiten chen-Aufruf lesen. Ein Message-Loop
+  und ein UIA-Lauf im selben Prozess würden um denselben Thread streiten.
+- `onTextChanged` feuert schon beim Aufbau, weil das Setzen des Starttextes ein
+  Änderungsereignis auslöst. Wer das nicht will, prüft im Skript auf den Wert.
+- Unter der Haube steht github.com/lxn/walk, also echte Controls:
+  SysTreeView32, SysListView32, SysHeader32, Button, ComboBox,
+  msctls_statusbar32. Nur die sind für NVDA und den UIA-Baum brauchbar.
+  Selbst gezeichnete Flächen wären unsichtbar.
+
+Die Common-Controls-6-Ressource muss eingebettet sein, sonst bricht der Start
+mit "TTM_ADDTOOL failed" ab. `scripts/build-chen.sh` erzeugt sie aus
+`scripts/chen.exe.manifest` und baut gestrippt.
+
+Gegenprobe: `scripts/gui-smoke.sh` baut das Beispielfenster und prüft mit chen
+selbst, ob Baum, Liste, Kopfzeile, Statuszeile und Knöpfe als echte Controls
+im Baum stehen.
+
 ## Fensterliste
 
 Jede Zeile: Nummer, Art, Titel, PID, Prozessname. Ein Sternchen markiert Kandidaten

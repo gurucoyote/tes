@@ -1,0 +1,35 @@
+#!/bin/sh
+# Build chen as a 32-bit Windows binary.
+#
+# 32 bit is not a preference: the 64-bit build is blocked by the endpoint
+# protection on this machine (README). The manifest is embedded as a resource
+# because the gui command needs Common Controls 6 - a manifest file next to the
+# exe is not enough, walk fails with "TTM_ADDTOOL failed" without it.
+#
+# Usage: ./scripts/build-chen.sh [--debug]
+#   --debug keeps symbols and line numbers for stack traces.
+set -e
+cd "$(dirname "$0")/.."
+
+if [ ! -f scripts/chen.exe.manifest ]; then
+	echo "build-chen: scripts/chen.exe.manifest missing" >&2
+	exit 1
+fi
+
+if command -v rsrc >/dev/null 2>&1; then
+	rsrc -manifest scripts/chen.exe.manifest -arch 386 -o rsrc_windows_386.syso
+elif [ -x /root/go/bin/rsrc ]; then
+	/root/go/bin/rsrc -manifest scripts/chen.exe.manifest -arch 386 -o rsrc_windows_386.syso
+else
+	echo "build-chen: rsrc not found (go install github.com/akavel/rsrc@latest)" >&2
+	exit 1
+fi
+
+LDFLAGS="-H windowsgui=false"
+case "$1" in
+--debug) ;;
+*) LDFLAGS="-s -w" ;;
+esac
+
+GOOS=windows GOARCH=386 CGO_ENABLED=0 go build -ldflags "$LDFLAGS" -o chen32.exe .
+ls -l chen32.exe | awk '{printf "chen32.exe  %d bytes\n", $5}'
