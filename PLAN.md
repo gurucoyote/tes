@@ -1227,3 +1227,12 @@ anderen und wird vor dem UIA-Aufbau bedient, weil er keinen Baum braucht.
   Screenshots als Grundlage für Aktionen (als Prüfbild erlaubt, siehe oben)
   Eigene Prüflogik für xlsx (das ist ebenezers Aufgabe)
   Zweite Makro-Engine mit eigenem Regelwerk
+
+## GUI und Beobachter gleichzeitig (Plan, 12.11.2026)
+
+Frage: waehrend `chen gui` laeuft, andere Fenster beobachten und beide Seiten
+miteinander reden lassen. Antwort: eigener STA-Thread mit eigener
+UIA-Instanz, Steuerung kooperativ ueber Kanaele, Messwerte gedrosselt in die
+GUI, Eingaben bleiben beim UI-Thread. Bauform, Phasen P0 bis P6, Gates,
+Risiken und die offenen Fragen stehen in `docs/plan-beobachter-2026-11-12.md`.
+Entschieden ist davon noch nichts; der Plan ist Vorschlag.
