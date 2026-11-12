@@ -191,6 +191,12 @@ stimmen.
 
 Gate: Laufprobe gegen Notepad und Word, chen bleibt vorn, Log zeigt raised=nein.
 
+Erledigt 12.11.2026 (Ticket chen-b3p, Commit cf3c471): `backgroundRelease` in
+policy.go nennt die Muster, die im Hintergrund ohne `--yes` handeln duerfen,
+jeweils mit Messbeleg; der Fokuswaechter hat jetzt 400 ms Deckel und 50 ms Takt;
+die act-Zeile und die CLI geben `raised` aus. Offen bleibt chen-fif: ein
+Fensterwechsel im Umfeld gilt noch als Wirkung.
+
 ### P3 - Inhalte schreiben
 
 - Excel: Zelle per ValuePattern versuchen und Wirkung lesen; wenn es hochzieht

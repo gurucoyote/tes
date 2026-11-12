@@ -64,10 +64,21 @@ GOOS=windows GOARCH=386 go build -o chen32.exe .
 Danach Smoke: chen (Liste), read "<Titelteil>", report, events --help,
 watch --help, gui --help. chen hat keine Unit-Tests; geprüft wird an Proben.
 
+## Nachtrag 20:35 - chen-b3p erledigt
+
+- `backgroundRelease` (policy.go) nennt die Muster, die im Hintergrund ohne
+  `--yes` handeln dürfen, mit Messbeleg: toggle, close, Legacy-Schicht. Alle
+  anderen brauchen `--yes` für den Musterweg.
+- Fokuswächter: 400 ms Deckel, 50 ms Takt. Aktion an der Hakenprobe jetzt
+  966 ms (toggle) und 2272 ms (press) statt 1354 und 2674.
+- `raised` steht in der act-Zeile des Aktors und als eigene Zeile in der CLI.
+- Commit cf3c471, Ticket chen-b3p zu. Offen: chen-fif, dann chen-bsm (COM) und
+  chen-bx4 (Browser-Aufträge).
+
 Nächster Schritt
-chen-b3p (Politik): raised-Vermerk in der act-Zeile, Freigabe je Muster aus der
-Messmatrix statt pauschalem --yes, Fokuswächter von 250 auf 50 ms. Danach die
-offenen Matrixzeilen für Word und Excel, wenn Martin nicht am Rechner ist.
+chen-fif: ein Fensterwechsel im Umfeld darf nicht mehr als Wirkung gelten
+(confirmAction). Danach chen-bsm (Word-Text und Excel-Zellen über COM) und
+chen-bx4 (Browser-Aufträge über CDP).
 
 Was der nächste Lauf nicht annehmen darf
 Die GUI benutzt den Aktor noch NICHT. chen gui und chen act sind heute zwei
