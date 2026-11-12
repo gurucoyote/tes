@@ -1,5 +1,5 @@
 # Fields that typing must refuse: a password field (PasswordChar set) and a
-# read-only field. Run, then try: chen32.exe --type "x" --field "Passwort"
+# read-only field. Run, then try: chen32.exe type "x" --field "Passwort"
 # --in Passwortprobe --yes
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing

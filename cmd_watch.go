@@ -1,0 +1,159 @@
+//go:build windows
+
+package main
+
+import (
+	"strconv"
+
+	"github.com/spf13/cobra"
+)
+
+// Options of watch, events, notifications and find.
+var (
+	watchPick     int
+	watchDepth    int
+	watchInterval int
+	watchRounds   int
+	watchSeconds  int
+
+	eventsSeconds int
+
+	notifyDepth   int
+	notifySeconds int
+
+	findPick    int
+	findDepth   int
+	findSeconds int
+)
+
+func newWatchCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "watch [WINDOW]",
+		Short: "Repeat a tree read and report what changed",
+		Long: `Read the tree of one window several times and print the difference between
+the rounds. This is about structure, not events: it tells what appeared or
+disappeared inside the window. For a stream of changes use "chen events".`,
+		Example: `  chen watch "Setup" --rounds 10 --interval 2
+  chen watch --pick 3 10 2 6`,
+		Args: cobra.ArbitraryArgs,
+		RunE: func(c *cobra.Command, args []string) error {
+			title := ""
+			if len(args) > 0 {
+				title = args[0]
+			}
+			if len(args) > 1 {
+				positional(&watchInterval, args[1])
+			}
+			if len(args) > 2 {
+				positional(&watchRounds, args[2])
+			}
+			if len(args) > 3 {
+				positional(&watchDepth, args[3])
+			}
+			if title == "" && watchPick == 0 {
+				return errNeedTarget()
+			}
+			target, err := resolveWindow(title, watchPick)
+			if err != nil {
+				return err
+			}
+			defer target.Release()
+			modeWatch(target, uiaWalker, watchDepth, watchInterval, watchRounds)
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.IntVar(&watchPick, "pick", 0, "window number from the window list")
+	f.IntVarP(&watchDepth, "depth", "d", 10, "maximum depth of the tree")
+	f.IntVar(&watchInterval, "interval", 2, "seconds between two reads")
+	f.IntVar(&watchRounds, "rounds", 10, "number of reads")
+	return cmd
+}
+
+func newEventsCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "events [SECONDS]",
+		Short: "Stream UI events as JSON lines",
+		Long: `Watch the desktop and write events as JSON lines: dialog-appeared,
+dialog-gone, focus, structure, property. The stream works without a window;
+with --pick it is limited to that window.
+
+Use --sink FILE to write into a file and --filter TEXT to narrow the stream.
+Without --pick the structure and property events stay quiet, otherwise the
+whole desktop would flood the output.`,
+		Example: `  chen events 60 --sink "\\\\wsl.localhost\\Ubuntu\\root\\events.jsonl"
+  chen events --pick 3 --filter Setup 120`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(c *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				positional(&eventsSeconds, args[0])
+			}
+			target := uiaRoot
+			if eventsPick > 0 {
+				if e := findWindowByIndex(uiaRoot, uiaWalker, eventsPick); e != nil {
+					target = e
+				}
+			}
+			modeEvents(uiaAuto, uiaRoot, uiaWalker, target, eventsSeconds, eventSink)
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.IntVar(&eventsPick, "pick", 0, "limit the stream to this window number")
+	f.IntVarP(&eventsSeconds, "seconds", "s", 60, "how long to watch")
+	return cmd
+}
+
+var eventsPick int
+
+func newNotificationsCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "notifications",
+		Short: "Show dialogs, tooltips, toasts and popups",
+		Long: `Collect everything that looks like a notification: dialogs, tooltips,
+toasts and popups, with their buttons and texts. This is the fastest way to
+see what just appeared on the desktop.`,
+		Example: `  chen notifications
+  chen notifications --depth 6 --seconds 10`,
+		Args: cobra.NoArgs,
+		RunE: func(c *cobra.Command, args []string) error {
+			modeNotifications(uiaRoot, uiaWalker, notifyDepth, notifySeconds)
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.IntVarP(&notifyDepth, "depth", "d", 10, "maximum depth of the tree")
+	f.IntVarP(&notifySeconds, "seconds", "s", 20, "time limit")
+	return cmd
+}
+
+func newFindCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "find NEEDLE",
+		Short: "Find an element by name in every window",
+		Long: `Look for an element whose name contains NEEDLE. Cell contents do not count:
+Excel does not put cells into the tree as named elements, use "chen excel" for
+those. Text from terminals and rich edit controls comes through "chen text".`,
+		Example: `  chen find "error"
+  chen find "Speichern" --depth 16`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(c *cobra.Command, args []string) error {
+			modeFind(uiaRoot, uiaWalker, args[0], findDepth, findSeconds)
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.IntVar(&findPick, "pick", 0, "limit the search to this window number")
+	f.IntVarP(&findDepth, "depth", "d", 12, "maximum search depth")
+	f.IntVarP(&findSeconds, "seconds", "s", 30, "time limit")
+	return cmd
+}
+
+// positional writes a number from the arguments into a flag value, if it is
+// one. Old calls put depth and seconds positionally, the flags stay the
+// clearer way.
+func positional(dst *int, s string) {
+	if v, err := strconv.Atoi(s); err == nil {
+		*dst = v
+	}
+}

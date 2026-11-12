@@ -16,44 +16,52 @@ geprüft.
 
     GOOS=windows GOARCH=386 go build -o chen32.exe .
     ./chen32.exe                      # Fenster auflisten
-    ./chen32.exe --focused            # wo arbeitet der Nutzer gerade
-    ./chen32.exe --pick 4             # Baum des Fensters Nr. 4
-    ./chen32.exe --text --pick 4      # Text des Fensters Nr. 4
-    ./chen32.exe --watch --pick 2 5 16 12   # Änderungen, 5s Takt, 16 Runden, Tiefe 12
-    ./chen32.exe "Notepad" 6 25       # Baum per Titelteil, Tiefe 6, 25 s
-    ./chen32.exe --notifications      # Dialoge, Tooltips, Toasts, Popups
-    ./chen32.exe --find "Datei"       # Element mit diesem Namen suchen
-    ./chen32.exe --excel              # laufende Excel-Mappe: aktive Zelle und Format
-    ./chen32.exe --press OK           # Knopf mit genau diesem Namen drücken
-    ./chen32.exe --press OK --dry-run # nur zeigen, was getroffen würde
-    ./chen32.exe --report --press 1   # Dialog 1 aus dem Bericht: Vorgabeknopf drücken
-    ./chen32.exe --report --states    # je Knopf den MSAA-Zustand (Diagnose)
-    ./chen32.exe --shot --in Word --out '\\wsl.localhost\golang\root\bild.png'  # Prüfbild
-    ./chen32.exe --report --press "Ja"  # Knopf nach Namen, Bericht und Handlung in einem
-    ./chen32.exe --toggle NAME        # Haken oder Umschalter betätigen
-    ./chen32.exe --select NAME        # Eintrag auswählen
-    ./chen32.exe --expand NAME        # aufklappen (--collapse für zu)
-    ./chen32.exe --close "Notepad"    # Fenster schließen, Fokus bleibt wo er war
-    ./chen32.exe --excel --sheets     # Blätter mit benutztem Bereich
-    ./chen32.exe --excel --range A1:D4  # Bereich: Anzeige, Zahlenformat, fett
-    ./chen32.exe --excel --workbook NAME # bei mehreren offenen Mappen die gemeinte
+    ./chen32.exe windows              # dasselbe als Befehl
+    ./chen32.exe focused              # wo arbeitet der Nutzer gerade
+    ./chen32.exe read --pick 4        # Baum des Fensters Nr. 4
+    ./chen32.exe read --pick 4 6 30   # Tiefe 6, 30 s
+    ./chen32.exe read "Notepad"       # Baum per Titelteil
+    ./chen32.exe text --pick 4        # Text des Fensters Nr. 4
+    ./chen32.exe watch --pick 2 --interval 5 --rounds 16 --depth 12
+    ./chen32.exe notifications        # Dialoge, Tooltips, Toasts, Popups
+    ./chen32.exe find "Datei"         # Element mit diesem Namen suchen
+    ./chen32.exe excel                # laufende Excel-Mappe: aktive Zelle und Format
+    ./chen32.exe press OK             # Knopf mit genau diesem Namen drücken
+    ./chen32.exe press OK --dry-run   # nur zeigen, was getroffen würde
+    ./chen32.exe report --press 1     # Dialog 1 aus dem Bericht: Vorgabeknopf drücken
+    ./chen32.exe report --states      # je Knopf den MSAA-Zustand (Diagnose)
+    ./chen32.exe shot --in Word --out '\\wsl.localhost\golang\root\bild.png'
+    ./chen32.exe report --press "Ja"  # Knopf nach Namen, Bericht und Handlung in einem
+    ./chen32.exe toggle NAME          # Haken oder Umschalter betätigen
+    ./chen32.exe select NAME          # Eintrag auswählen
+    ./chen32.exe expand NAME          # aufklappen (collapse für zu)
+    ./chen32.exe close "Notepad"      # Fenster schließen, Fokus bleibt wo er war
+    ./chen32.exe excel --sheets       # Blätter mit benutztem Bereich
+    ./chen32.exe excel --range A1:D4  # Bereich: Anzeige, Zahlenformat, fett
+    ./chen32.exe excel --workbook NAME # bei mehreren offenen Mappen die gemeinte
     ./scripts/compare-ranges.sh A1:H1 A1374:H1374  # Original gegen Kopie
     ./scripts/compare-sheet.sh A1:D4                # Bildschirm gegen gespeicherte Datei
+
+Jeder Befehl kennt seine eigene Hilfe: ./chen32.exe press --help zeigt
+Argumente, Schalter und Beispiele. ./chen32.exe --help listet alle Befehle.
+Gemeinsame Schalter (--filter, --coords, --reading-order, --sink, --act-log)
+gelten vor jedem Befehl.
 
 Eine Mappe, die aus WSL geöffnet wurde, landet in der geschützten Ansicht -
 dort erreicht chen das Excel-Objekt nicht. Einmal "Bearbeitung aktivieren"
 drücken, dann liest chen normal. compare-sheet übersetzt den Windows-Pfad
 (\\wsl.localhost\<distro>\...) selbst in den WSL-Pfad.
     ./scripts/compare-sheet.sh A1:D4      # Schirm gegen Datei (braucht ebenezer)
-    ./chen32.exe --attrs              # Schrift der Zeile am Cursor oder der Auswahl
-    ./chen32.exe --attrs --json       # dasselbe als JSON
-    ./chen32.exe --excel --json       # aktive Zelle als JSON (ohne Bereich)
-    ./chen32.exe --version            # Fassung (beim Bauen per -ldflags gesetzt)
-    ./chen32.exe --notifications --sink dialoge.log   # Ausgabe in eine Datei statt auf den Schirm
-    ./chen32.exe --report             # offene Dialoge: Text, Knöpfe, Vorgabeknopf
-    ./chen32.exe --report --json      # dasselbe als JSON für den Agenten
-    ./chen32.exe --patterns NAME      # welche Muster ein Element anbietet
-    ./chen32.exe --default NAME       # Vordergrundaktion der alten Schicht
+    ./chen32.exe attrs                # Schrift der Zeile am Cursor oder der Auswahl
+    ./chen32.exe attrs --json         # dasselbe als JSON
+    ./chen32.exe excel --json         # aktive Zelle als JSON (ohne Bereich)
+    ./chen32.exe version              # Fassung (beim Bauen per -ldflags gesetzt)
+    ./chen32.exe notifications --sink dialoge.log   # Ausgabe in eine Datei statt auf den Schirm
+    ./chen32.exe report               # offene Dialoge: Text, Knöpfe, Vorgabeknopf
+    ./chen32.exe report --json        # dasselbe als JSON für den Agenten
+    ./chen32.exe patterns NAME        # welche Muster ein Element anbietet
+    ./chen32.exe default NAME         # Vordergrundaktion der alten Schicht
+    ./chen32.exe gui probe.js         # Prüffenster aus einem Skript (noch nicht gebaut)
 
 Jede Aktion schreibt ausserdem eine Protokollzeile, die mit "act: " beginnt:
 was getan wurde, an welchem Element in welchem Fenster, unter welcher Stufe,
@@ -146,7 +154,7 @@ Drei Eigenheiten, die man beim Auswerten kennen muss:
 Anlass: das Add-on copyTrim sollte beim Kopieren aus dem Terminal die Leerzeichen am
 Zeilenende entfernen. Der kopierte Text lag noch in einem unbenannten Notepad-Fenster.
 
-    ./chen32.exe --text --pick 4 5 20
+    ./chen32.exe text --pick 4 5 20
 
 Ergebnis: 5 Zeilen, 0 Zeilen mit Leerzeichen am Ende, Einrückung der Zeile mit dem
 Statusbalken unverändert (zwei führende Leerzeichen). Damit ist der Trim unabhängig
@@ -194,9 +202,9 @@ einer Zugriffsverletzung ab; deshalb die Abfrage über Windows direkt.
 
 ## formats: Formatwerte je Absatz
 
-    ./chen32.exe --formats "stylprobe"          # Absatzliste mit Werten
-    ./chen32.exe --formats --pick 8 --json
-    ./chen32.exe --dump-attributes --pick 8 --para 3   # Diagnose
+    ./chen32.exe formats "stylprobe"          # Absatzliste mit Werten
+    ./chen32.exe formats --pick 8 --json
+    ./chen32.exe dump-attributes --pick 8 --para 3   # Diagnose
 
 Je Absatz: Textanfang, Lage [links,oben BreitexHöhe], Schrift, Größe, fett,
 kursiv, unterstrichen, Name der Formatvorlage, Zeilenabstand.
@@ -217,8 +225,8 @@ sein sollen, entscheidet der Aufrufer (entschieden 11.11.2026).
 
 ### Grundlinie: einen Stand festhalten und gegen ihn vergleichen
 
-    ./chen32.exe --formats "alt.rtf" --save alt-format.json
-    ./chen32.exe --formats "neu.rtf" --against alt-format.json
+    ./chen32.exe formats "alt.rtf" --save alt-format.json
+    ./chen32.exe formats "neu.rtf" --against alt-format.json
 
 --save schreibt die Absatzliste in eine Datei, und zwar nur auf ausdrücklichen
 Aufruf: eine Grundlinie, die sich selbst erneuert, taugt nicht als Bezug.
@@ -239,8 +247,8 @@ den Umbau auf Vorlagen passt das, weil dort die Zahl der Absätze gleich bleibt.
 
 ## shot: Aufnahme und Vergleich zweier Stände
 
-    ./chen32.exe --shot --in "alt.rtf" --out alt.png
-    ./chen32.exe --shot --in "neu.rtf" --diff alt.png --crop-body
+    ./chen32.exe shot --in "alt.rtf" --out alt.png
+    ./chen32.exe shot --in "neu.rtf" --diff alt.png --crop-body
 
 Die Aufnahme schreibt neben das Bild eine kleine Notiz (alt.png.json) mit Größe
 und der Lage des Dokumentkörpers im Bild. Der Vergleich braucht beides, und das
@@ -268,8 +276,8 @@ Aufrufer, nicht chen.
 
 ## attrs: Formatierung lesen
 
-    ./chen32.exe --attrs "attrs-word"        # Fenster mit markiertem Text
-    ./chen32.exe --attrs --pick 3 --json
+    ./chen32.exe attrs "attrs-word"        # Fenster mit markiertem Text
+    ./chen32.exe attrs --pick 3 --json
 
 Ohne Auswahl wächst der Bereich auf die Zeile unter dem Cursor. In Word nimmt
 --attrs den Bereich mit dem meisten Text, also den Dokumentkörper, nicht das
@@ -294,7 +302,7 @@ gleichem Namen auf einer Zeile) fallen weg.
 
 ## Geometrie im Baumdruck: --coords
 
-    ./chen32.exe --pick 2 --text --reading-order --coords
+    ./chen32.exe text --pick 2 --reading-order --coords
 
 Hängt an jede Zeile Lage und Größe des Elements: [links,oben breitexhoehe].
 Damit lässt sich die Lesereihenfolge gegen die wirkliche Lage prüfen; ohne
@@ -317,7 +325,7 @@ Kombinationsfelder, nicht zum Öffnen von Word-Menüs.
 Jede Aktion schreibt ihre Zeile als Text. Mit --act-log daneben auch als
 JSON-Zeile, eine pro Aktion, angehängt, nie überschrieben:
 
-    ./chen32.exe --report --press OK --act-log /root/.hermes/cache/acts.jsonl
+    ./chen32.exe report --press OK --act-log /root/.hermes/cache/acts.jsonl
 
 Eine Zeile trägt Zeit, Aktion, Ziel, Fenster, Prozess, Elementpfad, Stufe,
 Ergebnis und Befund. Sie trägt keinen eingetippten Text (nur die Zeichenzahl),
@@ -326,8 +334,8 @@ des Bildschirms.
 
 Aus dem Protokoll wird ein Makro:
 
-    ./chen32.exe --macro-from-log /root/.hermes/cache/acts.jsonl --out neu.js
-    ./chen32.exe --macro aus-neu.js
+    ./chen32.exe macro-from-log /root/.hermes/cache/acts.jsonl --out neu.js
+    ./chen32.exe macro aus-neu.js
 
 Nur bestätigte Schritte kommen hinein, in ihrer Reihenfolge, jeder mit Fenster
 und Ziel, und jeder mit zwei Zusicherungen: der Dialog muss vor dem Drücken da
@@ -338,9 +346,9 @@ für die es noch keine Makrofunktion gibt.
 
 ## Tippen: --type (strengste Stufe)
 
-    ./chen32.exe --type "Meier" --field "Name" --in "Tabellenprobe" --yes
-    ./chen32.exe --type "Meier" --field "Name" --in Word --dry-run   # nur prüfen
-    ./chen32.exe --type "Meier" --field "id:Body" --in Word --yes    # Feld über AutomationId
+    ./chen32.exe type "Meier" --field "Name" --in "Tabellenprobe" --yes
+    ./chen32.exe type "Meier" --field "Name" --in Word --dry-run   # nur prüfen
+    ./chen32.exe type "Meier" --field "id:Body" --in Word --yes    # Feld über AutomationId
 
 Tippen ist die strengste Stufe (stage type) und läuft nur über ValuePattern;
 den Wert liest chen danach zurück und vergleicht ihn. Verweigert wird, ohne
@@ -367,8 +375,8 @@ bricht das Makro mit einem Fehler ab.
 
 Für Fenster ohne ValuePattern, vor allem Word-Dokumente:
 
-    ./chen32.exe --send-text "Hallo" --in "Dokument1 - Word" --yes
-    ./chen32.exe --send-text "Hallo" --in Notepad --dry-run --yes
+    ./chen32.exe send-text "Hallo" --in "Dokument1 - Word" --yes
+    ./chen32.exe send-text "Hallo" --in Notepad --dry-run --yes
 
 --send-text geht über die Tastatur, deshalb gelten strengere Bedingungen als bei
 --type:
@@ -413,7 +421,7 @@ Anbieter seine Elemente ausgibt. Die Regel:
 Der Baumausdruck folgt standardmäßig weiter der Anbieterreihenfolge; mit
 --reading-order sortiert er die Geschwister nach derselben Regel:
 
-    ./chen32.exe --pick 10 --text --reading-order
+    ./chen32.exe text --pick 10 --reading-order
 
 Gemessen am 10.11.2026 mit scripts/windows-proben/spaltenprobe.ps1 (zwei
 versetzte Spalten, rechte zuerst angelegt): Der Anbieter lieferte rechts vor
@@ -424,7 +432,7 @@ zeilenweise: Beschriftung, Feld, nächste Zeile.
 
 ## Prüfbild eines Fensters: --shot
 
-    ./chen32.exe --shot [--in TITEL | --pick N] [--out PFAD] [--json]
+    ./chen32.exe shot [--in TITEL | --pick N] [--out PFAD] [--json]
 
 Ein Bild, um zu prüfen, ob ein Dokument so aussieht wie erwartet. Kein
 Steuerweg: Aktionen laufen über UIA, nie über Pixel.
@@ -458,8 +466,8 @@ Zustand jedes Knopfes zur Kontrolle.
 
 ## Ereignisse statt Polling: --events
 
-    ./chen32.exe --events --pick 2 60
-    ./chen32.exe --events --filter Fokusprobe --sink /pfad/events.jsonl 60
+    ./chen32.exe events --pick 2 60
+    ./chen32.exe events --filter Fokusprobe --sink /pfad/events.jsonl 60
 
 Mit --sink gehen die Ereignisse als JSON-Zeilen in eine Datei, die ein Agent
 mitliest, statt selbst nach Dialogen zu suchen. Je Zeile ein Ereignis, sofort

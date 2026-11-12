@@ -1,6 +1,6 @@
 // dialog-confirm.js - press a harmless dialog button and check that it worked.
 //
-// Usage: chen32.exe --makro scripts/dialog-confirm.js
+// Usage: chen32.exe macro scripts/dialog-confirm.js
 //
 // dialogPress returns:
 //   { pressed: true, confirmed: true|false, finding: "window gone: ..." }

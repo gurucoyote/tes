@@ -1061,19 +1061,45 @@ Gewinn. Stand bis heute: main.go parst os.Args von Hand, 22 case-Zweige ab
 Zeile 378 in einer Datei mit 923 Zeilen, keine Unterbefehle, Hilfe als
 handgeschriebener Text.
 
-Zuschnitt, in dieser Reihenfolge (Ticket chen-adr):
+Zuschnitt (Ticket chen-adr, nachgeschaerft 12.11.2026): volle Umstellung in
+einem Zug, kein Kompatibilitaetspfad.
 
-  Stufe 1 Geruest. cobra als Abhaengigkeit, ein Root-Command, alle heutigen
-    Schalter als Flags darauf. Die Aufrufsyntax bleibt unveraendert, damit
-    scripts/ und vorhandene Makros weiterlaufen. Hilfe kommt von cobra.
-  Stufe 2 Unterbefehle. Die case-Zweige werden zu Unterbefehlen, je Ziel eine
-    gemeinsame Flag-Gruppe (Fensterwahl, Aktion, Excel, Word, Makro, Bild).
-    Alte Schalter bleiben als verborgene Aliase.
-  Stufe 3 Aufraeumen. Aliase entfernen, README und PLAN auf die neue Form,
-    Skripte mitziehen.
+Martin am 12.11.2026: "du kannst den ganzen dont-break-things-Gedanken aus dem
+Ticket werfen, wir sind hier derzeit die einzigen Consumer von chen, und wir
+kontrollieren alle Aufrufe". Also keine verborgenen Aliase, keine zwei
+Syntaxen nebeneinander. Die alten Schalter verschwinden.
 
-Regel: nach jeder Stufe Build 386 und die Laufprobe. Eine Stufe ohne gruene
-Probe gilt als offen, nicht als erledigt.
+Damit faellt die Begruendung fuer Stufen weg: es gibt einen Schnitt, nicht drei.
+
+Form, wie bei colliope, roderik und ptyshare:
+  cobra 1.9.1 (wie ptyshare im selben Repo), eine Datei je Unterbefehl, `Use:`
+  mit Argumentform, kurze und lange Beschreibung, Beispiele in `Example`.
+  Root ohne Argumente zeigt weiter die Fensterliste.
+
+Unterbefehle: windows, read (Baum), text, watch, events, focused, notifications,
+find, report, press, toggle, select, expand, collapse, default, close, check,
+patterns, type, send-text, excel, word, attrs, formats, dump-attributes, shot,
+macro, macro-from-log, gui, version.
+
+Bleibt im selben Verzeichnis als package main statt eines cmd/-Pakets: chen hat
+20 Dateien im Wurzelverzeichnis, ein cmd/-Paket wuerde alle nach internal/
+zwingen, ohne Gewinn fuer ein Einzelbinary. Die Form folgt dem Vorbild, der Ort
+nicht.
+
+Regel: Build 386 plus Laufprobe, sonst gilt der Schnitt als offen.
+
+Stand 12.11.2026, gebaut und geprobt:
+  root.go (Befehlshaum, gemeinsame Schalter, UIA-Aufbau) und cmd_*.go je
+  Befehl; main.go von 923 auf rund 200 Zeilen geschrumpft und enthaelt nur
+  noch die geteilten Helfer. Alle 30 Unterbefehle sind angelegt, gui meldet
+  ehrlich "not built yet" (Ticket chen-dzx).
+  Geprobt auf der Windows-Seite: version, --help, windows, focused, report,
+  read, text, notifications, find, excel (ohne offenes Excel), unbekannter
+  Befehl (Vorschlag "Did you mean read?"), gui (Fehlermeldung, Rueckgabe 1).
+  Nicht geprobt: press und die anderen Aktionen an einem echten Dialog - der
+  einzige offene Dialog war Martins Outlook-Erinnerung, die niemand druecken
+  darf. Die Aktionspfade sind unveraendert, nur der Aufruf ist neu.
+  Der alte Einstieg "chen TITEL" bleibt als Kurzform fuer "chen read TITEL".
 
 Preis, der bewusst gezahlt wird: rund ein Megabyte mehr Binary durch cobra und
 pflag. Bei chen zaehlt Startzeit, nicht Groesse.
@@ -1111,9 +1137,9 @@ Dateisystem beruehrt, und sie liegt im Go-Teil, nicht in der Sandbox.
 Grenzen: Nachrichtenschleife und UIA-Lauf nie im selben Prozess. Eine Probe im
 Vordergrund blockiert die Shell, also aus einem getrennten Aufruf starten.
 
-Unsicher: eigener Unterbefehl `probe`, oder ein eigenes kleines Exe neben
-chen32.exe? Der Unterbefehl passt zu Stufe 2 oben und spart einen zweiten Build.
-Ticket: chen-dzx.
+Aufruf (entschieden 12.11.2026): `chen gui DATEI.js`. Kein zweites Exe, kein
+eigener Unterbefehl-Name mit anderem Muster - gui ist ein Unterbefehl wie die
+anderen und wird vor dem UIA-Aufbau bedient, weil er keinen Baum braucht.
 
 ## Was bewusst nicht gebaut wird
 

@@ -1,0 +1,98 @@
+//go:build windows
+
+package main
+
+import (
+	"github.com/spf13/cobra"
+)
+
+// Options of the three format readers.
+var (
+	fmtTitle   string
+	fmtPick    int
+	fmtJSON    bool
+	fmtSave    string
+	fmtAgainst string
+	fmtPara    int
+)
+
+func addFormatTarget(cmd *cobra.Command) {
+	f := cmd.Flags()
+	f.IntVar(&fmtPick, "pick", 0, "window number from the window list")
+	f.BoolVar(&fmtJSON, "json", false, "print the result as JSON")
+}
+
+func newAttrsCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "attrs [WINDOW]",
+		Short: "Show font and paragraph attributes of the selected text",
+		Long: `Read font and paragraph attributes of the marked text. Without a selection the
+range grows to the line. A mixed selection reports "mixed" - that is the
+answer, not an error.
+
+Word does not hand out alignment, indents or paragraph spacing as attributes;
+only the position comes through the bounding rectangles (left, top, width,
+height - not right and bottom).`,
+		Example: `  chen attrs "Bericht.docx"
+  chen attrs --pick 2 --json`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(c *cobra.Command, args []string) error {
+			modeAttrs(uiaRoot, uiaWalker, titleArg(args), fmtPick, fmtJSON)
+			return nil
+		},
+	}
+	addFormatTarget(cmd)
+	return cmd
+}
+
+func newFormatsCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "formats [WINDOW]",
+		Short: "List font and format per paragraph",
+		Long: `List every paragraph with its start text, position, font, size, bold, italic,
+style name (attribute 40033) and line spacing (40040).
+
+--save writes the values as a baseline, --against compares against one and
+names the paragraphs that differ.`,
+		Example: `  chen formats "Bericht.docx"
+  chen formats "Bericht.docx" --save base.json
+  chen formats "Bericht.docx" --against base.json`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(c *cobra.Command, args []string) error {
+			modeFormats(uiaRoot, uiaWalker, titleArg(args), fmtPick, fmtJSON, fmtSave, fmtAgainst)
+			return nil
+		},
+	}
+	addFormatTarget(cmd)
+	f := cmd.Flags()
+	f.StringVar(&fmtSave, "save", "", "write the values to this file as a baseline")
+	f.StringVar(&fmtAgainst, "against", "", "compare against this baseline file")
+	return cmd
+}
+
+func newDumpAttributesCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "dump-attributes [WINDOW]",
+		Short: "Show which attribute ids Word answers for a paragraph",
+		Long: `Print the attribute ids 40001 to 40040 that Word answers for one paragraph.
+This is how new values are found instead of guessed.`,
+		Example: `  chen dump-attributes "Bericht.docx" --para 3`,
+		Args:    cobra.MaximumNArgs(1),
+		RunE: func(c *cobra.Command, args []string) error {
+			modeDumpAttributes(uiaRoot, uiaWalker, titleArg(args), fmtPick, fmtPara)
+			return nil
+		},
+	}
+	addFormatTarget(cmd)
+	f := cmd.Flags()
+	f.IntVar(&fmtPara, "para", 1, "paragraph number")
+	return cmd
+}
+
+// titleArg is the optional window title in the single positional argument.
+func titleArg(args []string) string {
+	if len(args) > 0 {
+		return args[0]
+	}
+	return ""
+}

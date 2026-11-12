@@ -20,7 +20,7 @@ LEFT=$(mktemp)
 RIGHT=$(mktemp)
 trap 'rm -f "$SCREEN" "$FILE" "$LEFT" "$RIGHT"' EXIT
 
-"$CHEN" --excel --range "$RANGE" --json > "$SCREEN"
+"$CHEN" excel --range "$RANGE" --json > "$SCREEN"
 
 FILEPATH="${2:-}"
 if [ -z "$FILEPATH" ]; then

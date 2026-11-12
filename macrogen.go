@@ -99,7 +99,7 @@ func macroFromLog(path string) (string, string, error) {
 				e.Target, e.Window, e.Time))
 			skipped++
 		default:
-			notes = append(notes, fmt.Sprintf("// unknown step %q in %q (%s)", e.Action, e.Target, e.Window, e.Time))
+			notes = append(notes, fmt.Sprintf("// unknown step %q in %q (%s, %s)", e.Action, e.Target, e.Window, e.Time))
 			skipped++
 		}
 	}

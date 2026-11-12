@@ -17,8 +17,8 @@ NA=$(mktemp)
 NB=$(mktemp)
 trap 'rm -f "$A" "$B" "$NA" "$NB"' EXIT
 
-"$CHEN" --excel --range "$FIRST" --json > "$A"
-"$CHEN" --excel --range "$SECOND" --json > "$B"
+"$CHEN" excel --range "$FIRST" --json > "$A"
+"$CHEN" excel --range "$SECOND" --json > "$B"
 
 norm() {
 	jq -r '.cells[] | [(.address | gsub("[0-9]";"")), .text, .numberFormat, .fill, .fontColor, (if .bold then "bold" else "" end)] | @tsv' |
