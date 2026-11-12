@@ -436,15 +436,19 @@ chen-Fenster. Zwei Betriebsarten, weil Chromium sie erzwingt:
     ./chen32.exe browser --url ... --exe "C:\...\msedge.exe"
     ./chen32.exe browser --attach 13584 --title "Fenster"
 
-overlay, die Vorgabe für Arbeit mit chen: das Browserfenster bleibt ein eigenes
-oberstes Fenster und wird nur deckungsgleich über die Fläche gelegt. Geprüft
-12.11.2026: Fenster auf 1085x723 über der Widget-Fläche, Parent 0, und der
-Seiteninhalt ist lesbar, Document "..." [id=RootWebArea], 125 Knoten.
+eingebettet, die Vorgabe: das Browserfenster wird echtes Kind der Fläche. Ein
+Container entfällt, Chromium rechnet sonst nach. Der Preis: der Browser behält
+seinen eigenen schmalen Titelbalken, weil das Abschneiden per Fensterstil
+Chromium dazu bringt, das Fenster als oberstes neu zu bauen; damit verschwindet
+der Seitenbaum wieder (alles gemessen 12.11.2026).
 
-eingebettet, ohne --overlay: das Fenster wird echtes Kind einer Fläche, mit
-einem Container, der den fremden Titelbalken abschneidet. Die Optik stimmt,
-aber der Seiteninhalt ist für chen nicht lesbar, der Baum endet bei 19 Knoten
-an der Browser-Fläche.
+Wichtig und der Grund für diese Vorgabe: als echtes Kind ist der Seiteninhalt
+vollständig lesbar, 209 Knoten mit Document "testbild.tv" [id=RootWebArea]. Als
+Überlagerung sieht NVDA die Seite nicht, weil sie nicht zum Fensterbaum gehört.
+
+overlay, mit --overlay: das Fenster bleibt oberstes Fenster und wird nur
+deckungsgleich über die Fläche gelegt. Optisch gleich, aber für den Screenreader
+nicht Teil des Fensters, deshalb nur für Fälle ohne NVDA gedacht.
 
 Der Grund ist Chromium, nicht chen: den Baum des Seiteninhalts gibt es nur für
 ein oberstes Fenster seines Prozesses frei. Drei Versuche halfen nicht:

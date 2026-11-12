@@ -24,7 +24,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 	"unsafe"
 
@@ -100,11 +99,6 @@ func runBrowser() error {
 	if browserFlags.url == "" && browserFlags.attach == 0 {
 		return fmt.Errorf("browser: --url is required")
 	}
-	if browserFlags.toolbar {
-		// The bar is only useful with a page chen can read, and that needs the
-		// browser to keep its own top-level window.
-		browserFlags.overlay = true
-	}
 
 	exe := browserFlags.exe
 	if exe == "" {
@@ -166,7 +160,7 @@ func runBrowser() error {
 		} else if debugBrowser() {
 			fmt.Fprintln(os.Stderr, "debug cdp:", err)
 		}
-		if browserFlags.overlay || browserFlags.toolbar {
+		if browserFlags.overlay {
 			// The browser stays a top-level window: Chromium exposes the page
 			// tree only for such a window (measured 12.11.2026: as a child it
 			// ends at 19 nodes and no RootWebArea).
@@ -185,7 +179,7 @@ func runBrowser() error {
 		}
 		foreign = child
 		browserCaption = captionHeight(child, int32(browserFlags.attach))
-		if browserFlags.overlay || browserFlags.toolbar {
+		if browserFlags.overlay {
 			ex := win.GetWindowLongPtr(foreign, win.GWL_EXSTYLE)
 			win.SetWindowLongPtr(foreign, win.GWL_EXSTYLE, ex|win.WS_EX_TOOLWINDOW)
 			browserCaption = 0
@@ -198,8 +192,6 @@ func runBrowser() error {
 	if title == "" {
 		title = browserFlags.url
 	}
-
-	var clip win.HWND
 
 	place := func() {
 		if debugBrowser() {
@@ -235,14 +227,10 @@ func runBrowser() error {
 				wr.Right-wr.Left, wr.Bottom-wr.Top+logo, win.SWP_SHOWWINDOW)
 			return
 		}
-		if browserFlags.plain {
-			win.SetWindowPos(foreign, 0, 0, -logo, r.Right, r.Bottom+logo,
-				win.SWP_NOZORDER|win.SWP_FRAMECHANGED|win.SWP_SHOWWINDOW)
-			return
-		}
-		win.SetWindowPos(clip, 0, 0, -logo, r.Right, r.Bottom+logo,
-			win.SWP_NOZORDER|win.SWP_FRAMECHANGED|win.SWP_SHOWWINDOW)
-		win.SetWindowPos(foreign, 0, 0, 0, r.Right, r.Bottom+logo,
+		// Child mode: the caption is stripped, so the browser fills the widget
+		// from 0,0. A negative offset is what broke both the size (Chromium
+		// recalculates) and the accessibility tree.
+		win.SetWindowPos(foreign, 0, 0, 0, r.Right, r.Bottom,
 			win.SWP_NOZORDER|win.SWP_FRAMECHANGED|win.SWP_SHOWWINDOW)
 	}
 
@@ -400,7 +388,7 @@ func runBrowser() error {
 		setAccessibleName(address.Handle(), "Adresse")
 	}
 
-	if browserFlags.overlay || browserFlags.toolbar {
+	if browserFlags.overlay {
 		settle()
 		mw.SizeChanged().Attach(func() { place() })
 		mw.BoundsChanged().Attach(func() { place() })
@@ -413,24 +401,18 @@ func runBrowser() error {
 		return nil
 	}
 
-	parent := host.Handle()
-	if !browserFlags.plain {
-		class, _ := syscall.UTF16PtrFromString("STATIC")
-		clip = win.CreateWindowEx(0, class, nil,
-			win.WS_CHILD|win.WS_VISIBLE|win.WS_CLIPCHILDREN, 0, 0, 100, 100,
-			host.Handle(), 0, win.GetModuleHandle(nil), nil)
-		if clip == 0 {
-			stopBrowser()
-			return fmt.Errorf("browser: could not create the clip window")
-		}
-		parent = clip
-	}
-
+	// Embedded as a real child window. Chromium keeps its full page tree for
+	// such a window (measured 12.11.2026: RootWebArea present), while the
+	// container window used earlier hid it. To get rid of the browser's own
+	// caption the window style is stripped instead of shifting it up.
 	style := win.GetWindowLongPtr(foreign, win.GWL_STYLE)
-	style &^= win.WS_POPUP | win.WS_CAPTION | win.WS_THICKFRAME
+	// Only the child bit is added. Stripping WS_CAPTION made Chromium rebuild
+	// the window as a top-level one, and the page tree vanished again
+	// (measured 12.11.2026), so the browser keeps its own small caption.
+	style &^= win.WS_POPUP
 	style |= win.WS_CHILD | win.WS_VISIBLE
 	win.SetWindowLongPtr(foreign, win.GWL_STYLE, style)
-	win.SetParent(foreign, parent)
+	win.SetParent(foreign, host.Handle())
 	place()
 	go wakeAccessibility(foreign, 15)
 
