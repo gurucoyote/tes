@@ -23,9 +23,21 @@ diesem Verzeichnis, nicht mit einem Nachbau.
 | Hakenprobe | Fenster | close | WindowPattern.Close | 0 | ja, Fenster weg | confirmed | ja |
 | Notepad (Win11) | Document "Text-Editor" | type (ValuePattern) | Wert setzen | 0 | ja, 15 Zeichen, Titel bekommt "*" | confirmed | ja |
 | Notepad | Fenster | close | WindowPattern.Close | 0 | ja, Fenster weg | confirmed | ja |
+| Word 2016 | Edit "1-Seiteninhalt" (Body) | type | keiner, kein ValuePattern | - | verweigert | refused (by design) | ja, so gewollt |
+| Word 2016 | Menueband "Rueckgaengig" | press | Legacy-Schicht | 1 (erster Lauf), 0 (zweiter) | keine lesbare Wirkung | unverifiable, einmal falsch "confirmed" | nein, siehe unten |
+| Excel 2016 | Startbildschirm "Neu" | press | Legacy-Schicht | 0 | keine lesbare Wirkung | unverifiable | offen |
+| Excel 2016 | Startbildschirm "Leere Arbeitsmappe" | select | Legacy-Schicht | 0 (Waechter hob es kurz auf) | Auswahl blieb, keine Mappe | refuted | offen |
+| Excel 2016 | Startbildschirm "Leere Arbeitsmappe" | default | Legacy-Schicht | 0 | keine Mappe geoeffnet | unverifiable | offen |
+
+read: raised 0 heisst, der Vordergrund war vorher und nachher derselbe. Seit dem
+Umbau zaehlt zusaetzlich, ob der Fokuswaechter eingreifen musste: der Word-Lauf
+zeigt, dass ein Knopf das Fenster sehr wohl nach vorn holen kann, ohne dass ein
+Vorher-Nachher-Vergleich es sieht.
 
 raised 0 heisst: der Vordergrund blieb beim Terminal, Handle vorher und nachher
-gleich. In keiner der sechs Zeilen kam ein Fenster nach vorn.
+gleich. Beim Word-Knopf war das im ersten Lauf falsch - der Waechter hat den
+Fokus zurueckgeholt, und der Vorher-Nachher-Vergleich sah es nicht. Der Aktor
+meldet raised jetzt auch dann, wenn der Waechter eingreifen musste.
 
 ## Befund, der wichtiger ist als die Tabelle
 

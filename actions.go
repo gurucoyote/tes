@@ -138,32 +138,38 @@ func restoreFocus(target uintptr) bool {
 // watched; without that a pressed OK looked like "not confirmed" (measured
 // 10.11.2026 on an Excel dialog).
 
-// withFocusGuard runs the action and gives the focus back afterwards. It
-// watches for up to two seconds, because the target application often takes
-// the foreground only after the call returned.
-func withFocusGuard(tun func() error) error {
+// focusGuard runs one action and reports whether the foreground moved to the
+// target while it ran, restoring it if it did. It is the honest version of
+// withFocusGuard: a caller that must know whether the window came to the front
+// (the actor's raised flag) asks this one.
+func focusGuard(tun func() error) (bool, error) {
 	before := foregroundWindow()
 	err := tun()
 	if before == 0 {
-		return err
+		return false, err
 	}
-	changed := false
+	raised := false
 	deadline := time.Now().Add(800 * time.Millisecond)
 	for time.Now().Before(deadline) {
 		if foregroundWindow() != before {
-			changed = true
+			raised = true
 			break
 		}
 		time.Sleep(40 * time.Millisecond)
 	}
-	if !changed {
-		return err
+	if !raised {
+		return false, err
 	}
 	if restoreFocus(before) {
 		fmt.Fprintln(os.Stderr, "focus restored.")
 	} else {
 		fmt.Fprintf(os.Stderr, "warning: focus stayed with the target, restoring it failed (wanted 0x%x, now 0x%x).\n", before, foregroundWindow())
 	}
+	return true, err
+}
+
+func withFocusGuard(tun func() error) error {
+	_, err := focusGuard(tun)
 	return err
 }
 

@@ -216,7 +216,7 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	// Background first: the legacy layer changes the element without raising
 	// the window. Measured 2026-11-10 and 2026-11-12 for tick, button, select.
 	if stage == stageBackground || patternID == UIA_LegacyPatternId {
-		err := withFocusGuard(func() error {
+		restored, err := focusGuard(func() error {
 			if patternID == UIA_SelectionItemPatternId {
 				_, e := patternMethodArg(elem, UIA_LegacyPatternId, 0, 2) // Select(SELFLAG_TAKESELECTION)
 				return e
@@ -233,20 +233,20 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 			}
 			switch {
 			case confirmed:
-				out.Raised = fgBefore != foregroundWindow()
+				out.Raised = restored || fgBefore != foregroundWindow()
 				out.Verdict, out.Finding = "confirmed", "legacy layer: "+finding
 				return
 			case stateBefore < 0:
 				// No readable state: the legacy call already ran, so repeating
 				// the action through the pattern would act twice. Report that
 				// the effect cannot be read instead.
-				out.Raised = fgBefore != foregroundWindow()
+				out.Raised = restored || fgBefore != foregroundWindow()
 				out.Verdict, out.Finding = "unverifiable", "legacy layer: "+finding
 				return
 			case !r.Yes:
 				// Readable state that did not change, and no permission to
 				// raise the window.
-				out.Raised = fgBefore != foregroundWindow()
+				out.Raised = restored || fgBefore != foregroundWindow()
 				out.Verdict, out.Finding = "unverifiable", "no effect in the background, legacy layer: "+finding
 				return
 			}
@@ -255,8 +255,8 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 		}
 	}
 
-	err := withFocusGuard(func() error { _, e := patternMethod(elem, patternID, method); return e })
-	out.Raised = fgBefore != foregroundWindow()
+	raisedByPattern, err := focusGuard(func() error { _, e := patternMethod(elem, patternID, method); return e })
+	out.Raised = raisedByPattern || fgBefore != foregroundWindow()
 	if err != nil {
 		out.Verdict, out.Error = "error", err.Error()
 		return
@@ -307,11 +307,12 @@ func (a *actor) doClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	if h, err := target.Get_CurrentNativeWindowHandle(); err == nil {
 		windowHandle = uintptr(h)
 	}
-	if err := withFocusGuard(func() error { _, e := patternMethod(target, UIA_WindowPatternId, 0); return e }); err != nil {
+	raisedByClose, err := focusGuard(func() error { _, e := patternMethod(target, UIA_WindowPatternId, 0); return e })
+	if err != nil {
 		out.Verdict, out.Error = "error", err.Error()
 		return out
 	}
-	out.Raised = fgBefore != foregroundWindow()
+	out.Raised = raisedByClose || fgBefore != foregroundWindow()
 	confirmed, finding := waitWindowGone(windowHandle, windowTitle, root, walker, titleBefore)
 	if confirmed {
 		out.Verdict, out.Finding = "confirmed", finding
