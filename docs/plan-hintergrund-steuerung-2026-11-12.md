@@ -19,13 +19,18 @@ andere Programm arbeitet still.
 
 ## Warum das nicht dasselbe ist wie "Aktion im Hintergrund"
 
-- Heute sperrt die Politik jede Aktion an einem nicht im Vordergrund
-  stehenden Fenster (policy.go:86-93): sie gilt als disruptiv und braucht
-  `--yes`. Das war eine Schutzregel, keine Unfaehigkeit.
+- Korrektur 12.11.2026 (gemessen, docs/messmatrix-2026-11-12.md): die Politik
+  sperrt Hintergrundaktionen NICHT mehr generell. `policy.go:33` kennt
+  `stageBackground`, die Aktionsschleife versucht im Hintergrund zuerst die
+  Legacy-Schicht, prueft nach und meldet `stage=background`. `chen check`
+  zeigt fuer ein verdecktes Ziel "window in front: false" und trotzdem
+  "decision: allowed". Der frueher hier behauptete harte Stopp
+  (policy.go:86-93) gilt nicht mehr fuer diesen Weg.
 - chen setzt den Vordergrund nie selbst. Wenn ein Fenster hochkommt, dann weil
   der Anbieter des Elements es tut, also die Zielanwendung.
 - Die Frage ist damit nicht "darf chen im Hintergrund handeln", sondern
-  "welches Muster holt bei diesem Programm das Fenster hoch".
+  "welches Muster holt bei diesem Programm das Fenster hoch, und woran erkennt
+  chen die Wirkung".
 
 ## Was gemessen ist (und wo die Notizen sich widersprechen)
 
@@ -173,13 +178,16 @@ Gate: Tabelle schriftlich, Office ohne Haenger, Messprogramm danach geloescht.
 Gate: zwei Auftraege hintereinander, GUI bleibt bedienbar, Ergebniszeilen
 stimmen.
 
-### P2 - Politikebene "background" und ehrliche act-Zeile
+### P2 - Politikebene background und ehrliche act-Zeile
 
-- Neue Stufe neben free/bound/locked: Aktionen an nicht im Vordergrund
-  stehenden Fenstern sind erlaubt, wenn das Muster laut Messmatrix
-  "raised: nein" zeigt. Alles andere bleibt bei `--yes`.
-- act-Zeile mit `raised` und Handle vorher/nachher; Fokuswaechter 250 -> 50 ms;
-  restoreFocus nur nach belegtem Hochzieher.
+- Die Stufe `background` gibt es schon (policy.go:33). Zu tun ist der Rest:
+  Freigabe je Muster aus der Messmatrix statt pauschalem `--yes`, ein
+  `raised`-Vermerk in der act-Zeile und der Fokuswaechter von 250 auf 50 ms.
+- Das Urteil nach der Aktion braucht drei Werte statt zwei (confirmed,
+  refuted, unverifiable), sonst meldet chen eine gelungene Knopf-Aktion als
+  Fehlschlag (gemessen, Ticket chen-9qs).
+- act-Zeile mit `raised` und Handle vorher/nachher; restoreFocus nur nach
+  belegtem Hochzieher.
 
 Gate: Laufprobe gegen Notepad und Word, chen bleibt vorn, Log zeigt raised=nein.
 

@@ -1,0 +1,72 @@
+# Messmatrix: was zieht ein Fenster nach vorn
+
+Stand 12.11.2026, Ticket chen-hpl. Gemessen mit dem gebauten `chen32.exe` aus
+diesem Verzeichnis, nicht mit einem Nachbau.
+
+## Verfahren
+
+- Vordergrund gehalten von einem fremden Fenster (Windows Terminal,
+  Handle 0x1904cc), Ziel jeweils verdeckt dahinter.
+- Vor und nach jeder Aktion den Vordergrund gelesen (`chen focused`) und das
+  Ziel gelesen (`chen read`), um die Wirkung unabhaengig von chens eigener
+  Meldung zu pruefen.
+- Aktionen mit `--yes`, weil die Politik sie sonst verweigert.
+- Aufgeraeumt: Hakenprobe und Notepad geschlossen, kein Prozess offen.
+
+## Ergebnis, gemessen
+
+| Anwendung | Element | Aktion | Weg | raised | Wirkung | chens Urteil | richtig? |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Hakenprobe (WinForms) | Testhaken | toggle | Legacy-Schicht | 0 | ja, off->on und on->off | confirmed | ja |
+| Hakenprobe | Knopf "Zaehlen" | press | Legacy-Schicht | 0 | ja, Zaehler 0->1 | not confirmed | NEIN |
+| Hakenprobe | Knopf "Loeschen" | default | Legacy-Schicht | 0 | ja, Zaehler 1->0 | not confirmed | NEIN |
+| Hakenprobe | Fenster | close | WindowPattern.Close | 0 | ja, Fenster weg | confirmed | ja |
+| Notepad (Win11) | Document "Text-Editor" | type (ValuePattern) | Wert setzen | 0 | ja, 15 Zeichen, Titel bekommt "*" | confirmed | ja |
+| Notepad | Fenster | close | WindowPattern.Close | 0 | ja, Fenster weg | confirmed | ja |
+
+raised 0 heisst: der Vordergrund blieb beim Terminal, Handle vorher und nachher
+gleich. In keiner der sechs Zeilen kam ein Fenster nach vorn.
+
+## Befund, der wichtiger ist als die Tabelle
+
+Knopf-Aktionen im Hintergrund wirken ueber die Legacy-Schicht, werden aber als
+"not confirmed" gemeldet. Grund: der Zustandsvergleich nach der Aktion
+vergleicht die Fenstermenge und kann einen Knopf nicht lesen; der Zaehler der
+Probe ging trotzdem von 0 auf 1 und von 1 auf 0. Wer sich auf das Urteil
+verlaesst, haelt eine gelungene Aktion fuer gescheitert. Repro:
+
+    powershell -File scripts/windows-proben/hakenprobe.ps1   # im Hintergrund
+    ./chen32.exe press "Zählen" --in Hakenprobe --yes
+    ./chen32.exe read Hakenprobe --depth 2      # Zaehler steht auf 1
+
+Das ist ein eigener Fehler, nicht Teil der Messmatrix.
+
+## Was die Politik heute schon kann (Befund am Code)
+
+Der Plan ging davon aus, dass die Politik Hintergrundaktionen generell sperrt.
+Das stimmt nicht mehr: `policy.go:33` kennt `stageBackground`, und die
+Aktionsschleife versucht im Hintergrund zuerst die Legacy-Schicht, prueft nach
+und meldet `stage=background`. `chen check` zeigt fuer ein verdecktes Ziel
+"window in front: false" und trotzdem "decision: allowed".
+
+Damit ist der Umbau in chen-b3p kleiner als geplant: es fehlt nicht die Stufe,
+sondern (a) die Freigabe je Muster aus dieser Tabelle, (b) ein `raised`-Vermerk
+in der act-Zeile, (c) der Fokuswaechter von 50 ms.
+
+## Noch nicht gemessen (offen, gleiche Methode)
+
+- Word: Dokumentkoerper (kein ValuePattern, erwartet), Menueband-Knopf,
+  Dialog bosa_sdm.
+- Excel: Zelle per ValuePattern, Dialog, Mappe im geschuetzten Modus.
+- Chrome aus chen-eigenem Profil: CDP-Auftrag (erwartet raised 0, weil ohne
+  Fensterbezug) und ein Klick auf einen Link im Seitentree.
+- Firefox: Lesen ueber den MSAA-Proxy.
+
+Grund fuer die Pause: Word und Excel starten heisst Fenster nach vorn holen.
+Das gehoert in einen Moment, in dem Martin nicht am Rechner arbeitet.
+
+## Dauer
+
+Nicht gemessen. `chen latency` misst Baumlaeufe, nicht Aktionen; fuer die
+Tabelle fehlt ein Zeitstempel je Aktion. Nachtragen, wenn die Aktionsschleife
+(P1) ohnehin eine Dauer zurueckmeldet.
