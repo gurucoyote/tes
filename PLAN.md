@@ -1104,6 +1104,19 @@ Stand 12.11.2026, gebaut und geprobt:
 Preis, der bewusst gezahlt wird: rund ein Megabyte mehr Binary durch cobra und
 pflag. Bei chen zaehlt Startzeit, nicht Groesse.
 
+## latency: Antwortzeit des Baums ueber Zeit (Ticket chen-q9f)
+
+Anlass: NVDA und Eingabe wirken am 12.11.2026 traege. Messung zeigte keinen
+CPU- und keinen Disk-Engpass, aber Outlooks UIA-Anbieter antwortete in 934 bis
+1500 ms (6 von 8 Laeufen ueber einer Sekunde), der Dialogbericht brauchte
+3,2 s, und die Fensterliste hatte einen Ausreisser von 3964 ms.
+
+Bauform siehe Ticket: `chen latency [--in FENSTER|--pick N] --interval 5
+--minutes 30 --out latency.jsonl`, ein Prozess, JSONL je Runde, keine
+Live-Ausgabe, am Ende eine Zeile mit p50/p95/max. Dazu ein Auswertungsskript,
+das zwei Laeufe vergleicht - damit laesst sich ein Neustart belegen statt
+behaupten.
+
 ## Groesse und Startzeit (gemessen 12.11.2026)
 
 Gemessen auf der Windows-Seite ueber den UNC-Pfad, also mit der Ladezeit der
