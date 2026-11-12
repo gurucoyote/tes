@@ -92,8 +92,10 @@ eigenen Chrome, ohne Aufträge über den Aktor.
 - Fehler beim Aufräumen, für den nächsten Lauf: Word und Excel wurden für die
   Messung gestartet und blieben offen; Martin hat es bemerkt. Word öffnete
   dabei acht zuletzt benutzte Dokumente und eine automatisch wiederhergestellte
-  Datei. Aufgeräumt per taskkill (ohne /F) und `chen close` je Titel; ein
-  Fenster bleibt offen ("Dokument1 - Automatisch wiederhergestellt"), weil
-  Schließen ohne Speichern fremde Arbeit verwerfen könnte. Word/Excel nur
-  starten, wenn Martin ausdrücklich zustimmt, und sofort danach schließen.
+  Datei. Aufgeräumt per taskkill (ohne /F) und `chen close` je Titel. Die
+  wiederhergestellte Datei ("Dokument1 - Automatisch wiederhergestellt") fragte
+  beim Schließen "Ihre Änderungen an dieser Datei speichern?"; Martin hat am
+  12.11.2026 um 20:22 entschieden: verwerfen. Geprüft danach: kein Word- und
+  kein Excel-Prozess mehr, kein Dialog offen. Word/Excel nur starten, wenn
+  Martin ausdrücklich zustimmt, und sofort danach schließen.
 
