@@ -1104,6 +1104,28 @@ Stand 12.11.2026, gebaut und geprobt:
 Preis, der bewusst gezahlt wird: rund ein Megabyte mehr Binary durch cobra und
 pflag. Bei chen zaehlt Startzeit, nicht Groesse.
 
+## WSL-Pfad gegen lokale Kopie (gemessen 12.11.2026)
+
+Die Binary liegt in WSL; Windows startet sie ueber \\wsl.localhost, also ueber
+die 9p-Bruecke. Vergleich mit einer Kopie in %TEMP%, strikt abwechselnd
+gemessen, damit ein langsamer Moment beide Wege gleich trifft:
+
+  Start (version)        WSL-Pfad 212-272 ms   lokal 164-225 ms
+  Fensterliste           WSL-Pfad 452-519 ms   lokal 185-225 ms
+  Bericht ohne Dialoge   WSL-Pfad 450 ms       lokal 161 ms
+
+Der Aufschlag des WSL-Pfads liegt bei rund 290 ms und ist der Preis dafuer,
+dass die Datei nicht auf NTFS liegt. Die Arbeit selbst (Baum, Bericht ohne
+Dialoge) dauert 160 bis 250 ms.
+
+Der Bericht war am Vormittag 2,4 bis 3,2 s lang - nicht wegen des Pfads,
+sondern weil Dialoge offen waren (Outlook-Erinnerung). Ohne Dialoge: 450 ms.
+Merke: die Report-Zeit misst die offenen Dialoge, nicht chen.
+
+Skripte: scripts/windows-proben/compare-paths.ps1 (Start und Baum) und
+compare-report.ps1 (Bericht, streng abwechselnd). Beide legen die Kopie in
+%TEMP% und loeschen sie wieder; es bleibt nichts auf C: liegen.
+
 ## latency: Antwortzeit des Baums ueber Zeit (Ticket chen-q9f)
 
 Anlass: NVDA und Eingabe wirken am 12.11.2026 traege. Messung zeigte keinen
