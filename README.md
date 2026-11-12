@@ -14,7 +14,7 @@ geprüft.
 
 ## Bauen und starten
 
-    GOOS=windows GOARCH=386 go build -o chen32.exe .
+    GOOS=windows GOARCH=386 go build -ldflags "-s -w" -o chen32.exe .
     ./chen32.exe                      # Fenster auflisten
     ./chen32.exe windows              # dasselbe als Befehl
     ./chen32.exe focused              # wo arbeitet der Nutzer gerade

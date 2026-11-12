@@ -1126,6 +1126,12 @@ Was das Strippen kostet: keine Zeilennummern in Stacktraces, kein Delve. Fuer
 ein Diagnosewerkzeug, das oft und kurz startet, ist das der bessere Tausch;
 wenn beim Bauen ein Fehler zu suchen ist, bleibt der ungestrippte Build.
 
+Entschieden 12.11.2026: Strippen ist der Standard-Build. Begruendung von
+Martin: "wenn wir runtime debug brauchen, koennen wir immer noch go run etc
+verwenden". Also steht in README und Skill jetzt
+`go build -ldflags "-s -w" -o chen32.exe .`; der ungestrippte Bau bleibt die
+Ausnahme fuer eine Fehlersuche.
+
 Skript fuer die Messung: scripts/windows-proben/measure-start.ps1 PFAD LAEUFE
 [args...] (Start ueber PowerShell mit -ExecutionPolicy Bypass, sonst verweigert
 Windows die Skriptdatei).
