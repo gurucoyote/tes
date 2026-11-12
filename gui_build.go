@@ -109,6 +109,9 @@ func buildAndRun(state *guiState) error {
 		return fmt.Errorf("create window: %w", err)
 	}
 	state.mw = mw
+	for _, f := range b.after {
+		f()
+	}
 
 	// Take the values while the widgets are alive: Closing runs before the
 	// handles are destroyed.
@@ -198,6 +201,9 @@ func (b *guiBinder) registerValue(s *guiSpec, get func() any) {
 type guiBinder struct {
 	state   *guiState
 	onClose func()
+	// after holds work that needs a created widget, e.g. the accessible name.
+	// Runs once the window exists.
+	after []func()
 }
 
 // handler turns a script callback into a walk event handler. The recover is
@@ -264,6 +270,13 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			}
 			return le.Text()
 		})
+		if s.name != "" {
+			b.after = append(b.after, func() {
+				if le != nil {
+					setAccessibleName(le.Handle(), s.name)
+				}
+			})
+		}
 		return LineEdit{
 			AssignTo:      &le,
 			Text:          s.text,
@@ -279,6 +292,13 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			}
 			return te.Text()
 		})
+		if s.name != "" {
+			b.after = append(b.after, func() {
+				if te != nil {
+					setAccessibleName(te.Handle(), s.name)
+				}
+			})
+		}
 		return TextEdit{
 			AssignTo:      &te,
 			Text:          s.text,
@@ -298,6 +318,13 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			}
 			return cb.Checked()
 		})
+		if s.name != "" {
+			b.after = append(b.after, func() {
+				if cb != nil {
+					setAccessibleName(cb.Handle(), s.name)
+				}
+			})
+		}
 		return CheckBox{
 			AssignTo:         &cb,
 			Text:             s.text,
@@ -317,6 +344,13 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			}
 			return selection{Index: cb.CurrentIndex(), Text: itemAt(s.items, cb.CurrentIndex())}
 		})
+		if s.name != "" {
+			b.after = append(b.after, func() {
+				if cb != nil {
+					setAccessibleName(cb.Handle(), s.name)
+				}
+			})
+		}
 		return ComboBox{
 			AssignTo:              &cb,
 			Model:                 s.items,
@@ -331,6 +365,13 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			}
 			return selection{Index: lb.CurrentIndex(), Text: itemAt(s.items, lb.CurrentIndex())}
 		})
+		if s.name != "" {
+			b.after = append(b.after, func() {
+				if lb != nil {
+					setAccessibleName(lb.Handle(), s.name)
+				}
+			})
+		}
 		return ListBox{
 			AssignTo:              &lb,
 			Model:                 s.items,
@@ -347,6 +388,13 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			cells, _ := rowOf(s.rows, row)
 			return tablePick{Row: row, Cells: cells}
 		})
+		if s.name != "" {
+			b.after = append(b.after, func() {
+				if tv != nil {
+					setAccessibleName(tv.Handle(), s.name)
+				}
+			})
+		}
 		return TableView{
 			AssignTo:              &tv,
 			Model:                 &tableModel{rows: s.rows},

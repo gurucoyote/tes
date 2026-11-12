@@ -135,6 +135,11 @@ Am Ende des Laufs schreibt chen eine Zeile und, mit `--result`, eine Datei:
 
   chen-gui-result {"values":{"pfad":"C:\\Temp","groesse":{"index":1,"text":"mittel"}},"result":{"knopf":"OK"}}
 
+Ein Element mit `name` bekommt außerdem diesen Namen als zugänglichen Namen am
+Fenster, über MSAA-Annotation. NVDA liest dann "pfad, Edit" statt nur "Edit",
+und `chen type --field pfad` sowie `chen press` finden das Feld. Ohne Namen
+bleibt es beim nackten Control.
+
 Werte: Textfelder ihren Text, checkBox true/false, comboBox und listBox
 `{index, text}`, table `{row, cells}`. Der Abzug passiert im Closing-Handler:
 nach dem Schließen sind die Steuerelemente weg und antworten leer (gemessen
