@@ -467,12 +467,17 @@ Name "Adresse") und Öffnen, darunter die Browserfläche. Enter im Adressfeld
 öffnet ebenfalls. Mit --toolbar ist der Überlagerungsmodus immer an, weil nur so
 der Seiteninhalt lesbar bleibt.
 
-Zurück und Vorwärts führen eine eigene Verlaufsliste und öffnen die Seite neu;
-sie stellen keine laufende Sitzung wieder her. Grund: Chromium hat im App-Modus
-keine eigenen Knöpfe für chen, und ohne Debug-Port kann chen den Browser nicht
-selbst umblättern. Gemessen 12.11.2026: Öffnen wechselte von "chen
-Einbettungsprobe" auf "Zweite Seite", Zurück wieder zurück, das Fenster blieb
-dabei jeweils an seinem Platz (Bildschirm 58,127 bei Fenster 51,51).
+Zurück, Vorwärts, Neu laden und Öffnen gehen über das DevTools-Protokoll, also
+über die Seite selbst: die Sitzung bleibt erhalten, es wird nichts neu gestartet.
+Der Browser bekommt dafür --remote-debugging-port=0, die Nummer steht in
+DevToolsActivePort im Profilordner, und chen spricht die Seite direkt an
+(cdp.go, ein kleiner WebSocket-Client ohne fremde Bibliothek). Fällt der Port
+aus, weicht chen auf Neustart aus, dann gehen Eingaben in Formularen verloren.
+
+Gemessen 12.11.2026: Öffnen wechselte von "chen Einbettungsprobe" auf "Zweite
+Seite" bei unveränderter Prozessnummer (24756), Zurück wieder zurück, ebenfalls
+ohne Neustart; das Fenster blieb an seinem Platz (Bildschirm 58,127 bei Fenster
+51,51).
 
 ## Trägheit messen: latency
 

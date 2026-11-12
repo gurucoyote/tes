@@ -126,6 +126,7 @@ func runBrowser() error {
 	var mw *walk.MainWindow
 	var host *walk.CustomWidget
 	var foreign win.HWND
+	var cdp *cdpConn
 
 	// launch starts one browser window and leaves its handle in foreign.
 	launch := func(url string) error {
@@ -138,6 +139,10 @@ func runBrowser() error {
 			// to chen even though it painted (measured 12.11.2026).
 			"--force-renderer-accessibility",
 			"--disable-features=CalculateNativeWinOcclusion",
+			// Back, forward and reload go through the DevTools protocol, so the
+			// live session survives. The port is picked by the browser and
+			// written into DevToolsActivePort in the profile.
+			"--remote-debugging-port=0",
 			"--app=" + url,
 			fmt.Sprintf("--window-size=%d,%d", browserFlags.width, browserFlags.height),
 		}
@@ -155,6 +160,12 @@ func runBrowser() error {
 		time.Sleep(2 * time.Second)
 		foreign = child
 		browserCaption = captionHeight(child, pid)
+		cdp = nil
+		if c, err := cdpAttach(profile, 12*time.Second); err == nil {
+			cdp = c
+		} else if debugBrowser() {
+			fmt.Fprintln(os.Stderr, "debug cdp:", err)
+		}
 		if browserFlags.overlay || browserFlags.toolbar {
 			// The browser stays a top-level window: Chromium exposes the page
 			// tree only for such a window (measured 12.11.2026: as a child it
@@ -265,16 +276,39 @@ func runBrowser() error {
 		}
 		history = append(history[:pos+1], url)
 		pos = len(history) - 1
+		if cdp != nil {
+			if err := cdp.navigate(url); err != nil {
+				fmt.Fprintln(os.Stderr, "browser:", err)
+			}
+			return
+		}
 		startAt(url)
 	}
 
 	var address *walk.LineEdit
+	refreshAddress := func() {
+		if cdp == nil || address == nil {
+			return
+		}
+		go func() {
+			time.Sleep(400 * time.Millisecond)
+			href := cdp.href()
+			if href != "" && mw != nil {
+				mw.Synchronize(func() { address.SetText(href) })
+			}
+		}()
+	}
 	children := []Widget{}
 	if browserFlags.toolbar {
 		children = append(children, Composite{
 			Layout: HBox{},
 			Children: []Widget{
 				PushButton{Text: "Zurück", OnClicked: func() {
+					if cdp != nil {
+						cdp.eval("history.back()")
+						refreshAddress()
+						return
+					}
 					if pos > 0 {
 						pos--
 						startAt(history[pos])
@@ -284,6 +318,11 @@ func runBrowser() error {
 					}
 				}},
 				PushButton{Text: "Vorwärts", OnClicked: func() {
+					if cdp != nil {
+						cdp.eval("history.forward()")
+						refreshAddress()
+						return
+					}
 					if pos >= 0 && pos < len(history)-1 {
 						pos++
 						startAt(history[pos])
@@ -293,6 +332,10 @@ func runBrowser() error {
 					}
 				}},
 				PushButton{Text: "Neu laden", OnClicked: func() {
+					if cdp != nil {
+						cdp.eval("location.reload()")
+						return
+					}
 					if pos >= 0 {
 						startAt(history[pos])
 					}
