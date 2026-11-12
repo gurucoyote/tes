@@ -3,6 +3,12 @@
 Stand: 12.11.2026. Ersetzt den frueheren Entwurf "GUI und Beobachter
 gleichzeitig"; der Beobachter ist darin jetzt eine Phase, nicht das Ziel.
 
+Tickets (angelegt 12.11.2026, bd in diesem Verzeichnis):
+Epic chen-mrp, Messmatrix chen-hpl (P0), Aktor chen-8x0 (P1), Politik
+chen-b3p (P2), Inhalte chen-bsm (P3), Browser chen-bx4 (P3b), GUI-Fernbedienung
+chen-p64 (P4), Beobachter chen-f2o (P5). Reihenfolge als Blockierung
+eingetragen: P2 haengt an P0; P3, P3b und P5 an P1; P4 an P1, P2, P3, P3b.
+
 ## Zielbild
 
 Eine `chen gui`-Anwendung hat den Vordergrund und bleibt dort. Aus ihr heraus

@@ -1,40 +1,39 @@
 # Agent Instructions
 
-This project uses **bd** (beads) for issue tracking. Run `bd onboard` to get started.
+This project uses bd (beads) for issue tracking, with its own database in
+`tools/go/chen/.beads`. The tickets are `chen-xxx`.
+
+## Regeln dieses Repos
+
+- Lokal, kein Remote. Kein `git push`, kein `git pull`, kein `git fetch`.
+  Der Block "Landing the Plane" aus `bd init` gilt hier nicht und wird nicht
+  befolgt: er verlangt `git pull --rebase` und `git push`, die es nicht gibt.
+- bd mit `--no-daemon`. Vor jedem Commit die Tickets ausfuehren:
+  `bd export -o .beads/issues.jsonl`, dann `.beads/issues.jsonl` mitstagen.
+  Ohne Export liegt der Ticketstand nur in der lokalen SQLite und ist fuer den
+  naechsten Lauf weg.
+- Commits atomar und thematisch, kurze imperative Zeile mit Ticketkennung,
+  nur die eigenen Dateien stagen. Etwa 20 fremde, uncommittete Dateien liegen
+  im Repo (research, tts, stt, ptyshare-Binary) und gehoeren nicht dazu.
+- Bau: `GOOS=windows GOARCH=386 go build -o chen32.exe .` (32 bit, weil
+  einige Fenster nur dort lesbar sind). Pruefung mit Laufproben am echten
+  Programm, nicht mit Unit-Tests.
+- Keine Testfenster in den Vordergrund holen, Martin arbeitet daran. Probe-
+  Fenster sofort schliessen, Chrome-Testlaeufe aufraeumen (Filter auf
+  chen-browser, nie alle chrome.exe).
 
 ## Quick Reference
 
-```bash
-bd ready              # Find available work
-bd show <id>          # View issue details
-bd update <id> --status in_progress  # Claim work
-bd close <id>         # Complete work
-bd sync               # Sync with git
+```
+bd ready --no-daemon                  # offene Arbeit ohne Blocker
+bd show chen-xxx --no-daemon          # Ticket lesen
+bd update chen-xxx --status in_progress --no-daemon
+bd comments add chen-xxx "..." --no-daemon
+bd close chen-xxx --no-daemon
 ```
 
-## Landing the Plane (Session Completion)
+## Handoff
 
-**When ending a work session**, you MUST complete ALL steps below. Work is NOT complete until `git push` succeeds.
-
-**MANDATORY WORKFLOW:**
-
-1. **File issues for remaining work** - Create issues for anything that needs follow-up
-2. **Run quality gates** (if code changed) - Tests, linters, builds
-3. **Update issue status** - Close finished work, update in-progress items
-4. **PUSH TO REMOTE** - This is MANDATORY:
-   ```bash
-   git pull --rebase
-   bd sync
-   git push
-   git status  # MUST show "up to date with origin"
-   ```
-5. **Clean up** - Clear stashes, prune remote branches
-6. **Verify** - All changes committed AND pushed
-7. **Hand off** - Provide context for next session
-
-**CRITICAL RULES:**
-- Work is NOT complete until `git push` succeeds
-- NEVER stop before pushing - that leaves work stranded locally
-- NEVER say "ready to push when you are" - YOU must push
-- If push fails, resolve and retry until it succeeds
-
+Am Sitzungsende eine Uebergabe nach `docs/journal/YYYY-MM-DD-<thema>-handoff.md`
+schreiben: Stand mit Zahlen und Datum, Commits, offene Tickets, Fallen.
+Der naechste Lauf liest sie zuerst.
