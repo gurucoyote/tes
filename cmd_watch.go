@@ -80,7 +80,11 @@ with --pick it is limited to that window.
 
 Use --sink FILE to write into a file and --filter TEXT to narrow the stream.
 Without --pick the structure and property events stay quiet, otherwise the
-whole desktop would flood the output.`,
+whole desktop would flood the output.
+
+Focus events come from the whole desktop, because UIA offers no per-window
+subscription for them; with --pick only focus changes of the watched process
+reach the stream. Dialogs are searched in that process too (2026-11-12).`,
 		Example: `  chen events 60 --sink "\\\\wsl.localhost\\Ubuntu\\root\\events.jsonl"
   chen events --pick 3 --filter Setup 120`,
 		Args: cobra.MaximumNArgs(1),

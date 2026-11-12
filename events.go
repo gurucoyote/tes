@@ -116,6 +116,16 @@ func drain() {
 			it.elem.Release()
 			continue
 		}
+		// Focus events arrive for the whole desktop, because that is the only
+		// subscription UIA offers for them. A bound watcher keeps only the ones
+		// from the process it watches; otherwise every click somewhere else
+		// would appear in the stream.
+		if it.event == UIA_AutomationFocusChangedEventId && watchPID != 0 {
+			if nd, err := cachedNode(it.elem); err == nil && nd.pid != watchPID {
+				it.elem.Release()
+				continue
+			}
+		}
 		name, _ := cachedString(it.elem, it.elem.VTable().Get_CachedName)
 		kind := ""
 		if ct, err := cachedInt(it.elem, it.elem.VTable().Get_CachedControlType); err == nil {
@@ -224,11 +234,19 @@ func addPropertyChanged(auto *wa.IUIAutomation, element *wa.IUIAutomationElement
 // reordered).
 func addStructureChanged(auto *wa.IUIAutomation, element *wa.IUIAutomationElement,
 	cache *wa.IUIAutomationCacheRequest, handler *structHandler) uintptr {
+	return addAutomationEvent(auto, element, cache, handler, UIA_StructureChangedEventId)
+}
+
+// addAutomationEvent registers any automation event on an element. Focus
+// changes are NOT part of this: they have their own registration call, see
+// addFocusChanged.
+func addAutomationEvent(auto *wa.IUIAutomation, element *wa.IUIAutomationElement,
+	cache *wa.IUIAutomationCacheRequest, handler *structHandler, eventID int32) uintptr {
 	hr, _, _ := syscall.Syscall6(
 		auto.VTable().AddAutomationEventHandler,
 		6,
 		uintptr(unsafe.Pointer(auto)),
-		uintptr(UIA_StructureChangedEventId),
+		uintptr(eventID),
 		uintptr(unsafe.Pointer(element)),
 		uintptr(TreeScope_Subtree),
 		uintptr(unsafe.Pointer(cache)),
@@ -297,6 +315,88 @@ func newStructHandler() *structHandler {
 	return h
 }
 
+// --- Handler for focus changes ---------------------------------------------
+//
+// Focus changes have their own registration call and their own handler
+// interface. Registering the focus event id as an automation event is refused
+// with E_INVALIDARG (0x80070057, measured 12.11.2026).
+
+var IID_IUIAutomationFocusChangedEventHandler = &ole.GUID{0xc270f6b5, 0x5c69, 0x4290, [8]byte{0x97, 0x45, 0x7a, 0x7f, 0x97, 0x16, 0x94, 0x68}}
+
+type focusHandler struct {
+	ole.IUnknown
+	ref int32
+}
+
+type focusHandlerVtbl struct {
+	ole.IUnknownVtbl
+	HandleFocusChangedEvent uintptr
+}
+
+func focusQueryInterface(this *ole.IUnknown, iid *ole.GUID, punk **ole.IUnknown) uint32 {
+	*punk = nil
+	if ole.IsEqualGUID(iid, ole.IID_IUnknown) || ole.IsEqualGUID(iid, IID_IUIAutomationFocusChangedEventHandler) {
+		focusAddRef(this)
+		*punk = this
+		return ole.S_OK
+	}
+	return ole.E_NOINTERFACE
+}
+
+func focusAddRef(this *ole.IUnknown) int32 {
+	h := (*focusHandler)(unsafe.Pointer(this))
+	h.ref++
+	return h.ref
+}
+
+func focusRelease(this *ole.IUnknown) int32 {
+	h := (*focusHandler)(unsafe.Pointer(this))
+	h.ref--
+	return h.ref
+}
+
+// handleFocusChanged runs in the UIA thread. Read only, no blocking.
+func handleFocusChanged(this *ole.IUnknown, sender *wa.IUIAutomationElement) uintptr {
+	if sender == nil {
+		return 0
+	}
+	ev := sender
+	ev.AddRef()
+	eventMu.Lock()
+	eventZaehler++
+	pending = append(pending, pendingEvent{elem: ev, event: UIA_AutomationFocusChangedEventId})
+	eventMu.Unlock()
+	return 0
+}
+
+func newFocusHandler() *focusHandler {
+	h := &focusHandler{ref: 1}
+	vt := &focusHandlerVtbl{
+		IUnknownVtbl: ole.IUnknownVtbl{
+			QueryInterface: syscall.NewCallback(focusQueryInterface),
+			AddRef:         syscall.NewCallback(focusAddRef),
+			Release:        syscall.NewCallback(focusRelease),
+		},
+		HandleFocusChangedEvent: syscall.NewCallback(handleFocusChanged),
+	}
+	h.RawVTable = (*interface{})(unsafe.Pointer(vt))
+	return h
+}
+
+// addFocusChanged registers the handler for focus changes. UIA reports them for
+// the whole desktop; the stream narrows them to the watched process in drain.
+func addFocusChanged(auto *wa.IUIAutomation, cache *wa.IUIAutomationCacheRequest,
+	handler *focusHandler) uintptr {
+	hr, _, _ := syscall.Syscall6(
+		auto.VTable().AddFocusChangedEventHandler,
+		3,
+		uintptr(unsafe.Pointer(auto)),
+		uintptr(unsafe.Pointer(cache)),
+		uintptr(unsafe.Pointer(handler)),
+		0, 0, 0)
+	return hr
+}
+
 // modeEvents waits for events of a window and prints them with a timestamp.
 func modeEvents(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 	walker *wa.IUIAutomationTreeWalker, target *wa.IUIAutomationElement, seconds int, sinkPath string) {
@@ -329,6 +429,9 @@ func modeEvents(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 	fmt.Printf("subscribe property name: HRESULT 0x%08x\n", uint32(hr))
 	hr = addStructureChanged(auto, target, evCache, sh)
 	fmt.Printf("subscribe structure: HRESULT 0x%08x\n", uint32(hr))
+	fh := newFocusHandler()
+	hr = addFocusChanged(auto, evCache, fh)
+	fmt.Printf("subscribe focus: HRESULT 0x%08x\n", uint32(hr))
 	fmt.Printf("waiting %d seconds for events, until %s\n\n", seconds, time.Now().Add(time.Duration(seconds)*time.Second).Format("15:04:05"))
 
 	// Dialogs are polled once a second next to the event stream: a dialog that
@@ -338,7 +441,6 @@ func modeEvents(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 	// A bound watcher only looks for dialogs of the watched process: the
 	// embedded-dialog search over every top-level window took one to two
 	// seconds per round and delayed the event stream by the same amount.
-	var watchPID int32
 	if treeWatched {
 		if nd, err := cachedNode(target); err == nil {
 			watchPID = nd.pid
@@ -386,6 +488,10 @@ var sinkFile *os.File
 // 30 seconds, measured 10.11.2026) and reports dialogs and focus only.
 var eventFilter string
 var treeWatched bool
+
+// watchPID holds the process of the watched window; focus events of every other
+// process are dropped, and the dialog search is limited to it.
+var watchPID int32
 
 func openEventSink(path string) error {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)

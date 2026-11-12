@@ -376,6 +376,16 @@ Für den Ereignisstrom zählt dabei nur noch der Prozess des überwachten
 Fensters: die Suche über alle Fenster kostete ein bis zwei Sekunden je Runde
 und verzögerte die Meldungen um dieselbe Zeit (gemessen 12.11.2026).
 
+## Ereignisstrom: Fokuswechsel
+
+Fokuswechsel haben bei UIA einen eigenen Anmeldeweg
+(AddFocusChangedEventHandler) und ein eigenes Handler-Interface
+(IID c270f6b5-5c69-4290-9745-7a7f97169468). Als gewöhnliches Ereignis
+angemeldet antwortet UIA mit E_INVALIDARG, mit der falschen IID mit
+E_NOINTERFACE (beides 12.11.2026 gemessen).
+UIA meldet Fokus nur desktopweit; chen behält mit --pick die Meldungen des
+überwachten Prozesses und verwirft die übrigen.
+
 ## Geometrie im Baumdruck: --coords
 
     ./chen32.exe text --pick 2 --reading-order --coords
