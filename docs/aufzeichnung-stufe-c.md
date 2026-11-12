@@ -84,3 +84,4 @@ Das Makro meldet nach dem Druecken "no effect in the background window ... pass
 {yes:true}". Die Wirkungspruefung von `dialogPress` vergleicht die Fenstermenge,
 und ein Klick in einem gewoehnlichen Fenster aendert die nicht. Gedrueckt wurde
 trotzdem; der Generator sollte diese Pruefung fuer Klicks nicht verlangen.
+Als Ticket festgehalten: chen-5ik.

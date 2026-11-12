@@ -194,8 +194,8 @@ Gate: Laufprobe gegen Notepad und Word, chen bleibt vorn, Log zeigt raised=nein.
 Erledigt 12.11.2026 (Ticket chen-b3p, Commit cf3c471): `backgroundRelease` in
 policy.go nennt die Muster, die im Hintergrund ohne `--yes` handeln duerfen,
 jeweils mit Messbeleg; der Fokuswaechter hat jetzt 400 ms Deckel und 50 ms Takt;
-die act-Zeile und die CLI geben `raised` aus. Offen bleibt chen-fif: ein
-Fensterwechsel im Umfeld gilt noch als Wirkung.
+die act-Zeile und die CLI geben `raised` aus. chen-fif ist geschlossen: ein Fensterwechsel zaehlt nur bei verschwundenem Fenster
+oder Dialog des Zielprogramms, negativ und positiv gemessen.
 
 ### P3 - Inhalte schreiben
 
@@ -260,7 +260,7 @@ Gate: Ereignisse erscheinen, GUI bleibt vorn und fluessig.
 - Messen gegen die Basis: Startzeit ueber \\wsl.localhost schwankt (412 bis
   748 ms in derselben Minute).
 
-## Offene Fragen (Vorschlag)
+## Offene Fragen (Vorschlag, durch den Bau am 12.11.2026 beantwortet)
 
 1. Welche zwei bis drei Handgriffe sollen zuerst gehen?
    Vorschlag: Excel-Zelle schreiben, Word-Absatz anhaengen, Dialogknopf
@@ -279,7 +279,7 @@ Gate: Ereignisse erscheinen, GUI bleibt vorn und fluessig.
    waehlen (z.B. eines mit gespeicherten Anmeldungen fuer eine bestimmte
    Seite), aber nie das laufende Standardprofil.
 
-## Vorgeschlagene Tickets (noch nicht angelegt)
+## Vorgeschlagene Tickets (alle angelegt und am 12.11.2026 geschlossen)
 
 - chen-xxx P0: Messmatrix Hintergrundaktionen (Wegwerf-Programm, Tabelle).
 - chen-xxx P1: Aktor mit Auftrags-Schlange und Fenster-Sperre.

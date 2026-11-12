@@ -73,8 +73,8 @@ Erledigt am 10.11.2026
 
 Offen
  13. Lesereihenfolge: gebaut am 10.11.2026 (Ticket chen-3pv, chen-hs7 und
-     chen-hwb erledigt, chen-pdi offen fuer die Gegenprobe an einem echten
-     mehrspaltigen Office-Dialog). Messung an zwei Proben: Der Anbieter lieferte
+     chen-hwb erledigt, chen-pdi erledigt, an einem echten
+     mehrspaltigen Word-Dialog gemessen, Commit 6f6d5be). Messung an zwei Proben: Der Anbieter lieferte
      die rechte Spalte zuerst, eine reine Sortierung nach oben/unten
      verschraenkte beide Spalten. Regel: Spalten nach horizontaler Ueberlappung,
      Tabelle (geteilte Zeilen) zeilenweise, sonst Spalte fuer Spalte; breite
@@ -83,8 +83,9 @@ Offen
      Element frei, gesammelte Kinder duerfen nicht doppelt freigegeben werden.
  14. Bildvergleich zweier Aufnahmen (--shot --diff): Diskussion, Ticket chen-tpt
      mit den offenen Fragen als Kommentar. Bewusst kein Bauauftrag.
- 10. --attrs mit markierter Auswahl: der Weg ist gebaut, aber nur mit leerer
-     Auswahl geprueft. Abschnitts-Attribute (Einzuege, Ausrichtung) fehlen.
+ 10. --attrs mit markierter Auswahl: gemessen am 10.11.2026 (chen-ln0, Commit
+     7a26319, gemischte Formate als "mixed" gemeldet). Abschnitts-Attribute
+     (Einzuege, Ausrichtung) fehlen noch.
  11. erledigt am 10.11.2026: Vorgabeknopf ueber STATE_SYSTEM_DEFAULT (0x100),
      gelesen ueber LegacyIAccessible get_CurrentState (Methodenindex 8 nach dem
      mingw-Header). Erst wenn kein Knopf das Bit setzt, gilt die Namensliste.
@@ -474,8 +475,7 @@ Ende-zu-Ende belegt (chen-vnl, 10.11.2026): Probe-Dialog Fokusprobe geoeffnet,
 den Dialog, dialogPress drueckte ueber die Legacy-Schicht, zweiter assert fand
 ihn nicht mehr, Fenster weg, Vordergrund blieb beim Terminal. Gegenprobe ohne
 Dialog: das Makro bricht am ersten assert ab und drueckt nichts.
-Offen: Doku der Grenzen (chen-m4m) - geschrieben, Ticket wartet auf diesen Lauf
-und kann geschlossen werden.
+chen-m4m ist geschlossen: die Grenzen stehen im naechsten Abschnitt.
 
 ### Was das Protokoll traegt und was nicht (chen-m4m, 10.11.2026)
 
@@ -878,7 +878,8 @@ Offen
   Lesereihenfolge statt Baumreihenfolge
   eingebettete Office-Dialoge im Bericht: Weg gebaut, noch nicht an einem
   echten Office-Dialog geprüft
-  Kette: Bericht lesen, dann in einem Schritt handeln (report --press)
+  Kette: Bericht lesen, dann in einem Schritt handeln (report --press) - gebaut,
+  --press nimmt die Nummer aus dem Bericht
 
 Querschnitt dazu: Ereignisstrom in eine Datei (--watch --sink PFAD), damit
 Dialoge nicht gesucht, sondern gemeldet werden. Das ist die Grundlage für die
@@ -903,8 +904,8 @@ ein TextPattern anbietet.
 Stand: gebaut am 09.11.2026 als --attrs [--pick N | TITEL]. Ohne Auswahl gilt
 die Zeile am Cursor (ExpandToEnclosingUnit), nicht das ganze Dokument. Geprüft
 an einem Word-Dokument: Schrift, Größe, Gewicht, kursiv, Unterstreichung.
-Offen: markierter Text als Ganzes (der Auswahlweg ist gebaut, aber nur mit
-leerer Auswahl getestet), und Abschnitts-Attribute wie Einzüge und Ausrichtung.
+Offen: Abschnitts-Attribute wie Einzüge und Ausrichtung. Markierter Text als
+Ganzes ist gemessen (chen-ln0, 7a26319: gemischte Formate als mixed gemeldet).
 
 Befehl
   chen32.exe --attrs [--pick N | TITEL]
@@ -1229,10 +1230,12 @@ Warum echte Controls und nicht selbst gezeichnet: nur sie landen ueber den
 Proxy-Anbieter im UIA-Baum. Selbst gezeichnete Flaechen waeren als Probe
 wertlos, weil auch NVDA sie nicht sieht.
 
-Offen: Werte aus dem Fenster ins Skript zurueckgeben (Text eines Feldes, die
-gewaehlte Zeile). Heute bekommen Callbacks keine Argumente, ein Skript kann
-also nur reagieren, nicht lesen. Ausserdem: Menues, Werkzeugleiste, NotifyIcon
-und WebView2 sind noch nicht angebunden.
+Werte aus dem Fenster: die Werte aller benannten Elemente stehen beim Schliessen
+im Ergebnis (valueMap ueber getters), ein Skript kann also lesen, was in den
+Feldern stand. Offen bleibt nur, dass Rueckrufe selbst keine Werte uebergeben
+bekommen.
+Menueleiste, Werkzeugleiste und NotifyIcon werden angebunden (entschieden
+13.11.2026, Tickets chen-2vo und chen-lo5); WebView2 ausdruecklich nicht.
 
 Grenzen: Nachrichtenschleife und UIA-Lauf nie im selben Prozess. Eine Probe im
 Vordergrund blockiert die Shell, also aus einem getrennten Aufruf starten.
