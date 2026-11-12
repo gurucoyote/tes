@@ -74,3 +74,26 @@ Die GUI benutzt den Aktor noch NICHT. chen gui und chen act sind heute zwei
 getrennte Wege; die Verbindung ist Aufgabe von chen-p64. Ebenso ist der
 Beobachter (chen-f2o) nicht gebaut, und `chen browser` startet weiterhin einen
 eigenen Chrome, ohne Aufträge über den Aktor.
+
+## Nachtrag 20:15 - Word- und Excel-Zeilen gemessen
+
+- Word-Body: `type` wird verweigert (kein ValuePattern). Der COM-Weg für
+  Word-Text ist damit bestätigt, nicht nur vermutet.
+- Word-Menüband "Rückgängig": über die Legacy-Schicht, im ersten Lauf kam das
+  Fenster nach vorn (der Wächter holte es zurück). Das raised-Flag sah das
+  vorher nicht; `focusGuard` in actions.go gibt jetzt zurück, ob eingegriffen
+  wurde, und der Aktor meldet es. Commit ebd095f.
+- Derselbe Lauf meldete einmal fälschlich "confirmed - window set changed",
+  obwohl nichts passierte: Ticket chen-fif (Fensterwechsel im Umfeld gilt als
+  Wirkung).
+- Excel-Startbildschirm: press auf "Neu", select und default auf "Leere
+  Arbeitsmappe" bewirken nichts Lesbares, es öffnet sich keine Mappe. Für die
+  Zellen-Zeile fehlt eine offene Mappe; der Startbildschirm reicht nicht.
+- Fehler beim Aufräumen, für den nächsten Lauf: Word und Excel wurden für die
+  Messung gestartet und blieben offen; Martin hat es bemerkt. Word öffnete
+  dabei acht zuletzt benutzte Dokumente und eine automatisch wiederhergestellte
+  Datei. Aufgeräumt per taskkill (ohne /F) und `chen close` je Titel; ein
+  Fenster bleibt offen ("Dokument1 - Automatisch wiederhergestellt"), weil
+  Schließen ohne Speichern fremde Arbeit verwerfen könnte. Word/Excel nur
+  starten, wenn Martin ausdrücklich zustimmt, und sofort danach schließen.
+
