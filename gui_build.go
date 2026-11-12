@@ -9,51 +9,19 @@ package main
 import (
 	"fmt"
 	"os"
-	"sync"
-	"syscall"
 
 	"github.com/dop251/goja"
 	"github.com/lxn/walk"
 	. "github.com/lxn/walk/declarative"
-	"github.com/lxn/win"
 )
 
-// Enter on the focused button.
-//
-// Windows itself sends Enter to the default button of a dialog, and a main
-// window has no such button - that is why Enter did nothing in the probe
-// window while Space and NVDA's activate worked. A probe should react to the
-// key that has focus, so every push button gets a window procedure that turns
-// VK_RETURN into BM_CLICK and passes everything else on.
-//
-// The callbacks run on the message loop thread, so no cross-thread work.
-var (
-	buttonOrigProc = map[win.HWND]uintptr{}
-	enterProcPtr   uintptr
-	buttonProcOnce sync.Once
-)
-
-func installEnterOnButtons(buttons []**walk.PushButton) {
-	buttonProcOnce.Do(func() {
-		enterProcPtr = syscall.NewCallback(func(h win.HWND, msg uint32, wparam, lparam uintptr) uintptr {
-			if msg == win.WM_KEYDOWN && wparam == win.VK_RETURN {
-				win.SendMessage(h, win.BM_CLICK, 0, 0)
-				return 0
-			}
-			if old, ok := buttonOrigProc[h]; ok && old != 0 {
-				return win.CallWindowProc(old, h, msg, wparam, lparam)
-			}
-			return win.DefWindowProc(h, msg, wparam, lparam)
-		})
-	})
-	for _, bp := range buttons {
-		if bp == nil || *bp == nil {
-			continue
-		}
-		h := (*bp).Handle()
-		buttonOrigProc[h] = win.SetWindowLongPtr(h, win.GWLP_WNDPROC, enterProcPtr)
-	}
-}
+// Keys on a button. Space presses the focused button, and NVDA's activate
+// does too, but Enter does not: the message loop of walk runs
+// IsDialogMessage, which asks the window for its default button, gets none
+// from a main window and drops the keystroke. Answering that query from a
+// window procedure did not change the behaviour in the probe window, so the
+// button is documented as space/activate only. walkpoc/entercheck holds the
+// measurements.
 
 // guiState is what the script leaves behind: the window spec and the handle of
 // the created window, so close() can work from a callback.
@@ -101,9 +69,6 @@ func buildAndRun(state *guiState) error {
 	}
 	state.mw = mw
 
-	// Enter on the focused button, see installEnterOnButtons.
-	installEnterOnButtons(b.buttons)
-
 	// Closing from a callback, or from a script that runs while the window is
 	// up, has to happen on the UI thread.
 	b.onClose = func() {
@@ -119,7 +84,6 @@ func buildAndRun(state *guiState) error {
 type guiBinder struct {
 	state   *guiState
 	onClose func()
-	buttons []**walk.PushButton
 }
 
 // handler turns a script callback into a walk event handler. The recover is
@@ -184,10 +148,7 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			OnTextChanged: b.handler(s, "textChanged"),
 		}
 	case "pushButton":
-		var pb *walk.PushButton
-		b.buttons = append(b.buttons, &pb)
 		return PushButton{
-			AssignTo:  &pb,
 			Text:      s.text,
 			OnClicked: b.handler(s, "click"),
 		}
