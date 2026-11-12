@@ -274,11 +274,9 @@ func (r *recorder) click(x, y int32) {
 	if hwnd == 0 {
 		return
 	}
-	// The root window of that point, so a child button reports its own window
-	// and not the control it happens to sit in.
-	if root, _, _ := procGetAncestorRec.Call(hwnd, gaRoot); root != 0 {
-		hwnd = root
-	}
+	// The handle stays the control under the cursor: describe() takes window,
+	// process and the allow list from its root, and the element name from the
+	// control itself.
 	w, ok := r.describe(hwnd)
 	if !ok {
 		return
