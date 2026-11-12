@@ -550,9 +550,11 @@ werden verworfen (der Terminal blieb aussen vor). Der Mausweg ist seit 23:13 ebe
 Klick auf den Knopf Zaehlen steht mit Element und Fenster im Protokoll, und der
 Zaehler der Probe sprang von 1 auf 2. Die Fehlschlaege davor kamen von der
 Bildschirmskalierung: 150 Prozent, PowerShell rechnet in virtuellen Pixeln, chen
-und der Haken in echten, Faktor glatt 1,5. Offen bleibt nur das Deuten der
-Koordinate auf ein Element (chen-05w); bis dahin markiert das Protokoll den
-Klick als "coordinate only, no element yet". Details im Ticket chen-udt.
+und der Haken in echten, Faktor glatt 1,5. Seit 23:25 wird jede Klickkoordinate nach dem
+Lauf ueber ElementFromPoint zum Element (Name, Rolle, Pfad), unlesbare Treffer
+bleiben als markierte Koordinate stehen (chen-05w). Details in chen-udt und
+chen-05w. Als Naechstes: dasselbe Zeilenformat wie Stufe B, damit derselbe
+Generator beides frisst (chen-7ek).
 
 ## Lesereihenfolge an echtem Office-Dialog (chen-pdi, 10.11.2026)
 
