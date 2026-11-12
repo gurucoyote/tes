@@ -264,7 +264,7 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	if patternID == UIA_ExpandCollapsePatternId {
 		want = 1 - method
 	}
-	windowsBefore, titleBefore := windowSet(root, walker)
+	windowsBefore, titleBefore := windowSet()
 
 	// Background first: the legacy layer changes the element without raising
 	// the window. Measured 2026-11-10 and 2026-11-12 for tick, button, select.
@@ -368,7 +368,7 @@ func (a *actor) doClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	out.Window = windowTitle
 
 	fgBefore := foregroundWindow()
-	_, titleBefore := windowSet(root, walker)
+	_, titleBefore := windowSet()
 	var windowHandle uintptr
 	if h, err := target.Get_CurrentNativeWindowHandle(); err == nil {
 		windowHandle = uintptr(h)

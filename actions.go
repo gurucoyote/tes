@@ -402,7 +402,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	if patternID == UIA_ExpandCollapsePatternId {
 		want = 1 - method
 	}
-	windowsBefore, titleBefore := windowSet(root, walker)
+	windowsBefore, titleBefore := windowSet()
 
 	// Background stage: try the legacy layer first. It changes the element
 	// without raising the window (measured 10.11.2026: tick, button, selection).
@@ -546,7 +546,7 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		return
 	}
 	fgBefore := foregroundWindow()
-	_, titleBefore := windowSet(root, walker)
+	_, titleBefore := windowSet()
 	// The window handle is the only reliable witness: comparing the whole
 	// window set counts any disappearing window as success, so a vanishing
 	// overlay next to a window that stays put looked like a close (measured
@@ -688,7 +688,7 @@ func waitWindowGone(windowHandle uintptr, windowTitle string, root *wa.IUIAutoma
 				return true
 			})
 		}
-		_, title := windowSet(root, walker)
+		_, title := windowSet()
 		added, _ := difference(titleBefore, title)
 		hint := ""
 		if added != "" {

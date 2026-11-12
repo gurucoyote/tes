@@ -216,7 +216,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		// whether the action had an effect - the same check as on the command
 		// line.
 		stateBefore := patternState(elem, UIA_InvokePatternId)
-		windowsBefore, titleBefore := windowSet(k.root, k.walker)
+		windowsBefore, titleBefore := windowSet()
 
 		// A window that is not in front is first tried through the legacy
 		// layer, which presses without raising it (measured 10.11.2026).

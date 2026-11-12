@@ -15,6 +15,7 @@ package main
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -124,14 +125,29 @@ func stateText(patternID int32, value int) string {
 
 // windowSet collects a cheap signature of the open windows: count and
 // titles. If that changes, the action moved something.
-func windowSet(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) (int, string) {
-	title := []string{}
-	scanWindows(root, walker, func(w winRef) bool {
-		nd, _ := cachedNode(w.elem)
-		title = append(title, nd.name)
-		return true
-	})
-	return len(title), strings.Join(title, "|")
+// windowSet lists the visible top-level windows through user32 and returns how
+// many there are plus their titles joined with "|".
+//
+// It used to walk the UIA tree. That is what made it lie on 12.11.2026: a UIA
+// walk aborts at the first element whose provider does not answer, and what is
+// left is a short list - every window that is missing then counts as gone
+// (chen-uqz). EnumWindows asks the window manager, cannot hang on a program and
+// always answers for the whole desktop.
+//
+// An empty list is reported as -1 and no titles at all: one action can never
+// make every window vanish, so the caller must treat that as "no reading", not
+// as a change.
+func windowSet() (int, string) {
+	seen := windowsThroughWin32()
+	if len(seen) == 0 {
+		return -1, ""
+	}
+	titles := make([]string, 0, len(seen))
+	for _, w := range seen {
+		titles = append(titles, w.title)
+	}
+	sort.Strings(titles)
+	return len(titles), strings.Join(titles, "|")
 }
 
 // confirmAction looks whether the action had an effect and describes it.
@@ -177,7 +193,17 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 		//    rule a Word ribbon button that did nothing looked confirmed
 		//    because a window appeared somewhere (measured 12.11.2026,
 		//    chen-fif).
-		count, title := windowSet(root, walker)
+		count, title := windowSet()
+		if count < 0 {
+			// No reading at all: a single action cannot empty the desktop, so
+			// this is the scan failing, never a result (chen-uqz).
+			last = "no window list this time, that is no effect of one action"
+			if time.Now().After(deadline) {
+				return false, last
+			}
+			time.Sleep(confirmationStep)
+			continue
+		}
 		if count != windowsBefore || title != titleBefore {
 			added, gone := difference(titleBefore, title)
 			switch {
