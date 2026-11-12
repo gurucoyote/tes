@@ -170,23 +170,32 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 			time.Sleep(confirmationStep)
 			continue
 		}
-		// 2. Window situation: a dialog that closes or a window that opens
-		//    changes count or titles. This is the only signal for patterns
-		//    without a readable state (Invoke, Window.Close).
+		// 2. Window situation: a window that vanishes is an effect (the
+		//    action closed it). A window that appears counts only when the
+		//    target program opened a dialog of its own - any other new window
+		//    (tooltip, toast, another program) is not an effect. Without this
+		//    rule a Word ribbon button that did nothing looked confirmed
+		//    because a window appeared somewhere (measured 12.11.2026,
+		//    chen-fif).
 		count, title := windowSet(root, walker)
 		if count != windowsBefore || title != titleBefore {
-			added, via := difference(titleBefore, title)
-			parts := []string{}
-			if via != "" {
-				parts = append(parts, "gone: "+via)
+			added, gone := difference(titleBefore, title)
+			switch {
+			case gone != "":
+				return true, "window gone: " + gone
+			case added != "":
+				if d, ok := appearedDialog(root, walker, elem, added); ok {
+					return true, fmt.Sprintf("dialog opened: %s (%s)", d.Title, d.ClassName)
+				}
+				last = "a window appeared, but no dialog of this program: " + added
+			default:
+				last = "window set changed without a new or vanished title; not counted"
 			}
-			if added != "" {
-				parts = append(parts, "new: "+added)
+			if time.Now().After(deadline) {
+				return false, last
 			}
-			if len(parts) == 0 {
-				return true, "window set changed"
-			}
-			return true, "window set changed: " + strings.Join(parts, ", ")
+			time.Sleep(confirmationStep)
+			continue
 		}
 		last = "window set unchanged"
 		if time.Now().After(deadline) {
@@ -194,6 +203,30 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 		}
 		time.Sleep(confirmationStep)
 	}
+}
+
+// appearedDialog reports whether one of the newly appeared titles belongs to a
+// dialog of the element's own process. A window of another program, a tooltip
+// or a shadow window is not an effect of the action.
+func appearedDialog(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	elem *wa.IUIAutomationElement, added string) (*dialog, bool) {
+	pid := int32(0)
+	if v, err := elem.Get_CurrentPropertyValue(wa.UIA_ProcessIdPropertyId); err == nil {
+		pid = int32(stateValue(v))
+	}
+	wanted := map[string]bool{}
+	for _, t := range strings.Split(added, "|") {
+		if t != "" {
+			wanted[t] = true
+		}
+	}
+	deadline := time.Now().Add(1500 * time.Millisecond)
+	for _, d := range collectDialogsOwned(root, walker, 2, func() bool { return time.Now().After(deadline) }, pid) {
+		if wanted[d.Title] {
+			return d, true
+		}
+	}
+	return nil, false
 }
 
 // difference names the newly added and the vanished titles.

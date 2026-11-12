@@ -24,6 +24,10 @@ $loeschen = New-Object System.Windows.Forms.Button
 $loeschen.Text = "Löschen"; $loeschen.Left = 140; $loeschen.Top = 80; $loeschen.Width = 100
 $loeschen.Add_Click({ $script:stand = 0; $zaehler.Text = "0" })
 $form.Controls.Add($loeschen)
+$dialogknopf = New-Object System.Windows.Forms.Button
+$dialogknopf.Text = "Dialog"; $dialogknopf.Left = 140; $dialogknopf.Top = 130; $dialogknopf.Width = 100
+$dialogknopf.Add_Click({ [void][System.Windows.Forms.MessageBox]::Show("Dialogprobe offen", "Dialogprobe") })
+$form.Controls.Add($dialogknopf)
 $fertig = New-Object System.Windows.Forms.Button
 $fertig.Text = "Fertig"; $fertig.Left = 20; $fertig.Top = 130; $fertig.Width = 100
 $fertig.Add_Click({ $form.Close() })
