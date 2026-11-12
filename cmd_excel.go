@@ -13,8 +13,10 @@ var (
 	excelNames    bool
 	excelJSON     bool
 	excelWorkbook string
+	excelSet      string
 
-	wordJSON bool
+	wordJSON   bool
+	wordAppend string
 )
 
 func newExcelCmd() *cobra.Command {
@@ -33,14 +35,20 @@ With more than one workbook open, name the one you mean: --workbook TEXT.`,
 		Example: `  chen excel
   chen excel --sheets
   chen excel --range A1:D20 --workbook Timeline
-  chen excel --range A1:D20 --json`,
+  chen excel --range A1:D20 --json
+  chen excel --set A1=42`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
+			if excelSet != "" {
+				modeExcelSet(uiaRoot, uiaWalker, excelSet, excelWorkbook)
+				return nil
+			}
 			modeExcel(uiaRoot, uiaWalker, excelRange, excelSheets, excelNames, excelJSON, excelWorkbook)
 			return nil
 		},
 	}
 	f := cmd.Flags()
+	f.StringVar(&excelSet, "set", "", "write one cell through COM, for example A1=42")
 	f.StringVar(&excelRange, "range", "", "read this range, for example A1:D20")
 	f.BoolVar(&excelSheets, "sheets", false, "list the sheets")
 	f.BoolVar(&excelNames, "names", false, "list the defined names")
@@ -58,14 +66,20 @@ func newWordCmd() *cobra.Command {
 The body is an Edit element with the AutomationId "Body"; it offers no
 ValuePattern, so writing goes through "chen send-text".`,
 		Example: `  chen word
-  chen word --json`,
+  chen word --json
+  chen word --append "Notiz von chen"`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
+			if wordAppend != "" {
+				modeWordAppend(uiaRoot, uiaWalker, wordAppend)
+				return nil
+			}
 			modeWord(uiaRoot, uiaWalker, wordJSON)
 			return nil
 		},
 	}
 	f := cmd.Flags()
+	f.StringVar(&wordAppend, "append", "", "write one paragraph at the end of the document through COM")
 	f.BoolVar(&wordJSON, "json", false, "print the result as JSON")
 	return cmd
 }

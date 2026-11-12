@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -107,7 +108,131 @@ func findWindowByClass(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 	return matches
 }
 
-// prop reads a property and returns it as text.
+// put sets a property through COM. Reading goes through prop(); a cell or a
+// paragraph is only written through a property put or a method call.
+func put(disp *ole.IDispatch, name string, params ...interface{}) error {
+	_, err := oleutil.PutProperty(disp, name, params...)
+	return err
+}
+
+// modeExcelSet writes one cell and reads it back. The way is COM, not
+// ValuePattern: writing a cell through UIA stored the value but pulled the
+// window to the front (measured 12.11.2026, docs/messmatrix-2026-11-12.md).
+func modeExcelSet(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	setExpr, workbookChoice string) {
+	defer guardForeground()()
+	cell, value, ok := strings.Cut(setExpr, "=")
+	cell = strings.TrimSpace(cell)
+	if !ok || cell == "" {
+		fmt.Fprintln(os.Stderr, "expected CELL=VALUE, for example A1=42")
+		os.Exit(2)
+	}
+	hwnd := findWindowByClass(root, walker, "XLMAIN")
+	if hwnd == 0 {
+		fmt.Fprintln(os.Stderr, "no Excel window open (class XLMAIN not found).")
+		os.Exit(1)
+	}
+	app, via := appDispatch(hwnd, "Excel.Application")
+	if app == nil {
+		fmt.Fprintln(os.Stderr, "no connection to the running application:", via)
+		os.Exit(1)
+	}
+	if workbookChoice != "" {
+		if err := activateWorkbook(app, workbookChoice); err != nil {
+			fmt.Fprintln(os.Stderr, "workbook not switched:", err)
+			os.Exit(1)
+		}
+	}
+	book := sub(app, "ActiveWorkbook")
+	if book == nil {
+		fmt.Fprintln(os.Stderr, "no workbook open.")
+		os.Exit(1)
+	}
+	sheet := sub(book, "ActiveSheet")
+	if sheet == nil {
+		fmt.Fprintln(os.Stderr, "no sheet in the workbook.")
+		os.Exit(1)
+	}
+	v, err := oleutil.GetProperty(sheet, "Range", cell)
+	if err != nil || v == nil {
+		fmt.Fprintln(os.Stderr, "range", cell, "not reachable:", err)
+		os.Exit(1)
+	}
+	rng := v.ToIDispatch()
+	if err := put(rng, "Value", typedValue(value)); err != nil {
+		fmt.Fprintln(os.Stderr, "write failed:", err)
+		os.Exit(1)
+	}
+	back := prop(rng, "Text")
+	want := strings.TrimSpace(value)
+	fmt.Printf("wrote %s = %q via %s\n", cell, want, via)
+	if back == want {
+		fmt.Println("check: confirmed - read back", back)
+		return
+	}
+	fmt.Printf("check: unverifiable - written, read back as %q\n", back)
+}
+
+// typedValue keeps a number a number: Excel would otherwise store "42" as
+// text, and the next SUM would silently skip it.
+func typedValue(s string) interface{} {
+	t := strings.TrimSpace(s)
+	if n, err := strconv.ParseFloat(t, 64); err == nil {
+		return n
+	}
+	return s
+}
+
+// modeWordAppend writes one paragraph at the end of the document through COM
+// without touching the caret or the window.
+func modeWordAppend(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, text string) {
+	defer guardForeground()()
+	app, via, err := wordApplication(root, walker)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "word not reachable:", err)
+		os.Exit(1)
+	}
+	docs := sub(app, "Documents")
+	if docs == nil || prop(docs, "Count") == "0" {
+		// Without a document, ActiveDocument hands back an invalid dispatch and
+		// the next call crashes the process (measured 12.11.2026: access
+		// violation in getIDsOfName).
+		fmt.Fprintln(os.Stderr, "no document open.")
+		os.Exit(1)
+	}
+	doc := sub(app, "ActiveDocument")
+	if doc == nil {
+		fmt.Fprintln(os.Stderr, "no document open.")
+		os.Exit(1)
+	}
+	content := sub(doc, "Content")
+	if content == nil {
+		fmt.Fprintln(os.Stderr, "document body not reachable.")
+		os.Exit(1)
+	}
+	end, err := strconv.Atoi(prop(content, "End"))
+	if err != nil || end < 1 {
+		fmt.Fprintln(os.Stderr, "document end not readable.")
+		os.Exit(1)
+	}
+	point, err := oleutil.CallMethod(doc, "Range", end-1, end-1)
+	if err != nil || point == nil {
+		fmt.Fprintln(os.Stderr, "insertion point not reachable:", err)
+		os.Exit(1)
+	}
+	if _, err := oleutil.CallMethod(point.ToIDispatch(), "InsertAfter", text); err != nil {
+		fmt.Fprintln(os.Stderr, "insert failed:", err)
+		os.Exit(1)
+	}
+	fmt.Printf("appended to %s via %s\n", prop(doc, "Name"), via)
+	if strings.Contains(prop(sub(doc, "Content"), "Text"), strings.TrimSpace(text)) {
+		fmt.Println("check: confirmed - the text is in the document")
+		return
+	}
+	fmt.Println("check: unverifiable - the text was not found afterwards")
+}
+
+// prop reads a property through COM, as text.
 func prop(disp *ole.IDispatch, name string, params ...interface{}) string {
 	v, err := oleutil.GetProperty(disp, name, params...)
 	if err != nil || v == nil {

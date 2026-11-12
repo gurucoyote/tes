@@ -182,6 +182,17 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 			added, gone := difference(titleBefore, title)
 			switch {
 			case gone != "":
+				// One window vanishing is the effect of one action. Several at
+				// once are a glitch of the scan, not a result: seen 12.11.2026,
+				// when a doomed scan reported every window as gone.
+				if n := len(strings.Split(gone, "|")); n > 1 {
+					last = fmt.Sprintf("%d windows vanished at once, that is no effect of one action: %s", n, gone)
+					if time.Now().After(deadline) {
+						return false, last
+					}
+					time.Sleep(confirmationStep)
+					continue
+				}
 				return true, "window gone: " + gone
 			case added != "":
 				if d, ok := appearedDialog(root, walker, elem, added); ok {

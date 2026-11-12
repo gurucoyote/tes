@@ -109,6 +109,17 @@ func modeWord(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		return
 	}
 	finding := wordFinding{Via: via}
+	if docs := sub(app, "Documents"); docs == nil || prop(docs, "Count") == "0" {
+		// No document open: ActiveDocument hands back an invalid dispatch and
+		// the next call takes the process down (measured 12.11.2026: access
+		// violation in getIDsOfName on a Word at its start screen).
+		if jsonOut {
+			writeJSON(finding)
+			return
+		}
+		fmt.Println("no document open.")
+		return
+	}
 	doc := sub(app, "ActiveDocument")
 	if doc == nil {
 		if jsonOut {
