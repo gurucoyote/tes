@@ -1,0 +1,213 @@
+# Plan: chen-GUI im Vordergrund, Fremdprogramm im Hintergrund steuern
+
+Stand: 12.11.2026. Ersetzt den frueheren Entwurf "GUI und Beobachter
+gleichzeitig"; der Beobachter ist darin jetzt eine Phase, nicht das Ziel.
+
+## Zielbild
+
+Eine `chen gui`-Anwendung hat den Vordergrund und bleibt dort. Aus ihr heraus
+werden Word und Excel gelesen und bedient, ohne dass deren Fenster nach vorn
+kommt: Zellen fuellen, Knoepfe druecken, Dialoge beantworten, Ergebnis
+zuruecklesen und in der GUI anzeigen. Der Nutzer hoert und tippt in chen, das
+andere Programm arbeitet still.
+
+## Warum das nicht dasselbe ist wie "Aktion im Hintergrund"
+
+- Heute sperrt die Politik jede Aktion an einem nicht im Vordergrund
+  stehenden Fenster (policy.go:86-93): sie gilt als disruptiv und braucht
+  `--yes`. Das war eine Schutzregel, keine Unfaehigkeit.
+- chen setzt den Vordergrund nie selbst. Wenn ein Fenster hochkommt, dann weil
+  der Anbieter des Elements es tut, also die Zielanwendung.
+- Die Frage ist damit nicht "darf chen im Hintergrund handeln", sondern
+  "welches Muster holt bei diesem Programm das Fenster hoch".
+
+## Was gemessen ist (und wo die Notizen sich widersprechen)
+
+Belegt am 10.11.2026:
+
+- LegacyIAccessible.DoDefaultAction wirkt im Hintergrund, ohne den Vordergrund
+  zu bewegen: Haken False->True, Zaehler 0->1, Dropdown erschien. Auch Words
+  Menueband-Splitbuttons laufen in beide Richtungen ueber diese Schicht.
+- Toggle, Invoke und SelectionItem holen bei WinForms ein verdecktes Fenster
+  nach vorn.
+- WindowPattern.Close holt nie nach vorn.
+- `restoreFocus`: SetForegroundWindow wird von Windows verweigert; erst ein
+  synthetischer Alt-Tastendruck davor laesst es gelingen, oeffnet aber oft die
+  Programmumschaltung.
+- Ein minimiertes Fenster liefert oft gar keinen Baum, ein verdecktes schon.
+  Die Vorbedingung heisst "sichtbar und nicht minimiert", nicht "vorn".
+
+Widerspruch, der vor dem Bau aufgeloest werden muss:
+`references/aktionen-vordergrund.md` sagt "gemessen ist genau ein Fall
+(Office NetUIButton)", der Skill-Hauptteil sagt "Toggle/Invoke/SelectionItem
+holen WinForms hoch". Beides kann stimmen (verschiedene Anbieter), aber nur
+eine Messmatrix je Anwendung klaert es.
+
+Nicht geloest, und das ist der Knackpunkt:
+
+- Words Dokumentkoerper hat kein ValuePattern (nur TextPattern zum Lesen,
+  Edit "1-Seiteninhalt" [id=Body]). `--send-text` ist ausdruecklich auf ein
+  Fenster beschraenkt, das schon vorn ist. Text in Word im Hintergrund tippen
+  geht heute nicht.
+- Excel-Zellen sind ueber ValuePattern erreichbar; ob das ohne Hochziehen
+  wirkt, ist nicht gemessen.
+
+## Die drei Haende
+
+1. UIA-Muster ohne Fokus (bevorzugt): Toggle, ExpandCollapse, SelectionItem
+   ohne TAKEFOCUS, WindowPattern.Close, LegacyIAccessible.DoDefaultAction.
+   Lesen und Pruefen laufen ohnehin ohne Fokus.
+2. Legacy-Schicht als Rueckfallebene, wo das Muster hochzieht: erst
+   DoDefaultAction, Wirkung pruefen, sonst aufgeben.
+3. COM fuer Inhalte, die die UI nicht hergibt: Excel-Zellen und Word-Text
+   ueber das Anwendungsmodell (chen hat fuer Excel appDispatch/oleutil und
+   einen eigenen Word-Befehl). COM braucht weder Fokus noch Vordergrund.
+
+Ausgeschlossen: Tastatur. `--send-text` und jede SendInput-Variante setzen den
+Vordergrund voraus und sind mit "chen bleibt vorn" unvereinbar. Fuer Word
+heisst das: schreiben ueber COM, nicht ueber Tasten.
+
+## Leitplanken
+
+- Die GUI haelt den Vordergrund. Kein `SetForegroundWindow` vor einer Aktion,
+  kein `SetFocus` auf Fremdelemente.
+- Nach jeder Aktion wird die Wirkung gelesen (Zustand, Wert, Fenstermenge) und
+  in der act-Zeile vermerkt: Handle vorher/nachher plus `raised: true|false`.
+  Eine Aktion ohne belegte Wirkung gilt als gescheitert.
+- Zieht ein Anbieter doch hoch: Fokuswaechter (50 ms) holt chen zurueck, die
+  Zeile traegt `raised`, und die Politik lernt daraus. Der Alt-Trick ist die
+  letzte Wahl, weil er die Programmumschaltung oeffnet.
+- Zwei Wahrheiten: nach einem COM-Schreibvorgang kann die UI abweichen.
+  Geprueft wird ueber den Baum, nicht ueber das COM-Objekt allein.
+- Ein Fenster zur Zeit: alle Aktionen laufen in einer Warteschlange mit
+  Fenster-Sperre. Nicht threadsichere Anbieter (Office, Delphi) haengen sonst.
+
+## Bauform
+
+  T1  main mit walk: GUI, Fokus, goja-VM fuer Skripte.
+  T2  eigener STA-Thread mit eigener UIA-Instanz: Beobachter (nur Lesen).
+  T3  Aktor-Goroutine: fuehrt die Auftrags-Schlange aus, seriell, mit
+      Fenster-Sperre und Nachpruefung.
+  T4  COM-Bruecke fuer Excel/Word-Inhalte, threadgebunden wie heute
+      (LockOSThread plus Dispatch).
+
+  actChan   GUI -> Aktor: {aktion, ziel, parameter}, mit laufender Nummer.
+  resChan   Aktor -> GUI: Ergebnis je Auftrag (Wirkung, raised, Dauer).
+  obsChan   Beobachter -> GUI: verdichtete Ereignisse.
+
+Kein COM-Zeiger ueber eine Grenze, nur Daten. Die GUI zeigt je Auftrag eine
+Zeile: was, Ziel, Ergebnis, raised ja/nein, Dauer. Keine laufenden Zahlen.
+
+## Phasen
+
+### P0 - Messmatrix (entscheidend, etwa ein halber Tag)
+
+Wegwerf-Programm im Modul (`tmpbg/main.go`), nichts in chen. Fuer jede
+Kombination aus Anwendung und Aktion messen: Handle vorher/nachher, Wirkung,
+Dauer.
+
+- Anwendungen: Notepad, Word (Dokument), Excel (Mappe), WinForms-Probe
+  (hakenprobe), Word-Dialog (bosa_sdm), Excel-Dialog.
+- Aktionen: Toggle, Invoke/press, SelectionItem, ExpandCollapse,
+  LegacyIAccessible.DoDefaultAction, ValuePattern.SetValue auf einer Zelle,
+  WindowPattern.Close.
+- Je Zeile: raised (0/1), Wirkung (0/1), Dauer.
+
+Diese Tabelle speist die Politik. Ohne sie ist jede weitere Phase Raten.
+
+Gate: Tabelle schriftlich, Office ohne Haenger, Messprogramm danach geloescht.
+
+### P1 - Aktor mit Auftrags-Schlange
+
+- Auftraege seriell, je Fenster gesperrt, Ergebnis mit Nummer zurueck.
+- Abbruch zwischen zwei Auftraegen; eine laufende Aktion laeuft zu Ende (UIA
+  mitten im Aufruf abzubrechen ist nicht moeglich).
+
+Gate: zwei Auftraege hintereinander, GUI bleibt bedienbar, Ergebniszeilen
+stimmen.
+
+### P2 - Politikebene "background" und ehrliche act-Zeile
+
+- Neue Stufe neben free/bound/locked: Aktionen an nicht im Vordergrund
+  stehenden Fenstern sind erlaubt, wenn das Muster laut Messmatrix
+  "raised: nein" zeigt. Alles andere bleibt bei `--yes`.
+- act-Zeile mit `raised` und Handle vorher/nachher; Fokuswaechter 250 -> 50 ms;
+  restoreFocus nur nach belegtem Hochzieher.
+
+Gate: Laufprobe gegen Notepad und Word, chen bleibt vorn, Log zeigt raised=nein.
+
+### P3 - Inhalte schreiben
+
+- Excel: Zelle per ValuePattern versuchen und Wirkung lesen; wenn es hochzieht
+  oder scheitert, ueber COM.
+- Word: Text ausschliesslich ueber COM (Bereich, Suchen/Ersetzen, Einfuegen),
+  danach im Baum gegenpruefen.
+- Kein Tastaturweg in diesem Modus, auch nicht als Ausnahme.
+
+Gate: eine Zelle und ein Absatz geschrieben, beide Programme blieben hinten,
+Gegenprobe im Baum.
+
+### P4 - GUI als Fernbedienung
+
+- Zielauswahl aus der Fensterliste, Auftrag formulieren (Aktion plus Feld),
+  Ergebniszeile, Verlauf.
+- Anzeige nur bei Ereignissen, keine Live-Zahlen.
+
+Gate: mit NVDA bedienbar, ein Auftrag ohne Maus, Leertaste und NVDA-Aktivieren
+wie bisher.
+
+### P5 - Beobachter (die frueher gestellte Frage)
+
+- Eigener STA-Thread, eigene UIA-Instanz, verdichtete Ereignisse in die GUI:
+  "in Excel ist ein Dialog aufgegangen", "Zelle B7 ist jetzt 42".
+- Damit ist die Nachbarschaftswache da, ohne dass die Steuerung darauf wartet.
+
+Gate: Ereignisse erscheinen, GUI bleibt vorn und fluessig.
+
+### P6 - optional: Skripte
+
+- Zweite goja-VM fuer Ablaeufe ("Zellen A1..A10 aus CSV fuelen"), nur ueber
+  die Auftrags-Schlange, nie direkt auf COM.
+
+## Risiken und Gegenmittel
+
+- Anbieter zieht hoch (belegt bei Office-Dialogen): Fokuswaechter und
+  raised-Vermerk; solche Aktionen brauchen `--yes` oder einen anderen Weg.
+- Alt-Trick oeffnet die Programmumschaltung: nur als letzte Wahl, Nebenwirkung
+  in der GUI anzeigen.
+- Minimiertes Ziel liefert keinen Baum: vor dem Auftrag pruefen und in der GUI
+  sagen, statt still zu scheitern.
+- Excel im geschuetzten Ansichtsmodus (Datei ueber Netzwerkpfad): Zellen nicht
+  lesbar, "Bearbeitung aktivieren" ist selbst eine Aktion.
+- Word-Dialoge sind Kindfenster (bosa_sdm_*): Ziele ueber ihren Baum ansprechen,
+  nicht ueber die Fensterliste.
+- COM und UI koennen auseinanderlaufen: nach dem Schreiben im Baum pruefen.
+- Aktor und Beobachter teilen die Fenster-Sperre, sonst lesen und schreiben
+  zwei Threads dieselbe Anwendung.
+- Messen gegen die Basis: Startzeit ueber \\wsl.localhost schwankt (412 bis
+  748 ms in derselben Minute).
+
+## Offene Fragen (Vorschlag)
+
+1. Welche zwei bis drei Handgriffe sollen zuerst gehen?
+   Vorschlag: Excel-Zelle schreiben, Word-Absatz anhaengen, Dialogknopf
+   druecken. Das deckt den Alltag und alle drei Haende ab.
+2. Ist "in Word tippen wie ein Mensch" noetig, oder reicht COM?
+   Vorschlag: COM reicht; Tastatur bleibt ausgeschlossen.
+3. Bei einem Hochzieher automatisch zurueckholen oder den Auftrag verweigern?
+   Vorschlag: zurueckholen und vermerken, verweigern nur mit `--strict`.
+4. Braucht die GUI den Beobachter von Anfang an, oder reicht die Nachpruefung
+   nach jeder Aktion?
+   Vorschlag: Nachpruefung zuerst, Beobachter in P5.
+
+## Vorgeschlagene Tickets (noch nicht angelegt)
+
+- chen-xxx P0: Messmatrix Hintergrundaktionen (Wegwerf-Programm, Tabelle).
+- chen-xxx P1: Aktor mit Auftrags-Schlange und Fenster-Sperre.
+- chen-xxx P2: Politikebene background, act-Zeile mit raised, Waechter 50 ms.
+- chen-xxx P3: Excel-Zelle und Word-Absatz schreiben, Gegenprobe im Baum.
+- chen-xxx P4: GUI als Fernbedienung (Ziel, Auftrag, Ergebniszeile).
+- chen-xxx P5: Beobachter-Thread mit verdichteten Ereignissen.
+
+Reihenfolge nach Nutzen: P0, P1, P2, P3, P4, P5. P0 zuerst, weil jede weitere
+Entscheidung auf ihrer Tabelle steht.
