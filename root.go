@@ -108,6 +108,7 @@ func newRootCmd() *cobra.Command {
 		newTextCmd(),
 		newWatchCmd(),
 		newEventsCmd(),
+		newLatencyCmd(),
 		newFocusedCmd(),
 		newNotificationsCmd(),
 		newFindCmd(),

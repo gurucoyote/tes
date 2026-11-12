@@ -426,6 +426,34 @@ Schließt das gebundene Fenster, während das Programm ein anderes behält,
 schaltet der Lauf auf dieses Fenster um und schreibt window-changed. Erst wenn
 das Programm kein Fenster mehr hat, kommt window-gone.
 
+## Trägheit messen: latency
+
+Ein Sensor für das Gefühl "es hängt", ohne tickende Zahlen auf dem Schirm.
+Ein Prozess, viele Runden, keine Zeile je Runde, am Ende eine einzige:
+
+    ./chen32.exe latency --in Outlook --interval 5 --minutes 30 --out latency.jsonl
+    ./chen32.exe latency --pick pid:7200 --interval 10 --minutes 60 --out latency.jsonl
+    ./chen32.exe latency --rounds 5 --interval 1 --out probe.jsonl
+
+Jede Runde läuft den UIA-Baum des Zielfensters ab (Tiefe über --depth, Vorgabe 6)
+und schreibt eine JSON-Zeile mit Uhrzeit, Fenstertitel, Prozessnummer, Knotenzahl
+und Millisekunden. Ohne --in/--pick misst eine Runde die Fensterliste selbst, das
+war der Ausreißer mit 3964 ms, der das Ticket ausgelöst hat.
+Zum Schluss genau eine Zeile mit p50, p95, Maximum und Rundenzahl; ohne Ziel ist
+das keine Dauerbeobachtung im Vordergrund.
+
+Auswerten, auch zwei Läufe gegeneinander:
+
+    python3 scripts/latency-report.py before.jsonl after.jsonl
+
+Der Bericht nennt je Fenster Runden, p50, p95 und Maximum, die fünf Spitzen mit
+Uhrzeit und beim Vergleich den Unterschied im Median.
+
+Grenze: gemessen wird der UIA-Baum, nicht der Weg der Tastatureingabe. Ein Hook
+für Tasten wäre ein eigener Schritt. Die erste Runde ist regelmäßig die
+langsamste, weil der Cache noch kalt ist (gemessen 12.11.2026: 228 ms, danach
+152 ms bei gleichem Fenster).
+
 ## Ereignisstrom: welche Eigenschaften gemeldet werden
 
 Name, Value und ToggleState. Nur Name war zu wenig: Tippen in ein Feld ändert
