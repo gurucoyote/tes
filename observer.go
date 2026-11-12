@@ -16,12 +16,10 @@ package main
 
 import (
 	"fmt"
-	"runtime"
+	"os"
 	"sync"
+	"syscall"
 	"time"
-
-	ole "github.com/go-ole/go-ole"
-	wa "github.com/hnakamur/w32uiautomation"
 )
 
 // observerEvent is one line the GUI may show. It carries data only.
@@ -39,6 +37,9 @@ type observer struct {
 	stop     chan struct{}
 	done     chan struct{}
 	once     sync.Once
+
+	// debug prints how many windows a tick saw, for finding a missed window.
+	debug bool
 }
 
 // observerInterval is a compromise: often enough to notice a dialog, seldom
@@ -90,39 +91,9 @@ func (o *observer) loop(ready chan<- error) {
 	defer close(o.done)
 	defer close(o.out)
 
-	runtime.LockOSThread()
-	defer runtime.UnlockOSThread()
-
-	if err := ole.CoInitializeEx(0, ole.COINIT_MULTITHREADED); err != nil {
-		ready <- fmt.Errorf("CoInitializeEx: %w", err)
-		return
-	}
-	defer ole.CoUninitialize()
-
-	auto, err := wa.NewUIAutomation()
-	if err != nil {
-		ready <- fmt.Errorf("NewUIAutomation: %w", err)
-		return
-	}
-	defer auto.Release()
-
-	walker, err := wa.NewTreeWalker(auto)
-	if err != nil {
-		ready <- fmt.Errorf("NewTreeWalker: %w", err)
-		return
-	}
-	defer walker.Release()
-
-	root, err := auto.GetRootElement()
-	if err != nil {
-		ready <- fmt.Errorf("GetRootElement: %w", err)
-		return
-	}
-	defer root.Release()
-
 	ready <- nil
 
-	previous := o.read(root, walker)
+	previous := windowsThroughWin32()
 	ticker := time.NewTicker(o.interval)
 	defer ticker.Stop()
 
@@ -131,45 +102,24 @@ func (o *observer) loop(ready chan<- error) {
 		case <-o.stop:
 			return
 		case <-ticker.C:
-			current := o.read(root, walker)
+			current := windowsThroughWin32()
+			if o.debug {
+				fmt.Fprintf(os.Stderr, "%s windows=%d before=%d\n", time.Now().Format("15:04:05.000"), len(current), len(previous))
+				for k, v := range current {
+					if _, ok := previous[k]; !ok {
+						fmt.Fprintf(os.Stderr, "  neu: %s (handle %s)\n", v.title, k)
+					}
+				}
+				for k, v := range previous {
+					if _, ok := current[k]; !ok {
+						fmt.Fprintf(os.Stderr, "  weg: %s (handle %s)\n", v.title, k)
+					}
+				}
+			}
 			o.post(previous, current)
 			previous = current
 		}
 	}
-}
-
-// read lists the visible top-level windows, keyed by their window handle. A
-// window that is being worked on by the actor is skipped: its state would be
-// read mid-change.
-//
-// The key is the handle, not the title: UIA keeps answering for a window that
-// has just been destroyed, so a title never vanished and a closed dialog looked
-// like a window that stayed (measured 12.11.2026). A dead handle is dropped,
-// which is what makes "vanished" possible at all.
-func (o *observer) read(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) windowSnapshot {
-	got := windowSnapshot{}
-	scanWindows(root, walker, func(w winRef) bool {
-		nd := w.node
-		if nd.name == "" || nd.class == "" {
-			return true
-		}
-		handle, herr := w.elem.Get_CurrentNativeWindowHandle()
-		if herr != nil || handle == 0 {
-			return true
-		}
-		if alive, _, _ := procIsWindow.Call(uintptr(handle)); alive == 0 {
-			return true
-		}
-		if o.locks != nil {
-			if !o.locks.tryLock(nd.name) {
-				return true
-			}
-			defer o.locks.unlock(nd.name)
-		}
-		got[fmt.Sprintf("%d", handle)] = windowState{title: nd.name, class: nd.class, pid: nd.pid}
-		return true
-	})
-	return got
 }
 
 // post turns two readings into events: a dialog that opened, a window that
@@ -195,6 +145,45 @@ func (o *observer) post(before, after windowSnapshot) {
 		}
 	}
 }
+
+// windowsThroughWin32 lists the visible top-level windows with the plain Win32
+// calls. Measured 12.11.2026 (chen-29t): reading name, class and handle of every
+// window through UIA took three to four seconds per round, so a closed dialog
+// was reported thirteen seconds late - useless for "a dialog just opened".
+// EnumWindows answers in well under a millisecond and is the source these three
+// fields come from anyway.
+// windowsThroughWin32 lists the visible top-level windows with the plain Win32
+// calls. Measured 12.11.2026 (chen-29t): reading name, class and handle of every
+// window through UIA took three to four seconds per round, so a closed dialog
+// was reported thirteen seconds late - useless for "a dialog just opened".
+// EnumWindows answers in well under a millisecond and is the source these three
+// fields come from anyway.
+//
+// The callback is made once: syscall.NewCallback has a small pool, and building
+// a fresh one every tick would use it up.
+func windowsThroughWin32() windowSnapshot {
+	collected = windowSnapshot{}
+	procEnumWindows.Call(enumWindowsCallback, 0)
+	return collected
+}
+
+var collected windowSnapshot
+
+var enumWindowsCallback = syscall.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {
+	if visible, _, _ := procIsWindowVisible.Call(hwnd); visible == 0 {
+		return 1
+	}
+	title := windowText(hwnd)
+	if title == "" {
+		return 1
+	}
+	class := className(hwnd)
+	if class == "" {
+		return 1
+	}
+	collected[fmt.Sprintf("%d", hwnd)] = windowState{title: title, class: class, pid: int32(windowPID(hwnd))}
+	return 1
+})
 
 // send never blocks the observing thread: a full channel drops the event and
 // says so once, because a stuck display must not stop the watching.

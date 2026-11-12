@@ -17,6 +17,8 @@ import (
 
 func newObserveCmd() *cobra.Command {
 	var forDuration time.Duration
+	var debugWindows bool
+	var tick time.Duration
 	cmd := &cobra.Command{
 		Use:   "observe",
 		Short: "Report what changes in the windows behind the one in front",
@@ -32,6 +34,10 @@ window the actor is working on. It never brings a window to the front.`,
 		RunE: func(c *cobra.Command, args []string) error {
 			locks := &windowLocks{}
 			obs := newObserver(locks)
+			obs.debug = debugWindows
+			if tick > 0 {
+				obs.interval = tick
+			}
 			if err := obs.start(); err != nil {
 				return fmt.Errorf("observer: %w", err)
 			}
@@ -59,5 +65,7 @@ window the actor is working on. It never brings a window to the front.`,
 		},
 	}
 	cmd.Flags().DurationVar(&forDuration, "for", 0, "stop after this time; default runs until interrupted")
+	cmd.Flags().DurationVar(&tick, "interval", 0, "how often to look; default 1500ms")
+	cmd.Flags().BoolVar(&debugWindows, "debug", false, "print the number of windows seen on every tick")
 	return cmd
 }
