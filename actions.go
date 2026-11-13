@@ -17,7 +17,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -251,32 +250,14 @@ func legacyAction(elem *wa.IUIAutomationElement, patternID int32) (bool, error) 
 // front - that is disruptive and needs explicit permission.
 func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, maxDepth int, onlyIn string, kind string) (*wa.IUIAutomationElement, string, []string, string, int32) {
-	want := strings.ToLower(strings.TrimSpace(name))
-	// "id:Body" matches the automation id instead of the name. Word's document
-	// body is an Edit called "1-Seiteninhalt", which changes with the page
-	// number; its id Body does not (measured 10.11.2026).
-	wantID := false
-	if strings.HasPrefix(want, "id:") {
-		wantID = true
-		want = strings.TrimPrefix(want, "id:")
-	}
-	onlyIn = strings.ToLower(strings.TrimSpace(onlyIn))
+	n := parseNeedle(name)
+	scope := parseWindowScope(onlyIn)
 	var matches *wa.IUIAutomationElement
 	var pathText string
 	var similar []string
 	var windowTitle string
 	var windowPID int32
 
-	// onlyIn is a title part, or pid:<number> to stay inside one process.
-	// The second form is what a dialog inside a program window needs: the
-	// dialog is called "Microsoft Excel" while the window carries the file
-	// name, so the title never matches (measured 10.11.2026).
-	wantPid := int32(-1)
-	if strings.HasPrefix(onlyIn, "pid:") {
-		if n, err := strconv.Atoi(strings.TrimPrefix(onlyIn, "pid:")); err == nil {
-			wantPid = int32(n)
-		}
-	}
 	header := ""
 	winTitle, winPID := "", int32(0)
 	var walk func(x *wa.IUIAutomationElement, depth int, path string) bool
@@ -300,21 +281,14 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 			via := path + "/" + nd.kind
 			if kind == "" || nd.kind == kind {
 				kand := strings.ToLower(strings.TrimSpace(nd.name))
-				if wantID && strings.ToLower(strings.TrimSpace(nd.autoID)) == want {
+				if n.exact(nd) {
 					child.AddRef()
 					matches = child
 					pathText = header + " " + via
 					windowTitle, windowPID = winTitle, winPID
 					return false
 				}
-				if !wantID && kand == want {
-					child.AddRef()
-					matches = child
-					pathText = header + " " + via
-					windowTitle, windowPID = winTitle, winPID
-					return false
-				}
-				if kand != "" && strings.Contains(kand, want) && len(similar) < 5 {
+				if kand != "" && strings.Contains(kand, n.text) && len(similar) < 5 {
 					similar = append(similar, nd.kind+" "+nd.name)
 				}
 			}
@@ -334,35 +308,16 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 		if matches != nil {
 			return true
 		}
-		if wantPid >= 0 && w.node.pid != wantPid {
+		hit, ok := scope.resolve(w, walker)
+		if !ok {
 			return true
 		}
-		// header is what the path text is built from: the window, or the
-		// embedded dialog when the search runs inside one.
-		header = w.header()
+		header = hit.header
 		winTitle, winPID = w.node.name, w.node.pid
-		windowMatched := wantPid >= 0 || onlyIn == "" ||
-			strings.Contains(strings.ToLower(header), onlyIn)
-		if !windowMatched {
-			// A dialog embedded in a program window carries a title of its own
-			// while the program window carries the file name: Word's "Drucken"
-			// lives inside "einrueckung.docx - Word". The report collected
-			// those dialogs from the start, act did not, so a button the report
-			// listed came back as "not found" (chen-gn3, measured 13.11.2026).
-			if emb := embeddedDialog(w.elem, walker, 4); emb != nil {
-				nd, _ := cachedNode(emb)
-				embTitle := nd.name
-				if embTitle != "" && strings.Contains(strings.ToLower(embTitle), onlyIn) {
-					header = embTitle + " (" + w.header() + ")"
-					walk(emb, 1, "")
-					emb.Release()
-					return true
-				}
-				emb.Release()
-			}
-			return true
+		walk(hit.elem, 1, "")
+		if hit.borrowed {
+			hit.elem.Release()
 		}
-		walk(w.elem, 1, "")
 		return true
 	})
 	return matches, pathText, similar, windowTitle, windowPID

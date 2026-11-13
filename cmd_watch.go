@@ -22,6 +22,7 @@ var (
 	notifySeconds int
 
 	findPick    int
+	findIn      string
 	findDepth   int
 	findSeconds int
 )
@@ -149,17 +150,23 @@ func newFindCmd() *cobra.Command {
 		Short: "Find an element by name in every window",
 		Long: `Look for an element whose name contains NEEDLE. Cell contents do not count:
 Excel does not put cells into the tree as named elements, use "chen excel" for
-those. Text from terminals and rich edit controls comes through "chen text".`,
+those. Text from terminals and rich edit controls comes through "chen text".
+
+Prefix the needle with "id:" to look for the AutomationId instead of the name,
+and match it exactly. That is the same form press takes, and it is the one that
+survives a name that moves.`,
 		Example: `  chen find "error"
-  chen find "Speichern" --depth 16`,
+  chen find "Speichern" --depth 16
+  chen find "id:Body" --in "einrueckung.docx"`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
-			modeFind(uiaRoot, uiaWalker, args[0], findDepth, findSeconds)
+			modeFind(uiaRoot, uiaWalker, args[0], findDepth, findSeconds, findPick, findIn)
 			return nil
 		},
 	}
 	f := cmd.Flags()
 	f.IntVar(&findPick, "pick", 0, "limit the search to this window number")
+	f.StringVar(&findIn, "in", "", "only look in this window (title part or pid:N)")
 	f.IntVarP(&findDepth, "depth", "d", 12, "maximum search depth")
 	f.IntVarP(&findSeconds, "seconds", "s", 30, "time limit")
 	return cmd

@@ -375,13 +375,21 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 
 // modeFind searches all windows for elements whose name contains the text.
 func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	needle string, maxDepth int, seconds int) {
+	name string, maxDepth int, seconds int, pick int, onlyIn string) {
+	n := parseNeedle(name)
+	scope := parseWindowScope(onlyIn)
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
-	lower := strings.ToLower(needle)
 	matches := 0
 	scanWindows(root, walker, func(w winRef) bool {
 		if time.Now().After(deadline) || matches >= 50 {
 			return false
+		}
+		if pick > 0 && w.index != pick {
+			return true
+		}
+		hit, ok := scope.resolve(w, walker)
+		if !ok {
+			return true
 		}
 		var walk func(x *wa.IUIAutomationElement, depth int, path string) bool
 		walk = func(x *wa.IUIAutomationElement, depth int, path string) bool {
@@ -395,9 +403,9 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 			for {
 				nd, _ := cachedNode(child)
 				current := path + "/" + nd.kind
-				if strings.Contains(strings.ToLower(nd.name), lower) {
+				if n.contains(nd) {
 					matches++
-					fmt.Printf("%s\n    at: %s\n    element: %s %q\n", w.header(), current, nd.kind, nd.name)
+					fmt.Printf("%s\n    at: %s\n    element: %s\n", hit.header, current, nd.line())
 				}
 				if !walk(child, depth+1, current) {
 					child.Release()
@@ -411,11 +419,18 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 				child = next
 			}
 		}
-		walk(w.elem, 1, "")
+		walk(hit.elem, 1, "")
+		if hit.borrowed {
+			hit.elem.Release()
+		}
 		return true
 	})
 	if matches == 0 {
-		fmt.Printf("no element %q found.\n", needle)
+		if onlyIn != "" {
+			fmt.Printf("no element %q in windows containing %q.\n", name, onlyIn)
+		} else {
+			fmt.Printf("no element %q found.\n", name)
+		}
 	} else {
 		fmt.Printf("\n%d matches.\n", matches)
 	}
