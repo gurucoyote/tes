@@ -872,12 +872,16 @@ Dabei gelernt: ein eingebetteter Dialog heißt anders als sein Programmfenster
 die Suche neben einem Titelteil jetzt auch pid:<Nummer>.
 
 Offen
-  Vorgabeknopf: derzeit über den Namen (OK, Ja, Übernehmen). Die Eigenschaft
-  dafür fehlt in der gespiegelten IDL; geraten wird nicht, nachdem die
-  Vermutung 30099 still falsch war.
+  Vorgabeknopf: eine UIA-Eigenschaft dafuer gibt es nicht (13.11.2026 im echten
+  IDL geprueft; 30099 ist die Auswahl-Eigenschaft der alten Schicht - daher kam
+  die alte Fehlvermutung). Der MSAA-Zustand (0x100) wird von Word nicht gesetzt,
+  gemessen an Druck- und OneDrive-Dialog. DM_GETDEFID funktioniert nur bei
+  echten #32770-Dialogen. Vorgesehen: #32770 zuerst ueber DM_GETDEFID, dann
+  Zustand, zuletzt Name; fuer bosa_sdm_* bleibt der Name (chen-5xi).
   Lesereihenfolge statt Baumreihenfolge
-  eingebettete Office-Dialoge im Bericht: Weg gebaut, noch nicht an einem
-  echten Office-Dialog geprüft
+  eingebettete Office-Dialoge im Bericht: gemessen am 13.11.2026 (chen-7jq) -
+  Word zeigt NUIDialog und bosa_sdm_msword eingebettet, der Bericht liest Texte,
+  Knoepfe und Felder. Das Druecken darin findet nicht statt (chen-gn3).
   Kette: Bericht lesen, dann in einem Schritt handeln (report --press) - gebaut,
   --press nimmt die Nummer aus dem Bericht
 
@@ -904,8 +908,11 @@ ein TextPattern anbietet.
 Stand: gebaut am 09.11.2026 als --attrs [--pick N | TITEL]. Ohne Auswahl gilt
 die Zeile am Cursor (ExpandToEnclosingUnit), nicht das ganze Dokument. Geprüft
 an einem Word-Dokument: Schrift, Größe, Gewicht, kursiv, Unterstreichung.
-Offen: Abschnitts-Attribute wie Einzüge und Ausrichtung. Markierter Text als
-Ganzes ist gemessen (chen-ln0, 7a26319: gemischte Formate als mixed gemeldet).
+Abschnitts-Attribute wie Einzüge und Ausrichtung sind seit 13.11.2026 dabei
+(chen-1v2): 40009 Ausrichtung (left, centered, right, justified), 40010 bis
+40012 Einzüge in Punkten. Gemessen an einem Word-Dokument mit zentriertem
+Absatz und 36 pt Erstzeileneinzug: 'alignment: centered', 'indentFirstLine:
+36.0 pt'. Markierter Text als Ganzes ist gemessen (chen-ln0, 7a26319).
 
 Befehl
   chen32.exe --attrs [--pick N | TITEL]
