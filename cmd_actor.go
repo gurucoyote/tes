@@ -7,6 +7,7 @@ package main
 // directly, this command only speaks JSON to it.
 
 import (
+	"bytes"
 	"bufio"
 	"encoding/json"
 	"fmt"
@@ -44,7 +45,12 @@ func newActCmd() *cobra.Command {
 					continue
 				}
 				var req actRequest
-				if err := json.Unmarshal(line, &req); err != nil {
+				// Unknown keys are refused, not ignored: a misspelled switch
+				// used to act for real (dryRun was ignored and a button in a
+				// Word dialog was really pressed, chen-ykb, 13.11.2026).
+				dec := json.NewDecoder(bytes.NewReader(line))
+				dec.DisallowUnknownFields()
+				if err := dec.Decode(&req); err != nil {
 					fmt.Fprintf(os.Stderr, "act: bad order: %v\n", err)
 					enc.Encode(actReply{Verdict: "error", Error: err.Error()})
 					continue
