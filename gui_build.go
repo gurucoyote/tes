@@ -46,6 +46,13 @@ type guiState struct {
 	// resultPath is where the JSON goes at close; empty keeps it on stdout.
 	resultPath string
 
+	// ticks and eventFns are what the script asked for before the window
+	// existed: callbacks that repeat, and callbacks for observer events
+	// (chen-3lf). stopTicks ends the repeating ones.
+	ticks     []tickSpec
+	eventFns  []goja.Callable
+	stopTicks func()
+
 	// snapshot holds the values taken while the window still existed. After
 	// Close() the widgets are disposed and answer empty, so the values have to
 	// be read in the closing handler (measured 12.11.2026: text "", checked
@@ -131,7 +138,14 @@ func buildAndRun(state *guiState) error {
 		f()
 	}
 
-	stopEvents, evErr := startEventDisplay(mw, eventLabel)
+	state.stopTicks = state.startTicks()
+	defer func() {
+		if state.stopTicks != nil {
+			state.stopTicks()
+		}
+	}()
+
+	stopEvents, evErr := startEventDisplay(mw, eventLabel, state.deliverEvent)
 	if evErr != nil {
 		fmt.Fprintf(os.Stderr, "observer: %v\n", evErr)
 	}
@@ -142,6 +156,11 @@ func buildAndRun(state *guiState) error {
 	mw.Closing().Attach(func(canceled *bool, reason walk.CloseReason) {
 		if state.snapshot == nil {
 			state.snapshot = state.valueMap()
+		}
+		// The tick has to end here, while the widgets still exist; a tick that
+		// runs after them would read disposed handles.
+		if state.stopTicks != nil {
+			state.stopTicks()
 		}
 	})
 

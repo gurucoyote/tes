@@ -17,6 +17,7 @@ package main
 
 import (
 	"fmt"
+	"time"
 	"os"
 
 	"github.com/dop251/goja"
@@ -62,6 +63,13 @@ to a reader call, not inside one.`,
 }
 
 var guiResultPath string
+
+// postClose asks the window to close with a posted message. Safe from any
+// thread, including the window thread itself, where Synchronize would wait for
+// the call it is already in (chen-3lf).
+func postClose(mw *walk.MainWindow) {
+	procPostMessageW.Call(uintptr(mw.Handle()), 0x0010, 0, 0) // WM_CLOSE
+}
 
 // replyMap turns an actor answer into the object a script can read.
 func replyMap(reply actReply) map[string]any {
@@ -143,11 +151,49 @@ func runGUIScript(path, resultPath string) error {
 		return vm.ToValue(map[string]any{"pending": true})
 	})
 
+	// close() posts WM_CLOSE instead of synchronizing: a tick runs on the
+	// window thread already, and Synchronize from there would wait for itself.
 	vm.Set("close", func(goja.FunctionCall) goja.Value {
 		if state.mw == nil {
 			return goja.Undefined()
 		}
-		state.mw.Synchronize(func() { state.mw.Close() })
+		postClose(state.mw)
+		return goja.Undefined()
+	})
+
+	// tick(ms, fn) repeats fn in the window thread; onEvent(fn) receives the
+	// observer's events as {time, kind, window, detail}. Both are what makes
+	// the window work like a program instead of a form (chen-3lf).
+	vm.Set("tick", func(call goja.FunctionCall) goja.Value {
+		ms := call.Argument(0).ToInteger()
+		if ms < int64(minTick/time.Millisecond) {
+			panic(vm.NewGoError(fmt.Errorf("tick: interval must be at least %d ms", minTick/time.Millisecond)))
+		}
+		fn, ok := goja.AssertFunction(call.Argument(1))
+		if !ok {
+			panic(vm.NewGoError(fmt.Errorf("tick expects a function as second argument")))
+		}
+		if state.mw != nil {
+			panic(vm.NewGoError(fmt.Errorf("tick has to be called before the window is built")))
+		}
+		state.ticks = append(state.ticks, tickSpec{every: time.Duration(ms) * time.Millisecond, fn: fn})
+		return goja.Undefined()
+	})
+
+	vm.Set("stopTick", func(goja.FunctionCall) goja.Value {
+		if state.stopTicks != nil {
+			state.stopTicks()
+			state.stopTicks = nil
+		}
+		return goja.Undefined()
+	})
+
+	vm.Set("onEvent", func(call goja.FunctionCall) goja.Value {
+		fn, ok := goja.AssertFunction(call.Argument(0))
+		if !ok {
+			panic(vm.NewGoError(fmt.Errorf("onEvent expects a function")))
+		}
+		state.eventFns = append(state.eventFns, fn)
 		return goja.Undefined()
 	})
 
@@ -210,9 +256,31 @@ func registerGUIAPI(vm *goja.Runtime, state *guiState) {
 	for _, kind := range elements {
 		kind := kind
 		vm.Set(kind, func(call goja.FunctionCall) goja.Value {
-			spec, err := readSpec(vm, kind, call.Argument(0))
-			if err != nil {
-				panic(vm.NewGoError(err))
+			// The first argument is the options object - unless it is an
+			// element already: vbox(a, b) lists children and has no options.
+			// Until 13.11.2026 an element in that place was read as options and
+			// dropped without a word, and the window came up empty.
+			args := call.Arguments
+			var spec *guiSpec
+			if len(args) > 0 {
+				if _, isElement := args[0].Export().(*guiSpec); !isElement {
+					s, err := readSpec(vm, kind, args[0])
+					if err != nil {
+						panic(vm.NewGoError(err))
+					}
+					spec = s
+					args = args[1:]
+				}
+			}
+			if spec == nil {
+				spec = newSpec(kind)
+			}
+			for _, arg := range args {
+				child, ok := arg.Export().(*guiSpec)
+				if !ok {
+					panic(vm.NewGoError(fmt.Errorf("%s: arguments after the first must be elements, got %s", kind, arg.ExportType())))
+				}
+				spec.children = append(spec.children, child)
 			}
 			return vm.ToValue(spec)
 		})

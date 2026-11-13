@@ -105,6 +105,15 @@ func readSpec(vm *goja.Runtime, kind string, v goja.Value) (*guiSpec, error) {
 		}
 	}
 
+	// A single element is allowed where a list is expected. Without this the
+	// window came up empty and said nothing, which cost a measurement
+	// (13.11.2026).
+	if ch := jsProp(obj, "children"); ch != nil && !goja.IsUndefined(ch) && !goja.IsNull(ch) {
+		if single, ok := ch.Export().(*guiSpec); ok {
+			s.children = append(s.children, single)
+		}
+	}
+
 	if raw, ok := jsProp(obj, "children").Export().([]interface{}); ok {
 		for _, child := range raw {
 			if spec, ok := child.(*guiSpec); ok {

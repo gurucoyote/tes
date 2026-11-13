@@ -38,7 +38,7 @@ type eventDisplay struct {
 // startEventDisplay brings the observer up and keeps the label current. It
 // returns a stop function that is safe to call twice and after the window is
 // gone.
-func startEventDisplay(mw *walk.MainWindow, label *walk.Label) (func(), error) {
+func startEventDisplay(mw *walk.MainWindow, label *walk.Label, deliver func(observerEvent)) (func(), error) {
 	if label == nil {
 		return func() {}, nil
 	}
@@ -52,6 +52,12 @@ func startEventDisplay(mw *walk.MainWindow, label *walk.Label) (func(), error) {
 	go func() {
 		for e := range condense(obs.events(), 300*time.Millisecond, 5*time.Second) {
 			d.add(fmt.Sprintf("%s %s %s", e.Time, e.Kind, e.Window))
+			if deliver != nil {
+				// The label is only half of it: a script that asked with
+				// onEvent gets the event itself, on the window thread.
+				ev := e
+				mw.Synchronize(func() { deliver(ev) })
+			}
 		}
 	}()
 	return d.close, nil
