@@ -216,10 +216,17 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 			onlyIn = arg.String()
 		}
 		allowForeground := false
+		// quiet is for clicks in ordinary windows: there the window set does not
+		// change when a button is pressed, so the effect check would report a
+		// false suspicion (chen-5ik, measured 13.11.2026).
+		quiet := false
 		if arg := call.Argument(2); !goja.IsUndefined(arg) && !goja.IsNull(arg) {
 			obj := arg.ToObject(vm)
 			if v := obj.Get("yes"); v != nil && !goja.IsUndefined(v) {
 				allowForeground = v.ToBoolean()
+			}
+			if v := obj.Get("quiet"); v != nil && !goja.IsUndefined(v) {
+				quiet = v.ToBoolean()
 			}
 		}
 		elem, path, similar, windowTitle, windowPID := findElementByNameFull(k.root, k.walker, name, 10, onlyIn, "Button")
@@ -258,10 +265,20 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 						"finding":   "via legacy layer: " + finding,
 					})
 				}
+				if quiet {
+					k.log("act: dialogPress " + strconv.Quote(name) + " pressed without effect check finding=" + strconv.Quote(finding))
+					return vm.ToValue(map[string]interface{}{
+						"pressed":   true,
+						"confirmed": false,
+						"finding":   finding,
+					})
+				}
 				if !allowForeground {
 					panic(vm.NewGoError(fmt.Errorf(
 						"dialogPress: no effect in the background window for %q (%s); pass {yes:true} to raise it.", name, finding)))
 				}
+			} else if quiet {
+				k.log("act: dialogPress " + strconv.Quote(name) + " legacy layer failed: " + legacyErr.Error())
 			} else if !allowForeground {
 				panic(vm.NewGoError(fmt.Errorf(
 					"dialogPress: %q is not in the foreground and the legacy layer failed (%v); pass {yes:true} to raise it.", name, legacyErr)))

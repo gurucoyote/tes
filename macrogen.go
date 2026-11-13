@@ -88,7 +88,14 @@ func macroFromLog(path string) (string, string, error) {
 				fmt.Fprintf(&b, "assert(dialogList().some(function(d){return String(d.title||\"\").indexOf(%s)>=0;}), %s);\n",
 					win, strconv.Quote("step "+strconv.Itoa(steps+1)+": dialog in "+e.Window+" missing before pressing "+e.Target))
 			}
-			fmt.Fprintf(&b, "dialogPress(%s, %s);\n", strconv.Quote(e.Target), win)
+			// A click in an ordinary window does not change the window set, so
+			// the effect check there would report a false suspicion; quiet
+			// says "press, do not check the window set" (chen-5ik).
+			if e.Action == "click" {
+				fmt.Fprintf(&b, "dialogPress(%s, %s, {quiet: true});\n", strconv.Quote(e.Target), win)
+			} else {
+				fmt.Fprintf(&b, "dialogPress(%s, %s);\n", strconv.Quote(e.Target), win)
+			}
 			if strings.Contains(strings.ToLower(e.Finding), "gone") {
 				fmt.Fprintf(&b, "assert(!windowList().some(function(t){return t.indexOf(%s)>=0;}), %s);\n",
 					win, strconv.Quote("step "+strconv.Itoa(steps+1)+": dialog in "+e.Window+" still open after pressing "+e.Target))

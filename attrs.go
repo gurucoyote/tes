@@ -39,6 +39,13 @@ var fontAttributes = []struct {
 	{40017, "superscript"},
 	{40026, "strikethrough"},
 	{40030, "underline"},
+	// Absatz-Attribute (chen-1v2). Die Nummern stehen so in der
+	// UIAutomationClient.idl; nachgeprueft am 13.11.2026 gegen die bereits
+	// benutzten Werte (40014 italic, 40026 strikethrough, 40030 underline).
+	{40009, "alignment"},
+	{40010, "indentFirstLine"},
+	{40011, "indentLeading"},
+	{40012, "indentTrailing"},
 }
 
 // findTextKind searches for the first child element with TextPattern.
@@ -222,6 +229,28 @@ func describeAttribute(id int32, v ole.VARIANT) string {
 			return "no"
 		}
 		return "yes"
+	case 40009: // HorizontalTextAlignment
+		n, ok := v.Value().(int32)
+		if !ok {
+			return raw()
+		}
+		switch n {
+		case 0:
+			return "left"
+		case 1:
+			return "centered"
+		case 2:
+			return "right"
+		case 3:
+			return "justified"
+		default:
+			return fmt.Sprintf("alignment %d", n)
+		}
+	case 40010, 40011, 40012: // Einzuege in Punkten
+		if f, ok := v.Value().(float64); ok {
+			return fmt.Sprintf("%.1f pt", f)
+		}
+		return raw()
 	case 40006: // size in points
 		if f, ok := v.Value().(float64); ok {
 			return fmt.Sprintf("%.1f pt", f)
