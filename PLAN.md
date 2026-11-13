@@ -1266,6 +1266,19 @@ Zusatz innerhalb 300 ms). Taktueberspringe und verworfene Ereignisse stehen als
 skippedTicks und droppedEvents im Ergebnis, nie nur im Log. Grenze: waehrend
 ein Takt laeuft, ist der Fenster-Thread und damit das Fenster blockiert.
 
+Menue, Werkzeugleiste, Statusbarbereiche, Tray (gebaut 13.11.2026, chen-2vo und
+chen-lo5, 4210246): window({menu: [...], toolbar: [...], statusBar: [{text,
+width, tooltip, onClick}], tray: {tooltip, onClick}}). Menuepunkte tragen Text,
+Kuerzel (Ctrl/Shift/Alt plus Buchstabe, Ziffer, F1-F24, Enter, Escape, Space,
+Tab, Delete, Pfeile), Haken, Untermenues, Trenner, deaktiviert und einen
+Rueckruf; unbekannte Kuerzel werden gemeldet, nicht geraten. Im UIA-Baum
+nachgewiesen: MenuBar mit Datei und Hilfe, ToolBar mit zwei Knoepfen und
+Trenner, StatusBar mit drei Bereichen. Nicht gemessen: das Ausloesen eines
+Punktes - chen act verweigert einen Druck im Hintergrund (consequential action)
+und nach vorn holen war ausgeschlossen. Das Tray-Symbol wird gezeichnet, weil
+das Shell-Symbol ueber NewIconFromSysDLL scheiterte; sichtbar geprueft ist es
+nicht, es sitzt im Ausblende-Bereich.
+
 Aufruf (entschieden 12.11.2026): `chen gui DATEI.js`. Kein zweites Exe, kein
 eigener Unterbefehl-Name mit anderem Muster - gui ist ein Unterbefehl wie die
 anderen und wird vor dem UIA-Aufbau bedient, weil er keinen Baum braucht.
