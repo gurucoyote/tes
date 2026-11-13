@@ -1243,7 +1243,18 @@ Vordergrund blockiert die Shell, also aus einem getrennten Aufruf starten.
 Richtung (Martin, 13.11.2026): die GUI-Features sind von "wir stellen Win32-
 Elemente zum Testen dar" zu "verwendbare GUI" gewandert. Das Fenster ist das
 Ziel, nicht die Probe: es soll sich wie ein Programm verhalten, also Werte
-zurueckgeben, im Takt arbeiten und auf Ereignisse reagieren (Ticket chen-3lf).
+zurueckgeben, im Takt arbeiten und auf Ereignisse reagieren (Ticket chen-3lf, gebaut am 13.11.2026).
+
+Takt und Ereignisse (gebaut 13.11.2026, chen-3lf, f72ab41): tick(ms, fn) ruft
+eine Skriptfunktion im Fenster-Thread, stopTick() beendet sie, Ueberlappung wird
+uebersprungen statt gestapelt; onEvent(fn) liefert die verdichteten
+Beobachterereignisse als {time, kind, window, detail} ins Skript; close() geht
+per PostMessage, damit es auch aus einem Takt heraus nicht auf sich selbst
+wartet. Gemessen: neun Takte je value()-Abruf, ein Ereignis beim Oeffnen eines
+zweiten Fensters, Selbstschliessen aus dem Takt, Vordergrund unveraendert.
+Nebenbei behoben: die Konstruktoren verschluckten Kinder, die als Argumente
+kamen (vbox(a, b)); jetzt ist das erste Argument Optionen nur dann, wenn es
+kein Element ist, und weitere Argumente sind Kinder.
 
 Aufruf (entschieden 12.11.2026): `chen gui DATEI.js`. Kein zweites Exe, kein
 eigener Unterbefehl-Name mit anderem Muster - gui ist ein Unterbefehl wie die
