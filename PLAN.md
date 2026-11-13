@@ -1256,6 +1256,16 @@ Nebenbei behoben: die Konstruktoren verschluckten Kinder, die als Argumente
 kamen (vbox(a, b)); jetzt ist das erste Argument Optionen nur dann, wenn es
 kein Element ist, und weitere Argumente sind Kinder.
 
+Ereignisverlust, nach Martins Einwand geprueft und behoben (02:05): der alte
+Weg lief durch condense, das jedes Ereignis verwirft, das innerhalb von 300 ms
+nach dem zuletzt gesendeten kommt - auch eines anderen Fensters -, und bei
+blockierter Zustellung stand der Beobachter. Jetzt schreibt der Beobachter in
+eine Warteschlange (Obergrenze 2000) und wird von einem 100-ms-Takt des
+Fenster-Threads abgeholt; gefiltert wird nur echtes Duplikat (Art, Fenster,
+Zusatz innerhalb 300 ms). Taktueberspringe und verworfene Ereignisse stehen als
+skippedTicks und droppedEvents im Ergebnis, nie nur im Log. Grenze: waehrend
+ein Takt laeuft, ist der Fenster-Thread und damit das Fenster blockiert.
+
 Aufruf (entschieden 12.11.2026): `chen gui DATEI.js`. Kein zweites Exe, kein
 eigener Unterbefehl-Name mit anderem Muster - gui ist ein Unterbefehl wie die
 anderen und wird vor dem UIA-Aufbau bedient, weil er keinen Baum braucht.
