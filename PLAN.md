@@ -881,7 +881,10 @@ Offen
   Lesereihenfolge statt Baumreihenfolge
   eingebettete Office-Dialoge im Bericht: gemessen am 13.11.2026 (chen-7jq) -
   Word zeigt NUIDialog und bosa_sdm_msword eingebettet, der Bericht liest Texte,
-  Knoepfe und Felder. Das Druecken darin findet nicht statt (chen-gn3).
+  Knoepfe und Felder. Seit 13.11.2026 findet act sie auch (chen-gn3): passt der
+  Fenstertitel nicht, wird der eingebettete Dialog gesucht und sein Titel gegen
+  den Filter geprueft; der Pfad nennt dann den Dialog vor dem Programmfenster.
+  Gemessen am Druckdialog: vorher notfound, nachher gefunden und gedrueckt.
   Kette: Bericht lesen, dann in einem Schritt handeln (report --press) - gebaut,
   --press nimmt die Nummer aus dem Bericht
 
@@ -1285,6 +1288,11 @@ Punktes - chen act verweigert einen Druck im Hintergrund (consequential action)
 und nach vorn holen war ausgeschlossen. Das Tray-Symbol wird gezeichnet, weil
 das Shell-Symbol ueber NewIconFromSysDLL scheiterte; sichtbar geprueft ist es
 nicht, es sitzt im Ausblende-Bereich.
+
+Auftraege an act tragen nur bekannte Schluessel (chen-ykb, 13.11.2026): num,
+action, element, window, value, yes, depth. Ein unbekannter Schluessel - etwa
+ein gemeinter Trockenlauf - wird abgelehnt und der Auftrag nicht ausgefuehrt,
+auf der Kommandozeile wie im GUI-Skript.
 
 Aufruf (entschieden 12.11.2026): `chen gui DATEI.js`. Kein zweites Exe, kein
 eigener Unterbefehl-Name mit anderem Muster - gui ist ein Unterbefehl wie die
