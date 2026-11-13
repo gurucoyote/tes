@@ -629,7 +629,9 @@ Auftrag:
     printf '%s\n' '{"num":1,"action":"toggle","element":"Testhaken","window":"Hakenprobe"}' | ./chen32.exe act
 
 Ein Auftrag kennt nur diese Schlüssel: num, action, element, window, value, yes,
-depth. Jeder andere Schlüssel wird abgelehnt ("act: bad order: json: unknown
+depth. Im GUI-Skript kommt `then` dazu (eine Funktion, die die Antwort
+bekommt, damit der Auftrag neben der Fensterschleife läuft); er geht nicht an
+den Aktor. Jeder andere Schlüssel wird abgelehnt ("act: bad order: json: unknown
 field ...") und nichts ausgeführt - seit 13.11.2026, weil ein gemeinter
 Trockenlauf sonst wirklich gedrückt hätte (chen-ykb). Einen Trockenlauf-Schalter
 gibt es im Auftrag nicht.

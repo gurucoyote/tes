@@ -111,10 +111,12 @@ func runGUIScript(path, resultPath string) error {
 		}
 		// Unknown keys are refused here too: a misspelled switch would
 		// otherwise act for real (chen-ykb, 13.11.2026).
-		known := map[string]bool{"action": true, "element": true, "window": true, "value": true, "yes": true, "depth": true}
+		// then belongs to the script side only: it keeps the order from
+		// blocking the window thread. It never reaches the actor.
+		known := map[string]bool{"action": true, "element": true, "window": true, "value": true, "yes": true, "depth": true, "then": true}
 		for _, key := range obj.Keys() {
 			if !known[key] {
-				panic(vm.NewGoError(fmt.Errorf("act: unknown key %q (known: action, element, window, value, yes, depth)", key)))
+				panic(vm.NewGoError(fmt.Errorf("act: unknown key %q (known: action, element, window, value, yes, depth, then)", key)))
 			}
 		}
 		r := actRequest{
