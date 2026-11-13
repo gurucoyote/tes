@@ -876,8 +876,12 @@ Offen
   IDL geprueft; 30099 ist die Auswahl-Eigenschaft der alten Schicht - daher kam
   die alte Fehlvermutung). Der MSAA-Zustand (0x100) wird von Word nicht gesetzt,
   gemessen an Druck- und OneDrive-Dialog. DM_GETDEFID funktioniert nur bei
-  echten #32770-Dialogen. Vorgesehen: #32770 zuerst ueber DM_GETDEFID, dann
-  Zustand, zuletzt Name; fuer bosa_sdm_* bleibt der Name (chen-5xi).
+  echten #32770-Dialogen. Gebaut 13.11.2026 (chen-5xi, 1b48754): erst
+  DM_GETDEFID, dann der Zustand, zuletzt der Name, und der Bericht schreibt die
+  Herkunft dazu ([default by dialog id] / [default by state] / [default by
+  name]). Gemessen an einer MessageBox Ja/Nein mit Vorgabeknopf 2: 'Nein
+  [default by dialog id]' - die Namenstabelle haette Ja gesagt. Fuer
+  bosa_sdm_* bleibt der Name.
   Lesereihenfolge statt Baumreihenfolge
   eingebettete Office-Dialoge im Bericht: gemessen am 13.11.2026 (chen-7jq) -
   Word zeigt NUIDialog und bosa_sdm_msword eingebettet, der Bericht liest Texte,
