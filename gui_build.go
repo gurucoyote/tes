@@ -132,14 +132,28 @@ func buildAndRun(state *guiState) error {
 		Layout:   VBox{},
 		Children: children,
 	}
-	if state.root.statusBar != "" {
-		ui.StatusBarItems = []StatusBarItem{{Text: state.root.statusBar}}
+	// Menue, Werkzeugleiste, Statusbarbereiche (chen-2vo, chen-lo5). Alles
+	// echte Win32-Elemente, damit NVDA sie im Baum findet.
+	ui.MenuItems = b.menuItems(state.root.menu)
+	if len(state.root.toolbar) > 0 {
+		ui.ToolBar = ToolBar{Items: b.toolbarItems(state.root.toolbar)}
+	}
+	if sections := b.statusBarItems(state.root.statusItems); len(sections) > 0 {
+		ui.StatusBarItems = sections
 	}
 
 	if err := ui.Create(); err != nil {
 		return fmt.Errorf("create window: %w", err)
 	}
 	state.mw = mw
+
+	// Das Tray-Symbol haengt am Fenster und verschwindet mit ihm.
+	tray, trayErr := startTray(mw, state.root.tray, b.runAction)
+	if trayErr != nil {
+		fmt.Fprintf(os.Stderr, "gui: %v\n", trayErr)
+	} else if tray != nil {
+		defer tray.Dispose()
+	}
 	if state.getters == nil {
 		state.getters = map[string]func() any{}
 	}

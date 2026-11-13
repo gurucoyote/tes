@@ -8,6 +8,7 @@ package main
 // called, what types it takes) can be read without the Win32 noise.
 
 import (
+	"strconv"
 	"fmt"
 
 	"github.com/dop251/goja"
@@ -40,6 +41,11 @@ type guiSpec struct {
 	// layout is vbox (default), hbox or grid; gridColumns is used by grid.
 	layout      string
 	gridColumns int
+
+	menu        []menuItemSpec
+	toolbar     []menuItemSpec
+	statusItems []statusItemSpec
+	tray        *traySpec
 
 	statusBar string
 
@@ -83,6 +89,11 @@ func readSpec(vm *goja.Runtime, kind string, v goja.Value) (*guiSpec, error) {
 	s.password = optBool(obj, "password")
 	s.disabled = optBool(obj, "disabled")
 	s.gridColumns = optInt(obj, "gridColumns")
+
+	s.menu = readMenuItems(vm, jsProp(obj, "menu"))
+	s.toolbar = readMenuItems(vm, jsProp(obj, "toolbar"))
+	s.statusItems = readStatusItems(vm, jsProp(obj, "statusBar"))
+	s.tray = readTray(vm, jsProp(obj, "tray"))
 
 	s.items = optStrings(obj, "items")
 	s.columns = optStrings(obj, "columns")
@@ -192,6 +203,92 @@ func optInt(obj *goja.Object, key string) int {
 		return 0
 	}
 	return int(v.ToInteger())
+}
+
+// readMenuItems reads an entry list from a script value: either a single
+// object or a list of them.
+func readMenuItems(vm *goja.Runtime, v goja.Value) []menuItemSpec {
+	if v == nil || goja.IsUndefined(v) || goja.IsNull(v) {
+		return nil
+	}
+	obj := v.ToObject(vm)
+	if obj == nil {
+		return nil
+	}
+	if length := jsProp(obj, "length"); !goja.IsUndefined(length) && length != nil {
+		count := int(length.ToInteger())
+		items := make([]menuItemSpec, 0, count)
+		for i := 0; i < count; i++ {
+			items = append(items, readMenuItem(vm, obj.Get(strconv.Itoa(i))))
+		}
+		return items
+	}
+	return []menuItemSpec{readMenuItem(vm, v)}
+}
+
+func readMenuItem(vm *goja.Runtime, v goja.Value) menuItemSpec {
+	obj := v.ToObject(vm)
+	item := menuItemSpec{
+		text:      optString(obj, "text"),
+		shortcut:  optString(obj, "shortcut"),
+		separator: optBool(obj, "separator"),
+		checkable: optBool(obj, "checkable"),
+		checked:   optBool(obj, "checked"),
+		disabled:  optBool(obj, "disabled"),
+	}
+	if fn, ok := goja.AssertFunction(jsProp(obj, "onClick")); ok {
+		item.onClick = fn
+	}
+	item.items = readMenuItems(vm, jsProp(obj, "items"))
+	return item
+}
+
+// readStatusItems takes "statusBar" as one text or as a list of sections.
+func readStatusItems(vm *goja.Runtime, v goja.Value) []statusItemSpec {
+	if v == nil || goja.IsUndefined(v) || goja.IsNull(v) {
+		return nil
+	}
+	if _, isString := v.Export().(string); isString {
+		return []statusItemSpec{{text: v.String()}}
+	}
+	obj := v.ToObject(vm)
+	if obj == nil {
+		return nil
+	}
+	length := jsProp(obj, "length")
+	if goja.IsUndefined(length) || length == nil {
+		return nil
+	}
+	count := int(length.ToInteger())
+	items := make([]statusItemSpec, 0, count)
+	for i := 0; i < count; i++ {
+		section := obj.Get(strconv.Itoa(i)).ToObject(vm)
+		item := statusItemSpec{
+			text:    optString(section, "text"),
+			tooltip: optString(section, "tooltip"),
+			width:   optInt(section, "width"),
+		}
+		if fn, ok := goja.AssertFunction(jsProp(section, "onClick")); ok {
+			item.onClick = fn
+		}
+		items = append(items, item)
+	}
+	return items
+}
+
+func readTray(vm *goja.Runtime, v goja.Value) *traySpec {
+	if v == nil || goja.IsUndefined(v) || goja.IsNull(v) {
+		return nil
+	}
+	obj := v.ToObject(vm)
+	if obj == nil {
+		return nil
+	}
+	tray := &traySpec{tooltip: optString(obj, "tooltip"), text: optString(obj, "text")}
+	if fn, ok := goja.AssertFunction(jsProp(obj, "onClick")); ok {
+		tray.onClick = fn
+	}
+	return tray
 }
 
 func optStrings(obj *goja.Object, key string) []string {
