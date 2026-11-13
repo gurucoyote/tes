@@ -109,6 +109,14 @@ func runGUIScript(path, resultPath string) error {
 		if !ok {
 			panic(vm.NewGoError(fmt.Errorf("act expects an object like {action: \"press\", element: \"OK\", window: \"Setup\"}")))
 		}
+		// Unknown keys are refused here too: a misspelled switch would
+		// otherwise act for real (chen-ykb, 13.11.2026).
+		known := map[string]bool{"action": true, "element": true, "window": true, "value": true, "yes": true, "depth": true}
+		for _, key := range obj.Keys() {
+			if !known[key] {
+				panic(vm.NewGoError(fmt.Errorf("act: unknown key %q (known: action, element, window, value, yes, depth)", key)))
+			}
+		}
 		r := actRequest{
 			Action:  optString(obj, "action"),
 			Element: optString(obj, "element"),
