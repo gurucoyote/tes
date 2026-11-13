@@ -29,6 +29,7 @@ import (
 type button struct {
 	Name      string `json:"name"`
 	Kind      string `json:"kind"`
+	AutoID    string `json:"autoId,omitempty"`
 	Default   bool   `json:"default"`
 	DefaultBy string `json:"defaultBy,omitempty"`
 	State     uint32 `json:"state,omitempty"`
@@ -44,6 +45,10 @@ type dialog struct {
 	Texts     []string `json:"texts"`
 	Buttons   []button `json:"buttons"`
 	Fields    []string `json:"fields,omitempty"`
+
+	// defaultID is the button id a standard dialog names as its default
+	// (DM_GETDEFID). Zero means the dialog did not answer.
+	defaultID int
 }
 
 // debugStates shows the MSAA state of every button; a switch, because an
@@ -67,6 +72,31 @@ func legacyState(e *wa.IUIAutomationElement) (uint32, error) {
 		return 0, fmt.Errorf("state call failed (HRESULT 0x%08x)", uint32(hr))
 	}
 	return state, nil
+}
+
+var (
+	user32Report    = syscall.NewLazyDLL("user32.dll")
+	procSendMessage = user32Report.NewProc("SendMessageW")
+)
+
+// dmGetDefID is DM_GETDEFID from winuser.h.
+const dmGetDefID = 0x0400
+
+// dialogDefaultID asks a standard dialog window which of its buttons is the
+// default. The answer arrives in the low word, marked by 0x534B in the high
+// word. Word's own dialog class (bosa_sdm_*) and the NUI dialogs do not answer
+// (measured 13.11.2026), so the caller falls back to the state and then to the
+// name.
+func dialogDefaultID(e *wa.IUIAutomationElement) int {
+	h, err := e.Get_CurrentNativeWindowHandle()
+	if err != nil || h == 0 {
+		return 0
+	}
+	res, _, _ := procSendMessage.Call(uintptr(h), dmGetDefID, 0, 0)
+	if (res>>16)&0xFFFF != 0x534B {
+		return 0
+	}
+	return int(res & 0xFFFF)
 }
 
 // stateSystemDefault is STATE_SYSTEM_DEFAULT from oleacc.h: the button that
@@ -305,6 +335,8 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		Process:   processName(nd.pid),
 		PID:       nd.pid,
 		Embedded:  eingebettet,
+
+		defaultID: dialogDefaultID(e),
 	}
 	var list []item
 	var walk func(x *wa.IUIAutomationElement, depth int) bool
@@ -335,6 +367,7 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 						st, _ := legacyState(child)
 						return button{
 							Name:      strings.TrimSpace(cnd.name),
+							AutoID:    strings.TrimSpace(cnd.autoID),
 							Kind:      cnd.class,
 							Default:   def,
 							DefaultBy: by,
@@ -393,11 +426,17 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	}
 	for i := range d.Buttons {
 		b := &d.Buttons[i]
+		// Order of trust: the dialog's own answer (DM_GETDEFID) names the
+		// button by its control id, the MSAA state names it by a bit, and the
+		// name is only the last resort - "OK" is not always the default.
+		if d.defaultID > 0 && b.AutoID == strconv.Itoa(d.defaultID) {
+			b.Default, b.DefaultBy = true, "dialog id"
+			continue
+		}
+		b.Default, b.DefaultBy = false, ""
 		if anyState {
-			b.Default = b.State&stateSystemDefault != 0
-			b.DefaultBy = ""
-			if b.Default {
-				b.DefaultBy = "state"
+			if b.State&stateSystemDefault != 0 {
+				b.Default, b.DefaultBy = true, "state"
 			}
 			continue
 		}
