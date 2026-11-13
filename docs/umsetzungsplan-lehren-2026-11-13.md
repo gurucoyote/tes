@@ -1,0 +1,351 @@
+# Umsetzungsplan: die Lehren aus agent-desktop in chen
+
+Stand: 13. November 2026. Bezug: docs/agent-desktop-lehren-2026-11-13.md.
+
+Dieser Plan setzt nur die Lehren um. Er berührt weder das Remote-Protokoll noch
+den Screenreader-Gedanken. Beides steht in eigenen Memos.
+
+## Die Freiheit, die den Plan trägt
+
+chen ist ein Prototyp im Sinne der Nutzung. Es hängt keine Anwender-Abhängigkeit
+daran, kein Workflow, kein zweites Werkzeug, keine Fassung, die jemand
+mitgeschrieben hat. Das ist ein Vorteil, und dieser Plan nutzt ihn.
+
+Was daraus folgt:
+
+- Rückgabewerte dürfen sich ändern. 0 ok, 1 Fehler, 2 Argumente, 3 verweigert
+  sind gewachsen, nicht entworfen.
+- Ausgabeformate dürfen sich ändern, auch das JSON. Es gibt keine Leser außer
+  chens eigenen Skripten, und die liegen im selben Verzeichnis.
+- Das Aufrufmodell darf sich ändern. Ein Befehl pro Vorgang ist eine Annahme,
+  keine Notwendigkeit.
+- Aufräumen ist erlaubt. Vier Suchfunktionen mit vier Abbruchregeln und vier
+  globale Zähler in main.go sind Altlasten, und sie sind der Nährboden für den
+  Tiefengrenzen-Fehler vom 10.11. gewesen.
+- Kein Kompatibilitätspfad, keine stillen Aliase, keine zweite Syntax
+  nebeneinander. Dasselbe, was am 12.11. für den Wechsel auf cobra entschieden
+  wurde.
+
+Was daraus NICHT folgt: eine Architektur mit Kern und Adaptern. Das ist eine
+eigene Entscheidung für eine zweite Plattform, und dort ist die Einbindung der
+fertigen Bibliothek der billigere Weg. Siehe docs/remote-desktop-protokoll-2026-11-13.md.
+
+## Grundregeln jeder Phase
+
+- Bau: GOOS=windows GOARCH=386 go build -ldflags "-s -w" -o chen32.exe .
+- Geprüft wird mit Laufproben am echten Programm, nicht mit Unit-Tests.
+- Keine Probefenster ungefragt nach vorn holen.
+- Word und Excel nur mit Zustimmung, danach per PID beenden und prüfen, dass
+  kein WINWORD.EXE und kein EXCEL.EXE mehr läuft.
+- Vor jedem Commit: bd export -o .beads/issues.jsonl, Datei mitstagen.
+- Jede Phase ist ein eigener Commit mit Ticketkennung.
+
+## Zielbild
+
+1. Ein Element ist nicht mehr "der erste Treffer mit diesem Namen", sondern ein
+   belegtes Prädikat mit genau einem Treffer oder einer Verweigerung.
+2. Jede Aktion trägt zwei getrennte Aussagen: ist etwas angekommen, ist die
+   Wirkung geprüft.
+3. Ein abgeschnittener Baum sagt, dass er abgeschnitten ist, und wo.
+4. Ein fehlgeschlagener Lesevorgang wird sortiert, bevor jemand ihn wiederholt.
+5. Ein Baumlauf statt vier, ein Zustand pro Vorgang statt globaler Variablen.
+
+## Vorbedingungen
+
+Vor Phase 2, weil sonst die Gates nicht messbar sind:
+
+- Neue Probe mit zwei gleichnamigen Knöpfen im selben Fenster, verschiedene
+  Tiefen: scripts/windows-proben/zwillingsprobe.ps1.
+- Eine Probe, deren Knopfname sich ändert, während die Kennung bleibt. Vorbild
+  ist Words Dokumentkörper: Name "1-Seiteninhalt" mit wechselnder Seitenzahl,
+  Kennung Body. Für die Probe genügt ein Eigenfenster mit zwei Zuständen.
+
+Vorhanden und im Plan verwendet: hakenprobe, baumprobe, menueprobe,
+auswahlprobe, klickprobe, passwortprobe, spaltenprobe, tabellenprobe,
+seiteneinrichten, vorgabeprobe, randlos, dialog, eigenprobe, win32-split,
+np-flow, measure-start.
+
+## Phase 1 — Ein Baumlauf statt vier, Zustand statt Globals
+
+Ziel: Die Stelle, an der alle weiteren Phasen sitzen, wird einmal gerade
+gezogen. Das ist der einzige Schritt, der ausdrücklich Aufräumen ist.
+
+Heute gibt es vier Baumläufe mit vier Abbruchregeln:
+  findElementByNameFull (actions.go)
+  findTextKind (attrs.go)
+  embeddedDialog (notifications.go)
+  collectDialogs und collectDialogsOwned (report.go)
+
+Dazu vier globale Zustände in main.go: cache, nodes, kAbsent, kUnknown. Und ein
+globales truncated in cmd_read.go.
+
+Bauform:
+  Neue Datei walk.go mit einem Lauf und einem Prädikat:
+  
+    type match func(*wa.IUIAutomationElement, node) bool
+    type walkResult struct {
+        hits       []hit        // Pfad, Element, Tiefe
+        complete   bool
+        cutAt      []string     // Zweige, an denen es endete, mit Grund
+        nodes      int
+    }
+  
+  Abbruchregeln an einer Stelle: Tiefengrenze beendet den Zweig, nicht die
+  Ebene. Zeitbudget und Geschwistergrenze markieren und enden sauber.
+  Die vier Aufrufer werden zu Prädikaten über diesem Lauf.
+  
+  Dazu ein session-struct mit cache, Zählern und Budget, statt Paketvariablen.
+  chen ist ein Prozess pro Vorgang; es braucht kein Singleton, nur eine
+  Variable, die man herumreicht.
+
+  Diese Phase ändert kein Verhalten. Das ist ihr einziger Zweck, und die
+  Prüfung ist entsprechend streng.
+
+Gate:
+  baumprobe, menueprobe, auswahlprobe, spaltenprobe, tabellenprobe,
+  seiteneinrichten und dialog: Ausgabe vorher und nachher Zeile für Zeile
+  verglichen, Abweichung ist ein Fehler.
+  Word-Dokument nur mit Zustimmung: id:Body wird über den neuen Lauf gefunden.
+  Zeilenzahl der betroffenen Dateien sinkt messbar, sonst ist nichts gewonnen.
+
+Warum diese Reihenfolge trotz Risiko: Die vier Abbruchregeln sind genau die
+Stelle, an der der Fehler vom 10.11. saß (ein tiefer Zweig beendete die ganze
+Ebene, Words Dokumentkörper war unsichtbar). Solange vier Fassungen existieren,
+muss jede Korrektur vier Mal gemacht werden, und drei davon werden vergessen.
+Das ist keine Stilfrage.
+
+## Phase 2 — Prädikat mit Zählung
+
+Ziel: Ein Treffer ist belegt oder es gibt keinen.
+
+Bauform:
+  Neue Datei predicate.go:
+  
+    type elementId struct {
+        kind   string   // ControlType-Name wie in cachedNode
+        autoID string   // leer = abwesend
+        name   string   // leer = abwesend
+    }
+  
+  Ein Kandidat passt, wenn jedes vorhandene Feld gleich ist. Ein Feld, das nicht
+  gelesen werden konnte, macht den Kandidaten unpassend, nicht passend.
+  Gezählt wird mit Grenze 2: mehr als einen Treffer muss man nicht
+  unterscheiden, man muss ihn verweigern.
+  
+  Namensregel: Ist eine Kennung vorhanden, entscheidet sie allein; der Name ist
+  Anzeige. Ohne Kennung zählt der Name, und dann muss er stabil sein.
+  Feldinhalte (Werte) sind nie Identität.
+
+Verhalten, das Martin hört:
+  Ein doppelter Name wird nicht mehr halb blind gedrückt, sondern verweigert,
+  mit beiden Pfaden. Das nimmt ihm im Moment einen Knopfdruck weg und gibt ihm
+  dafür Verlässlichkeit. Weil nichts an chen hängt, ist das der richtige Tausch:
+  falsch drücken ist schlimmer als nachfragen.
+
+Kosten, und warum sie hier nicht bremsen:
+  Heute bricht die Suche beim ersten Treffer ab, mit Zählung muss sie das ganze
+  Fenster sehen. Das ist langsamer, und es wird gemessen, nicht geschätzt
+  (measure-start und der latency-Befehl, je 15 Läufe).
+  Die Entscheidung ist aber schon gefallen: Richtigkeit vor Tempo. Wird es zu
+  langsam, ändert man die Bauform (etwa einen Index je Fenster innerhalb eines
+  Vorgangs), nicht die Regel.
+
+Gate:
+  zwillingsprobe: press auf den doppelten Namen verweigert, beide Pfade,
+  Zähler der Probe unverändert.
+  hakenprobe: toggle wie bisher bestätigt.
+  Word nur mit Zustimmung: id:Body gefunden, obwohl der Name mit der Seitenzahl
+  wechselt.
+  Fensterliste und Bericht: Zahl aus der Messung im Plan nachgetragen.
+
+## Phase 3 — Urteil als eigener Typ, Rückgabewerte neu
+
+Ziel: Zwei Fragen getrennt beantworten. Angekommen? Geprüft?
+
+Bauform:
+  Neue Datei verdict.go:
+  
+    type verdict int
+    const (
+        notDelivered verdict = iota
+        deliveredUnverified
+        deliveredVerified
+        deliveredUnobserved
+    )
+  
+  confirmAction (confirmation.go) gibt (verdict, string) zurück statt
+  (bool, string). Die inneren Fälle bleiben, sie bekommen nur Namen.
+  
+  Zuordnung:
+    Politik verweigert                  notDelivered
+    Legacy ohne Rückkehr                deliveredUnverified (modaler Dialog)
+    Aufruf erfolgreich, Wirkung da      deliveredVerified
+    Aufruf erfolgreich, keine Spur      deliveredUnverified, Grund genannt
+    Text in ein Geheimfeld              deliveredUnobserved, kein Wert im Log
+  
+  Hochstufungsregel: Scheitert eine späte Stufe, nachdem eine frühere gewirkt
+  hat, ist das Ergebnis deliveredUnverified, nicht notDelivered. Genau hier
+  meldet chen heute falsch (offener Punkt P2 aus dem Hintergrund-Plan).
+
+  Rückgabewerte, jetzt frei wählbar:
+    0  ausgeführt und geprüft
+    1  Fehler
+    2  Argumente
+    3  verweigert, nichts geliefert
+    4  geliefert, ungeprüft
+  Der vierte Wert ist die Neuerung, die ohne die Freiheit nicht ginge. Er lässt
+  Makros und Skripte "hat gewirkt" von "weiß ich nicht" unterscheiden, ohne den
+  Text zu lesen.
+
+  actEntry (actlog.go) bekommt delivered, verified, retry_safe.
+  Die menschliche Zeile "Kontrolle: ..." bleibt im Ton, wie sie ist.
+
+Gate:
+  MessageBox (dialog.ps1): press OK, Fenster weg, 0 und deliveredVerified.
+  Hakenprobe und Knopf mit Wirkung nur im Fenster: 4 und deliveredUnverified
+  mit Grund, nicht 1 und nicht notDelivered.
+  Verweigerung ohne --yes: 3 und notDelivered.
+  passwortprobe: Verweigerung vorher, unverändert.
+  Die drei Fälle im JSONL gegengelesen.
+
+## Phase 4 — Teilbeobachtung ehrlich melden
+
+Ziel: Ein abgeschnittener Baum sagt es, und zwar an der Stelle.
+
+Bauform:
+  Der Lauf aus Phase 1 liefert complete, cutAt und nodes schon mit. Diese Phase
+  bringt sie bis zur Ausgabe, also in printTree (cmd_read.go), in die
+  JSON-Ausgabe und in die Meldung der Suche:
+    - Text: eine Zusammenfassung am Ende, mit Grund (Zeitbudget,
+      Tiefengrenze, Geschwistergrenze) und dem Zweig, an dem es endete
+    - JSON: complete, nodes, truncated, truncation_reason
+    - Treffer: "nicht gefunden innerhalb des Budgets, Baum unvollständig" ist
+      etwas anderes als "nicht vorhanden". Heute sagt chen in beiden Fällen
+      dasselbe, und das ist eine Lüge bei knappem Budget.
+
+Gate:
+  baumprobe mit --seconds 1: Grund und Zweig genannt.
+  baumprobe mit --seconds 20: complete ja.
+  find mit absichtlich kleinem Budget: "unvollständig", nicht "nicht gefunden".
+
+## Phase 5 — Web-Hüllen überspringen, nur bei erkannter Abstammung
+
+Ziel: Electron und Chromium verlieren nicht mehr eine Größenordnung an Tiefe.
+
+Bauform:
+  - Abstammung erkennen über die Fensterklasse des Ziels (chen liest die Klasse
+    schon, topOfClass in cmd_browser.go).
+  - Zwei Tiefen: roh wie heute, logisch ohne leere Hüllen.
+  - Leere Hülle: kind in {Group, Custom, Pane}, name leer, autoID leer. Nur
+    zählen, wenn die Abstammung Chromium ist.
+  - --max-depth bezieht sich künftig auf die logische Tiefe, die rohe bleibt
+    Sicherheitsgrenze.
+
+Gate:
+  Chrome mit verschachtelter Seite: gleiches --max-depth, deutlich mehr Knoten,
+  Dokumentkörper erreichbar.
+  Gegenprobe Notepad und WinForms: Knotenzahl unverändert. Ohne diese
+  Gegenprobe richtet die Regel Schaden an.
+
+## Phase 6 — Leseausgänge sortieren
+
+Ziel: Ein fehlgeschlagener Lesevorgang wird einsortiert, bevor jemand ihn
+wiederholt.
+
+Bauform:
+  Neue Datei readoutcome.go mit vier Fällen: endgültig abwesend, wiederholbar,
+  Element weg, endgültig. Dazu eine Funktion, die HRESULT und
+  Bibliotheksfehler einsortiert.
+  Anwenden in cachedNode, patternMethod, im Lauf aus Phase 1 und in
+  legacyAction.
+
+  Der Fall, der heute am meisten kostet: "pattern not available" mit HRESULT
+  ist endgültig abwesend und darf nie wiederholt werden. Ein Timeout ist
+  wiederholbar. Das ist heute nicht unterschieden.
+
+Gate:
+  --patterns auf einem Knopf ohne Invoke: sofort endgültig, keine Wartezeit.
+  legacyAction ohne Rückkehr: eigener Fall, kein Fehler.
+
+## Phase 7 — Stufenfolge statt Verzweigung
+
+Ziel: Die act-Zeile sagt, welche Stufe wirkte und welche übergangen wurde.
+
+Bauform:
+  handleAction (actions.go) zerlegen:
+  
+    type rung struct {
+        label string
+        gate  func() bool
+        run   func() (verdict, string, error)
+    }
+  
+  Eine kleine Maschine läuft die Stufen, schreibt je Stufe eine Zeile und
+  wendet die Hochstufungsregel an. Die Reihenfolge bleibt: im Hintergrund
+  zuerst Legacy, dann Muster mit Fokuswächter, Nachlesen, zuletzt elementGone.
+
+  Diese Phase ist Ordnung, nicht Reparatur. Sie darf das Verhalten ändern, wenn
+  die Änderung eine Verbesserung ist; sie darf es nicht unbemerkt tun.
+
+Gate:
+  Die Urteile aus Phase 3 bleiben gleich, die Ausgabe nennt zusätzlich die
+  Stufe und unterscheidet "übergangen" von "versucht und gescheitert".
+
+## Phase 8 — Zeitbudget im session-struct
+
+Ziel: Ein Budget als Wert statt drei Konstanten.
+
+Bauform: deadline und Schrittgrenze in das session-struct aus Phase 1. Durch
+den Lauf, die Suche und die Aktionsschleife gereicht. Kein context.Context;
+chen hat im UIA-Pfad keine Nebenläufigkeit, dort wäre Context nur Ballast.
+
+Begründung für die späte Stelle: Es bringt allein nichts Sichtbares. Es ist nur
+die Voraussetzung dafür, dass Phase 4 und 6 nicht an jeder neuen Stelle neu
+erfunden werden. Nach Phase 1 ist es billig, deshalb steht es am Ende und nicht
+am Anfang.
+
+## Bewusst nicht in diesem Plan
+
+- Gespeicherte Bezüge über Aufrufgrenzen (@s3f:e4 mit Refmap-Datei). Wäre jetzt
+  billig, weil nichts am Aufrufmodell hängt, aber der Nutzen ist unklar: chens
+  Bindung ist heute Name plus Fenster, und das trägt. Eigener Plan.
+- Architektur mit Kern und Adaptern. Siehe Remote-Memo.
+- GUI, goja, Aufzeichnung, Excel und Word über COM.
+- Neue Unterbefehle. Alles sitzt in vorhandenen Befehlen, außer Feldern im JSON.
+
+## Risiken
+
+Phase 1 ist der einzige Schritt, der viel auf einmal bewegt. Gegenmittel: die
+sieben Proben Zeile für Zeile vergleichen, und wenn eine Abweichung auftritt,
+zuerst die Abweichung erklären, bevor sie akzeptiert wird.
+
+Phase 2 macht Aktionen langsamer. Das ist entschieden, nicht offen. Wird es
+unangenehm, ändert man die Bauform, nicht die Regel.
+
+Phase 5 kann native Bäume beschädigen, wenn die Abstammungsprüfung zu weit
+greift. Deshalb die Gegenprobe in einer nativen Anwendung als Pflichtgate.
+
+## Offene Fragen
+
+1. Braucht chen nach dem Umbau noch getrennte Befehle für Baum, Text und
+   Bericht, oder wird das ein Befehl mit Auswahl? "unsicher". Erst nach Phase 1
+   entscheiden, weil dann sichtbar wird, wie viel gemeinsam ist.
+2. Ist die logische Tiefe das richtige Maß für --max-depth, oder braucht es
+   zwei Schalter? Vorschlag: ein Schalter, logisch, rohe Tiefe als Sicherung.
+3. Soll die Verweigerung bei Mehrdeutigkeit eine Auswahl über den Pfad
+   anbieten, also eine Kopiervorlage statt einer Erfindung? Vorschlag: ja, aber
+   erst wenn ein echter Fall es verlangt.
+
+## Vorgeschlagene Tickets
+
+Noch nicht angelegt. Reihenfolge ist die Reihenfolge der Phasen.
+
+  Phase 1  Ein Baumlauf statt vier, session-struct statt Globals
+  Phase 1  zwillingsprobe.ps1 und Probe mit wechselndem Namen (Vorbedingung)
+  Phase 2  Prädikat mit Zählung, Mehrdeutigkeit verweigern
+  Phase 3  Urteil als Typ, Hochstufung, Rückgabewert 4
+  Phase 4  Teilbeobachtung in Text und JSON
+  Phase 5  Web-Hüllen, gated auf Chromium-Abstammung
+  Phase 6  Leseausgänge in vier Fälle
+  Phase 7  handleAction als Stufenfolge
+  Phase 8  Zeitbudget im session-struct
