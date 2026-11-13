@@ -227,6 +227,12 @@ lesen - chen bleibt vorn, `raised: 0` in jeder Zeile.
   Ergebniszeile, Verlauf.
 - Anzeige nur bei Ereignissen, keine Live-Zahlen.
 
+Nachtrag 13.11.2026: mit dem Takt (chen-3lf, tick und onEvent) sind laufende
+Anzeigen technisch möglich. "Keine Live-Zahlen" ist damit keine Grenze der GUI
+mehr, sondern eine Gestaltungsfrage - entschieden ist sie noch nicht. Fuer
+Martin gilt weiter, was er am 12.11. sagte: keine Anzeige, die endlos Zahlen
+vorliest.
+
 Gate: mit NVDA bedienbar, ein Auftrag ohne Maus, Leertaste und NVDA-Aktivieren
 wie bisher.
 

@@ -61,7 +61,7 @@ drücken, dann liest chen normal. compare-sheet übersetzt den Windows-Pfad
     ./chen32.exe report --json        # dasselbe als JSON für den Agenten
     ./chen32.exe patterns NAME        # welche Muster ein Element anbietet
     ./chen32.exe default NAME         # Vordergrundaktion der alten Schicht
-    ./chen32.exe gui probe.js         # Prüffenster aus einem Skript (noch nicht gebaut)
+    ./chen32.exe gui probe.js         # Fenster aus einem Skript bauen (siehe unten)
 
 Jede Aktion schreibt ausserdem eine Protokollzeile, die mit "act: " beginnt:
 was getan wurde, an welchem Element in welchem Fenster, unter welcher Stufe,
@@ -88,7 +88,10 @@ Windows "Zugriff verweigert", und eine Kopie nach C: landet mit Rechten 000. Die
 freigeben.
 
 Die Binary läuft aus WSL heraus über die Windows-Interop direkt, ohne Kopie nach /mnt/c.
-Alles ist reines Lesen: kein Klick, kein Fokus, keine Eingabe.
+Die lesenden Befehle (read, text, attrs, report, excel, word) greifen nicht ein.
+Die handelnden Befehle (press, toggle, select, type, close, default, act, macro,
+record) tun es, jede unter ihrer Stufe und mit Protokollzeile; keine von ihnen
+holt ein Fenster nach vorn, ohne dass --yes es verlangt.
 
 ## Fenster bauen: gui FILE.js
 
@@ -118,9 +121,48 @@ Eigenschaften: text, title, name, items, columns, rows, nodes, children,
 checked, selected, width, height, vertical, readOnly, password, disabled,
 layout (vbox, hbox, grid), gridColumns, statusBar.
 
+Kinder sind Argumente: `vbox(f, label({text: "a"}))`. Das erste Argument gilt
+nur dann als Optionen, wenn es kein Element ist; `children: [...]` geht weiter.
+
+Menü, Werkzeugleiste, Statusbarbereiche und Tray (seit 13.11.2026):
+
+  window({title: "Probe",
+    menu: [{text: "Datei", items: [
+      {text: "Neu", shortcut: "Ctrl+N", onClick: () => log("neu")},
+      {separator: true},
+      {text: "Haken", checkable: true, checked: true, onClick: () => log("haken")},
+      {text: "Weiter", items: [{text: "Eins", onClick: () => log("eins")}]},
+    ]}],
+    toolbar: [{text: "Neu", onClick: () => log("leiste")}, {separator: true}],
+    statusBar: [{text: "links", width: 200}, {text: "mitte", tooltip: "Hinweis"}],
+    tray: {tooltip: "Probe läuft"},
+    children: [...]})
+
+Kürzel: Ctrl, Shift, Alt plus Buchstabe, Ziffer, F1 bis F24, Enter, Escape,
+Space, Tab, Delete und die Pfeile. Ein unbekanntes Kürzel wird auf stderr
+gemeldet und nicht geraten. Ein Statusbarbereich kann einen eigenen onClick
+tragen, das Tray-Symbol ebenfalls; sein Bild wird gezeichnet, damit es ohne
+Icon-Datei erscheint. Alle vier sind echte Windows-Elemente und stehen im
+UIA-Baum, Menü und Leiste sind also für NVDA erreichbar.
+
 Ereignisse: onClick, onTextChanged, onChecked, onSelected. Hilfen: `log(...)`
 schreibt auf stdout, `close()` schließt das Fenster, `messageBox(text, title?)`
-zeigt eine native Meldung.
+zeigt eine native Meldung, `act({action: "press", element: "OK", window: "..."})`
+gibt einen Auftrag an den Aktor (Antwort mit verdict, finding, path, raised, ms).
+
+Takt und Fensterereignisse (chen-3lf, seit 13.11.2026):
+
+  tick(500, () => log("runde"))   // läuft im Fenster-Thread, stopTick() beendet
+  onEvent((e) => log(e.kind, e.window))
+
+Der Takt hat einen Mindestabstand von 20 ms. Dauert eine Runde länger als ihr
+Intervall, wird die nächste übersprungen und nicht gestapelt, damit nie zwei
+Läufe auf denselben Steuerelementen sitzen; die Zahl steht als skippedTicks im
+Ergebnis, die Dauer auf stderr. Ereignisse des Beobachters landen in einer
+Warteschlange (2000 Plätze, Pumpe alle 100 ms); nur ein echtes Duplikat
+(gleiche Art, Fenster und Detail innerhalb 300 ms) wird gefiltert, Verluste
+stehen als droppedEvents im Ergebnis. Aus einem Takt heraus schließt `close()`
+über WM_CLOSE, nicht über Synchronize.
 
 ## Werte zurück ans Skript
 
@@ -153,12 +195,11 @@ Drei Dinge, die man wissen muss:
 - `onTextChanged` feuert schon beim Aufbau, weil das Setzen des Starttextes ein
   Änderungsereignis auslöst. Wer das nicht will, prüft im Skript auf den Wert.
 - Leertaste drückt den Knopf, der den Fokus hat, und NVDA-Auslösen ebenfalls.
-  Enter nicht: walk schickt jede Taste vorher durch die Windows-Dialogroutine,
-  die das Fenster nach einem Standardknopf fragt, von einem Hauptfenster keinen
-  bekommt und die Taste deshalb verwirft. Ein eigener Versuch, diese Frage zu
-  beantworten, hat im Probefenster nichts geändert; die Messungen stehen in
-  tools/go/walkpoc/entercheck. Wer Enter braucht, nimmt einen echten Dialog,
-  denn walk.Dialog kennt SetDefaultButton.
+  Enter tut es seit 12.11.2026 auch (chen-84u): eine eigene Tastenaktion läuft
+  vor der Windows-Dialogroutine und schickt BM_CLICK an den fokussierten Knopf.
+  Gemessen mit Fokus auf "Erster": Log "triggered: focus=0x9308d4
+  class=\"Button\"" und der Knopf handelte. Ausserhalb des Fensters bleibt Enter
+  das, was Windows daraus macht; der Weg gilt nur für chens eigene Fenster.
 - Unter der Haube steht github.com/lxn/walk, also echte Controls:
   SysTreeView32, SysListView32, SysHeader32, Button, ComboBox,
   msctls_statusbar32. Nur die sind für NVDA und den UIA-Baum brauchbar.
@@ -365,6 +406,12 @@ Ohne Auswahl wächst der Bereich auf die Zeile unter dem Cursor. In Word nimmt
 --attrs den Bereich mit dem meisten Text, also den Dokumentkörper, nicht das
 Suchfeld im Menüband (vorher kam dort ein leerer Bereich heraus). Eine gemischte
 Auswahl meldet sich als "mixed", nicht als eine Schrift.
+
+Seit 13.11.2026 liest attrs auch die Absatzwerte (chen-1v2): alignment
+(left, centered, right, justified), indentFirstLine, indentLeading und
+indentTrailing in Punkten. Gemessen an einem Word-Dokument mit zentriertem
+Absatz und 36 pt Erstzeileneinzug: "alignment: centered", "indentFirstLine:
+36.0 pt".
 
 ## Dialogbericht: auch die alten Office-Dialoge
 
@@ -574,6 +621,45 @@ Fehlt der Dialog, bricht das Makro ab, ohne zu drücken. Was nicht abspielbar is
 fehlen: Tippen (der Text wird nie protokolliert), Tastatureingaben und Aktionen,
 für die es noch keine Makrofunktion gibt.
 
+## Aufträge an den Aktor: chen act
+
+`chen act` nimmt Aufträge als JSON-Zeilen von stdin, eine Antwortzeile je
+Auftrag:
+
+    printf '%s\n' '{"num":1,"action":"toggle","element":"Testhaken","window":"Hakenprobe"}' | ./chen32.exe act
+
+Ein Auftrag kennt nur diese Schlüssel: num, action, element, window, value, yes,
+depth. Jeder andere Schlüssel wird abgelehnt ("act: bad order: json: unknown
+field ...") und nichts ausgeführt - seit 13.11.2026, weil ein gemeinter
+Trockenlauf sonst wirklich gedrückt hätte (chen-ykb). Einen Trockenlauf-Schalter
+gibt es im Auftrag nicht.
+
+Aktionen im Fenster: toggle, select, expand, collapse, press, default, close.
+Im Browser über CDP: navigate, click, type, text. Inhalt über COM: word-append,
+excel-set. Antwort: verdict, finding, path, raised, ms, bei Fehlern error.
+verdict ist confirmed, not confirmed, unverifiable, refused, notfound oder error.
+
+Gefunden wird wie im Bericht, also auch in eingebetteten Dialogen: passen
+Fenster- und Dialogtitel nicht zusammen, sucht chen im eingebetteten Dialog und
+prüft dessen Titel gegen den Fensterfilter (chen-gn3, gemessen 13.11.2026 am
+Word-Druckdialog). Die Stufe entscheidet weiter über die Ausführung: folgenreiche
+Namen wie Abbrechen oder Speichern bleiben "locked" und brauchen --yes, auch im
+Dialog.
+
+## Eigene Eingaben aufzeichnen: chen record
+
+Stufe C zeichnet Martins Klicks und Tasten auf, nicht chens Aktionen. Nur
+Fenster, deren Prozess und Titel auf der Erlaubnisliste stehen, werden gesehen;
+Tasten kommen als Aktion ins Protokoll (Enter, Leertaste, Tab, Escape, Pfeile),
+nie als Zeichen; in Passwortfeldern pausiert die Aufzeichnung.
+
+    ./chen32.exe record --allow Notepad --for 30s --out /root/.hermes/cache/record.jsonl
+
+Die Datei hat dasselbe Zeilenformat wie --act-log (Stufe B), ein aufgezeichneter
+Klick wird nach dem Lauf per UIA zum Element (Name, Rolle, Pfad). Aus ihr wird
+mit macro-from-log ein Makro. Einzelheiten, Grenzen und der Abschaltweg stehen
+in docs/aufzeichnung-stufe-c.md.
+
 ## Tippen: --type (strengste Stufe)
 
     ./chen32.exe type "Meier" --field "Name" --in "Tabellenprobe" --yes
@@ -683,15 +769,24 @@ war nicht nötig.
 
 ## Vorgabeknopf im Bericht
 
-Ein Knopf gilt als Vorgabe, wenn sein MSAA-Zustand das Bit STATE_SYSTEM_DEFAULT
-(0x100) trägt - gelesen über die alte Schicht (LegacyIAccessible
-get_CurrentState). Erst wenn kein Knopf im Dialog das Bit setzt, greift die
-Namensliste (OK, Ja, Yes, Übernehmen, Anwenden). Der Bericht sagt, woher die
-Vorgabe stammt: "[default by state]" oder "[default by name]".
+Drei Quellen, in dieser Reihenfolge (seit 13.11.2026, chen-5xi):
+
+1. Der Dialog selbst: DM_GETDEFID liefert die Knopfnummer, bei echten
+   Dialogfenstern (#32770) verlässlich. Der Bericht markiert den Knopf mit
+   dieser Nummer als "[default by dialog id]".
+2. Der MSAA-Zustand STATE_SYSTEM_DEFAULT (0x100), gelesen über die alte
+   Schicht: "[default by state]".
+3. Die Namensliste OK, Ja, Yes, Übernehmen, Anwenden: "[default by name]".
+
+Die erste Quelle ist die beste, weil sie den Dialog fragt statt zu raten. Words
+eigene Dialoge (bosa_sdm_*) antworten nicht auf DM_GETDEFID und setzen das Bit
+nicht; dort bleibt es beim Namen.
 
 Gemessen am 10.11.2026 an einer MessageBox mit Vorgabe "Nein": Nein trägt
 0x100 und wird erkannt, "Ja" trägt es nicht und wird nicht mehr fälschlich
-markiert. --report --press drückt genau diesen Knopf. --states zeigt den
+markiert. Erneut gemessen am 13.11.2026 mit derselben Vorgabe: "Nein [default
+by dialog id]", also über die Nummer des Dialogs - die Namensliste hätte hier
+"Ja" gesagt. --report --press drückt genau diesen Knopf. --states zeigt den
 Zustand jedes Knopfes zur Kontrolle.
 
 ## Ereignisse statt Polling: --events
@@ -757,7 +852,13 @@ Vier Dinge, die man dafür wissen muss:
 
 ## Grenzen
 
-- Nur Windows, nur Lesen. Aktionen (Invoke, Value, Scroll) sind nicht drin.
+- Nur Windows. Gelesen wird über UIA und TextPattern, gehandelt über die Muster
+  Invoke, Toggle, SelectionItem, ExpandCollapse, Window.Close, das Einfügen per
+  ValuePattern, die alte Legacy-Schicht, COM für Word- und Excel-Inhalte und CDP
+  für den Browser. Was es nicht gibt: Scrollen (kein ScrollPattern) und Ziehen
+  und Ablegen. Tastatur an ein fremdes Fenster geht nur über --send-text, und
+  das verlangt, dass das Fenster schon im Vordergrund ist; im Hintergrund tippt
+  chen nur über ValuePattern, COM oder CDP.
 - Der Toast-Zweig ist am 09.11.2026 gegen eine selbst ausgelöste Benachrichtigung
   geprüft: Titel und Text kommen vollständig aus dem Baum. Der Toast lebt nur wenige
   Sekunden; wer ihn lesen will, muss den Aufruf im selben Zug machen oder die
@@ -778,14 +879,20 @@ Makro: dialogPress("OK", "Titel") gibt { gedrueckt, bestaetigt, befund }
 zurueck, damit das Makro den Erfolg pruefen kann statt ihn anzunehmen.
 Beispiel: scripts/dialog-confirm.js
 
-Bestätigungspolitik für Aktionen, vier Stufen:
+Bestätigungspolitik für Aktionen, fünf Stufen:
   free        Haken, Auswahl, Auf-/Zuklappen wirken sofort
   bound       Drücken, Schließen, Vordergrundaktion nur mit --in oder in Dialogen
-  locked      Namen mit Folge (speichern, löschen, senden, beenden) brauchen --yes
+  locked      Namen mit Folge (speichern, löschen, senden, beenden, abbrechen)
+              brauchen --yes, auch im Dialog
   background  Das Zielfenster liegt nicht vorn: chen versucht die Aktion zuerst
               über die alte Schicht (LegacyIAccessible), die das Element ändert,
               ohne das Fenster zu holen. Belegt am 10.11.2026 an einem Haken,
               einem Knopf (Zähler) und am OK eines Dialogs.
+  type        Tippen, die strengste Stufe: nur mit benanntem Feld und Fenster,
+              nie in Passwort- oder Geheimfelder, auch nicht mit --yes.
+Hebt eine Aktion das Fenster doch nach vorn, meldet die Protokollzeile die
+Stufe "disruptive" - das ist keine Eingangsstufe, sondern die Folge des
+Hochholens.
 Ablehnung: englischer Satz und Rückgabewert 3.
 
 Bleibt die Wirkung im Hintergrund aus, oder bietet das Element die alte Schicht

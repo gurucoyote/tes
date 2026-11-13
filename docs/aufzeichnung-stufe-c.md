@@ -78,10 +78,15 @@ Aufzeichnung mit einem Klick auf den Knopf "Zaehlen" der Hakenprobe, daraus
 die Zusicherung fand das Fenster, `dialogPress` drueckte ueber die Legacy-Schicht,
 der Zaehler der Probe ging von 2 auf 3.
 
-## Offene Kante
+## Kante, die geschlossen ist
 
-Das Makro meldet nach dem Druecken "no effect in the background window ... pass
-{yes:true}". Die Wirkungspruefung von `dialogPress` vergleicht die Fenstermenge,
-und ein Klick in einem gewoehnlichen Fenster aendert die nicht. Gedrueckt wurde
-trotzdem; der Generator sollte diese Pruefung fuer Klicks nicht verlangen.
-Als Ticket festgehalten: chen-5ik.
+Das Makro meldete nach dem Druecken "no effect in the background window ... pass
+{yes:true}", weil die Wirkungspruefung von `dialogPress` die Fenstermenge
+vergleicht und ein Klick in einem gewoehnlichen Fenster die nicht aendert.
+Behoben am 13.11.2026 (chen-5ik): `dialogPress` kennt ein drittes Argument
+`{quiet: true}`, der Generator schreibt es fuer Klick-Schritte. Gemessen an der
+Hakenprobe: kein Fehler mehr, Zaehler 0 auf 1.
+
+Eine Kante bleibt: die Pruefung entfaellt damit fuer Klicks, statt dass sie
+etwas Besseres misst. Ob ein Klick gewirkt hat, sagt das Makro fuer Klick-Schritte
+also nicht.

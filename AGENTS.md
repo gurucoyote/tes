@@ -21,6 +21,13 @@ This project uses bd (beads) for issue tracking, with its own database in
 - Keine Testfenster in den Vordergrund holen, Martin arbeitet daran. Probe-
   Fenster sofort schliessen, Chrome-Testlaeufe aufraeumen (Filter auf
   chen-browser, nie alle chrome.exe).
+- Word und Excel nur starten, wenn Martin ausdruecklich zustimmt, und sofort
+  danach beenden. Danach pruefen, dass kein WINWORD.EXE und kein EXCEL.EXE mehr
+  laeuft - am 13.11.2026 blieb ein Excel aus einer frueheren Messung stehen.
+- Prozesse immer per PID beenden (taskkill /PID), nie per Image-Name: einst
+  hat `taskkill /IM powershell.exe /F` alle PowerShell-Prozesse erwischt.
+- Vor dem Schliessen pruefen, ob das Fenster fremde Arbeit enthaelt; nichts
+  ungefragt verwerfen.
 
 ## Quick Reference
 

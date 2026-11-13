@@ -1,3 +1,17 @@
+Stand 12.11.2026, 20:10, nachtraeglich eingeordnet am 13.11.2026
+Dies ist ein Stand von diesem Abend, kein laufender Bericht. Wo hier "offen"
+oder "nicht gebaut" steht, kann es inzwischen erledigt sein; was heute gilt,
+steht in PLAN.md und in den Tickets (bd). Was seither dazukam:
+
+- chen-p64 (GUI als Fernbedienung) ist gebaut, ebenso chen-f2o (Beobachter),
+  chen-uqz (leere Fenstererfassung) und chen-3lf (Takt und Ereignisse).
+- Stufe B (Makro aus dem Protokoll) und Stufe C (chen record) sind fertig,
+  Stufe C mit Doku in docs/aufzeichnung-stufe-c.md.
+- Die GUI ist von der Testflaeche zur verwendbaren GUI geworden: Menue,
+  Werkzeugleiste, Statusbarbereiche, Tray, Takt, Ereignisse (13.11.2026).
+- chen act findet Knoepfe in eingebetteten Office-Dialogen, und Auftraege mit
+  unbekannten Schluesseln werden abgelehnt (chen-gn3, chen-ykb).
+
 Übergabe 12.11.2026, 20:10 - Hintergrundsteuerung (chen-8x0 erledigt)
 
 Wofür diese Datei: der nächste Lauf soll ohne Rätselraten weiterarbeiten.

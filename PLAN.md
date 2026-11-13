@@ -118,15 +118,16 @@ Stufe A - act-Zeilen (erledigt 10.11.2026)
   auch die Ablehnung protokolliert, nicht nur die Tat. Ausgabe wie alles andere
   mit --sink in eine Datei.
 
-Stufe B - Lesen statt abspielen (offen, Ticket chen-5go mit chen-kbx, chen-spd,
-  chen-66z, chen-vnl, chen-m4m)
+Stufe B - Lesen statt abspielen (erledigt 10.11.2026, chen-5go mit chen-kbx,
+  chen-spd, chen-66z, chen-vnl, chen-m4m; alle zu)
   Ein Agent liest das Protokoll und schreibt daraus ein kurzes Makro: die
   Schritte als dialogPress/press mit Zusicherung auf den Zielzustand. Kein
   neuer Abspielmotor noetig, die goja-Engine reicht. Das Protokoll ist Material,
   nicht Skript.
 
-Stufe C - eigene Schritte aufzeichnen (spaeter, Ticket chen-jtb mit chen-6l8,
-  chen-udt, chen-05w, chen-7ek, chen-8oz)
+Stufe C - eigene Schritte aufzeichnen (erledigt 12.11.2026, chen-jtb mit chen-6l8,
+  chen-udt, chen-05w, chen-7ek, chen-8oz; alle zu, Doku in
+  docs/aufzeichnung-stufe-c.md)
   Nicht chens Aktionen, sondern Martins Klicks und Tasten. Dafuer braucht es
   einen Eingabehaken, der Treffer auf Elemente abbildet, dazu einen Filter fuer
   Persoenliches. Erst sinnvoll, wenn Textschreiben entschieden ist.
@@ -493,14 +494,14 @@ Traegt nicht, mit Absicht:
   stehen im Protokoll, kommen aber nicht ins Makro.
 Folge fuer den Nutzer: ein Makro aus dem Protokoll ist eine Folge von
 Zusicherungen und Druecken, kein Film. Was ein Mensch mit der Maus oder der
-Tastatur gemacht hat, ist darin nicht enthalten - dafuer braeuchte es Stufe C,
-und die ist noch nicht entschieden.
+Tastatur gemacht hat, ist darin nicht enthalten - dafuer gibt es seit
+12.11.2026 Stufe C (chen record, docs/aufzeichnung-stufe-c.md).
 
-## Aufzeichnung Stufe C: Umfang und Datenschutz (Entwurf, chen-6l8)
+## Aufzeichnung Stufe C: Umfang und Datenschutz (entschieden und gebaut, chen-6l8)
 
 Stufe C zeichnet eigene Klicks und Tasten auf. Der Eingabehaken ist global im
-Prozess, deshalb entscheidet nicht der Haken, sondern der Filter davor. Entwurf,
-noch nicht entschieden:
+Prozess, deshalb entscheidet nicht der Haken, sondern der Filter davor. So gebaut (der
+Text darunter ist der Entwurf, an den sich der Bau haelt):
 
 Erlaubnisliste statt Weltblick
 - Aufgezeichnet wird nur, was in Fenstern passiert, deren Prozess und Titel auf
@@ -687,14 +688,20 @@ Antworten Martins (11.11.2026, Datei planung/fragen-formatpruefung-2026-11-11.tx
 Damit ist der Vergleich ausdruecklich eine Pruefung zweier Staende zu einem
 gewaehlten Zeitpunkt, kein Waechter, der bei jedem Schritt mitlaeuft.
 
-Empfehlung fuer den naechsten Bau (11.11.2026, noch nicht entschieden)
+Empfehlung fuer den naechsten Bau (11.11.2026)
 1. Bildvergleich in chen: --shot --diff REFERENZ [--crop x,y,w,h] mit dem
    Prototyp scripts/shot-diff.py als Vorlage (Kacheln, Schwelle, ein Satz je
    Region). Die Aufnahme bleibt die einzige Aufgabe von chen; dass das Fenster
    ruhig und richtig gezoomt ist, stellt der Aufrufer her.
+   Gebaut (nachgesehen 13.11.2026): chen shot kennt --diff, --crop und
+   Rueckgabewerte 0 gleich, 1 anders, 2 nicht vergleichbar, 3 Aufnahme
+   gescheitert.
 2. Formatwerte je Absatz als eigener Bericht: Absatzliste mit Schrift, Groesse,
    Fett, Kursiv, Ausrichtung, Einzug und, wenn Word es hergibt, dem Namen der
    Formatvorlage. Das ist die eigentliche Antwort fuer den Umbau auf Vorlagen.
+   Teilweise gebaut (13.11.2026): chen attrs liest Ausrichtung und Einzuege
+   (chen-1v2), aber fuer die Zeile am Cursor oder die Auswahl, nicht als Liste
+   ueber alle Absaetze. Der Bericht ueber alle Absaetze steht noch aus.
 3. Seitenweiser Durchgang als Ablauf, nicht als Werkzeug: Seite oben, Aufnahme,
    eine Seite weiter, Aufnahme - immer mit fester Scrollposition.
 Staerkere Achse bei Word: Formatwerte statt Pixel (Ueberlegung, 11.11.2026)
