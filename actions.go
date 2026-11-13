@@ -277,67 +277,90 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 			wantPid = int32(n)
 		}
 	}
+	header := ""
+	winTitle, winPID := "", int32(0)
+	var walk func(x *wa.IUIAutomationElement, depth int, path string) bool
+	walk = func(x *wa.IUIAutomationElement, depth int, path string) bool {
+		// A branch that is too deep ends, but the search goes on with the
+		// next sibling. Returning false here used to abort the whole level,
+		// and one deep branch (Word's ribbon) hid everything behind it - the
+		// document body was never reached (found 10.11.2026).
+		if depth > maxDepth {
+			return true
+		}
+		if matches != nil {
+			return false
+		}
+		child, err := walker.GetFirstChildElement(x)
+		if err != nil || child == nil {
+			return true
+		}
+		for {
+			nd, _ := cachedNode(child)
+			via := path + "/" + nd.kind
+			if kind == "" || nd.kind == kind {
+				kand := strings.ToLower(strings.TrimSpace(nd.name))
+				if wantID && strings.ToLower(strings.TrimSpace(nd.autoID)) == want {
+					child.AddRef()
+					matches = child
+					pathText = header + " " + via
+					windowTitle, windowPID = winTitle, winPID
+					return false
+				}
+				if !wantID && kand == want {
+					child.AddRef()
+					matches = child
+					pathText = header + " " + via
+					windowTitle, windowPID = winTitle, winPID
+					return false
+				}
+				if kand != "" && strings.Contains(kand, want) && len(similar) < 5 {
+					similar = append(similar, nd.kind+" "+nd.name)
+				}
+			}
+			if !walk(child, depth+1, via) {
+				child.Release()
+				return false
+			}
+			next, err := walker.GetNextSiblingElement(child)
+			child.Release()
+			if err != nil || next == nil {
+				return true
+			}
+			child = next
+		}
+	}
 	scanWindows(root, walker, func(w winRef) bool {
 		if matches != nil {
 			return true
 		}
-		if wantPid >= 0 {
-			if w.node.pid != wantPid {
-				return true
-			}
-		} else if onlyIn != "" && !strings.Contains(strings.ToLower(w.header()), onlyIn) {
+		if wantPid >= 0 && w.node.pid != wantPid {
 			return true
 		}
-		var walk func(x *wa.IUIAutomationElement, depth int, path string) bool
-		walk = func(x *wa.IUIAutomationElement, depth int, path string) bool {
-			// A branch that is too deep ends, but the search goes on with the
-			// next sibling. Returning false here used to abort the whole level,
-			// and one deep branch (Word's ribbon) hid everything behind it - the
-			// document body was never reached (found 10.11.2026).
-			if depth > maxDepth {
-				return true
-			}
-			if matches != nil {
-				return false
-			}
-			child, err := walker.GetFirstChildElement(x)
-			if err != nil || child == nil {
-				return true
-			}
-			for {
-				nd, _ := cachedNode(child)
-				via := path + "/" + nd.kind
-				if kind == "" || nd.kind == kind {
-					kand := strings.ToLower(strings.TrimSpace(nd.name))
-					if wantID && strings.ToLower(strings.TrimSpace(nd.autoID)) == want {
-						child.AddRef()
-						matches = child
-						pathText = w.header() + " " + via
-						windowTitle, windowPID = w.node.name, w.node.pid
-						return false
-					}
-					if !wantID && kand == want {
-						child.AddRef()
-						matches = child
-						pathText = w.header() + " " + via
-						windowTitle, windowPID = w.node.name, w.node.pid
-						return false
-					}
-					if kand != "" && strings.Contains(kand, want) && len(similar) < 5 {
-						similar = append(similar, nd.kind+" "+nd.name)
-					}
-				}
-				if !walk(child, depth+1, via) {
-					child.Release()
-					return false
-				}
-				next, err := walker.GetNextSiblingElement(child)
-				child.Release()
-				if err != nil || next == nil {
+		// header is what the path text is built from: the window, or the
+		// embedded dialog when the search runs inside one.
+		header = w.header()
+		winTitle, winPID = w.node.name, w.node.pid
+		windowMatched := wantPid >= 0 || onlyIn == "" ||
+			strings.Contains(strings.ToLower(header), onlyIn)
+		if !windowMatched {
+			// A dialog embedded in a program window carries a title of its own
+			// while the program window carries the file name: Word's "Drucken"
+			// lives inside "einrueckung.docx - Word". The report collected
+			// those dialogs from the start, act did not, so a button the report
+			// listed came back as "not found" (chen-gn3, measured 13.11.2026).
+			if emb := embeddedDialog(w.elem, walker, 4); emb != nil {
+				nd, _ := cachedNode(emb)
+				embTitle := nd.name
+				if embTitle != "" && strings.Contains(strings.ToLower(embTitle), onlyIn) {
+					header = embTitle + " (" + w.header() + ")"
+					walk(emb, 1, "")
+					emb.Release()
 					return true
 				}
-				child = next
+				emb.Release()
 			}
+			return true
 		}
 		walk(w.elem, 1, "")
 		return true
