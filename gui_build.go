@@ -7,6 +7,7 @@ package main
 // and NVDA reads the same roles it reads in Office or Explorer.
 
 import (
+	"sync"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -52,6 +53,15 @@ type guiState struct {
 	ticks     []tickSpec
 	eventFns  []goja.Callable
 	stopTicks func()
+	stopPump  func()
+
+	// eventQueue holds observer events until the window thread has time for
+	// them. The observer never waits for the window: a slow tick would
+	// otherwise stall the observer and lose events (found 13.11.2026).
+	eventMu      sync.Mutex
+	eventQueue   []observerEvent
+	eventDropped int
+	tickSkips    int
 
 	// snapshot holds the values taken while the window still existed. After
 	// Close() the widgets are disposed and answer empty, so the values have to
@@ -145,7 +155,13 @@ func buildAndRun(state *guiState) error {
 		}
 	}()
 
-	stopEvents, evErr := startEventDisplay(mw, eventLabel, state.deliverEvent)
+	stopEvents, evErr := startEventDisplay(mw, eventLabel, state.enqueueEvent)
+	state.stopPump = state.startEventPump()
+	defer func() {
+		if state.stopPump != nil {
+			state.stopPump()
+		}
+	}()
 	if evErr != nil {
 		fmt.Fprintf(os.Stderr, "observer: %v\n", evErr)
 	}
@@ -161,6 +177,9 @@ func buildAndRun(state *guiState) error {
 		// runs after them would read disposed handles.
 		if state.stopTicks != nil {
 			state.stopTicks()
+		}
+		if state.stopPump != nil {
+			state.stopPump()
 		}
 	})
 
@@ -189,6 +208,17 @@ func (s *guiState) finish() error {
 		values = s.valueMap()
 	}
 	payload := map[string]any{"values": values}
+	// What was lost or left out is part of the answer, never only in a log:
+	// a script or the person reading the result must see it.
+	s.eventMu.Lock()
+	dropped, skips := s.eventDropped, s.tickSkips
+	s.eventMu.Unlock()
+	if dropped > 0 {
+		payload["droppedEvents"] = dropped
+	}
+	if skips > 0 {
+		payload["skippedTicks"] = skips
+	}
 	if s.result != nil && !goja.IsUndefined(s.result) && !goja.IsNull(s.result) {
 		payload["result"] = s.result.Export()
 	}

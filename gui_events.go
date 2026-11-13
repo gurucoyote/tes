@@ -50,13 +50,23 @@ func startEventDisplay(mw *walk.MainWindow, label *walk.Label, deliver func(obse
 	d.stop = obs.stopNow
 
 	go func() {
-		for e := range condense(obs.events(), 300*time.Millisecond, 5*time.Second) {
+		// The old path ran every event through condense, which drops anything
+		// that comes within 300 ms of the last one sent - also events of a
+		// different window. That is a silent loss nobody asked for, and it got
+		// worse while the window was busy (chen-3lf, 13.11.2026). Now only
+		// true repeats are dropped (same kind, window and detail within the
+		// quiet time), and everything else is queued for the window thread.
+		seen := map[string]time.Time{}
+		for e := range obs.events() {
+			key := e.Kind + "|" + e.Window + "|" + e.Detail
+			if t, ok := seen[key]; ok && time.Since(t) < 300*time.Millisecond {
+				seen[key] = time.Now()
+				continue
+			}
+			seen[key] = time.Now()
 			d.add(fmt.Sprintf("%s %s %s", e.Time, e.Kind, e.Window))
 			if deliver != nil {
-				// The label is only half of it: a script that asked with
-				// onEvent gets the event itself, on the window thread.
-				ev := e
-				mw.Synchronize(func() { deliver(ev) })
+				deliver(e)
 			}
 		}
 	}()
