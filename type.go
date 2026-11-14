@@ -182,10 +182,16 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	// A label and its field often share the name (the field is called after its
 	// text). Look for an editable field first, then for anything, and when the
 	// hit turns out to be a label, take the field to its right.
-	elem, header, similar, windowTitle, _ := findElementByNameFull(root, walker, name, 14, onlyIn, "Edit")
-	if elem == nil {
-		elem, header, similar, windowTitle, _ = findElementByNameFull(root, walker, name, 14, onlyIn, "")
+	f := findElementByNameFull(root, walker, name, 14, onlyIn, "Edit")
+	if f.elem == nil {
+		f = findElementByNameFull(root, walker, name, 14, onlyIn, "")
 	}
+	if f.ambiguous() {
+		msg := f.ambiguity("field", name)
+		f.discard()
+		return typeResult{}, fmt.Errorf("%s", msg)
+	}
+	elem, header, similar, windowTitle := f.elem, f.path, f.similar, f.window
 	if elem != nil && valuePatternOf(elem) == 0 {
 		if field, why := editableFieldBeside(elem, walker); field != nil {
 			elem.Release()

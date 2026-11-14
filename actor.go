@@ -36,7 +36,7 @@ type actRequest struct {
 }
 
 // actReply is the answer to one order. Verdict is one of confirmed, refuted,
-// unverifiable, refused, notfound, error. Raised says the target window came
+// unverifiable, refused, notfound, ambiguous, error. Raised says the target window came
 // to the front while the action ran.
 type actReply struct {
 	Num     int    `json:"num"`
@@ -240,7 +240,14 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	if depth <= 0 {
 		depth = 12
 	}
-	elem, path, _, windowTitle, windowPID := findElementByNameFull(root, walker, r.Element, depth, r.Window, kind)
+	f := findElementByNameFull(root, walker, r.Element, depth, r.Window, kind)
+	if f.ambiguous() {
+		f.discard()
+		out.Verdict = "ambiguous"
+		out.Finding = fmt.Sprintf("%q: %d hits, nothing done", r.Element, len(f.hits))
+		return
+	}
+	elem, path, windowTitle, windowPID := f.elem, f.path, f.window, f.pid
 	if elem == nil {
 		out.Verdict = "notfound"
 		out.Finding = "no element " + r.Element

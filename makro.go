@@ -229,7 +229,12 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 				quiet = v.ToBoolean()
 			}
 		}
-		elem, path, similar, windowTitle, windowPID := findElementByNameFull(k.root, k.walker, name, 10, onlyIn, "Button")
+		f := findElementByNameFull(k.root, k.walker, name, 10, onlyIn, "Button")
+		if f.ambiguous() {
+			f.discard()
+			panic(vm.NewGoError(fmt.Errorf("dialogPress: %q is ambiguous, %d hits, nothing pressed", name, len(f.hits))))
+		}
+		elem, path, similar, windowTitle, windowPID := f.elem, f.path, f.similar, f.window, f.pid
 		if elem == nil {
 			note := ""
 			if len(similar) > 0 {

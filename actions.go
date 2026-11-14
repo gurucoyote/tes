@@ -199,20 +199,12 @@ func patternMethodArg(e *wa.IUIAutomationElement, patternID int32, method int, a
 // dialog). Searching for the name again is cheap and needs no handle.
 func elementGone(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name, kind string, maxDepth int, onlyIn string) (bool, string) {
-	el, _, _, _, _ := findElementByNameFull(root, walker, name, maxDepth, onlyIn, kind)
-	if el == nil {
+	f := findElementByNameFull(root, walker, name, maxDepth, onlyIn, kind)
+	if f.elem == nil {
 		return true, "element gone: " + name
 	}
-	el.Release()
+	f.discard()
 	return false, ""
-}
-
-// findElementByName searches for an element with exactly this name. An empty
-// kind means: any kind. If nothing is found, similar names come back as a hint.
-func findElementByName(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	name string, maxDepth int, onlyIn string, kind string) (*wa.IUIAutomationElement, string, []string) {
-	elem, path, similar, _, _ := findElementByNameFull(root, walker, name, maxDepth, onlyIn, kind)
-	return elem, path, similar
 }
 
 // legacyWait bounds how long a caller waits for the legacy layer. A legacy
@@ -249,20 +241,18 @@ func legacyAction(elem *wa.IUIAutomationElement, patternID int32) (bool, error) 
 // site. That tells beforehand whether an action would pull the window to the
 // front - that is disruptive and needs explicit permission.
 func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	name string, maxDepth int, onlyIn string, kind string) (*wa.IUIAutomationElement, string, []string, string, int32) {
+	name string, maxDepth int, onlyIn string, kind string) finding {
 	n := parseNeedle(name)
 	scope := parseWindowScope(onlyIn)
-	var matches *wa.IUIAutomationElement
-	var pathText string
-	var similar []string
-	var windowTitle string
-	var windowPID int32
+	var f finding
 
 	scanWindows(root, walker, func(w winRef) bool {
-		if matches != nil {
-			return true
+		if len(f.hits) >= 2 {
+			return false
 		}
-		hit, ok := scope.resolve(w, walker)
+		// The wide probe costs a walk of every window; it is only worth it
+		// while nothing has been found yet.
+		hit, ok := scope.resolve(w, walker, len(f.hits) == 0)
 		if !ok {
 			return true
 		}
@@ -270,20 +260,27 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 		// next sibling. Returning false there used to abort the whole level,
 		// and one deep branch (Word's ribbon) hid everything behind it - the
 		// document body was never reached (found 10.11.2026).
+		//
+		// The first hit is kept, the walk goes on until a second one is found.
+		// One hit is proof, two are a refusal: chen cannot tell which one was
+		// meant, and neither can the person who reads the names.
 		walkTree(hit.elem, walker, maxDepth, nil, func(child *wa.IUIAutomationElement, nd node, depth int, via string) bool {
 			if kind != "" && nd.kind != kind {
 				return true
 			}
 			if n.exact(nd) {
-				child.AddRef()
-				matches = child
-				pathText = hit.header + " " + via
-				windowTitle, windowPID = w.node.name, w.node.pid
-				return false
+				if f.elem == nil {
+					child.AddRef()
+					f.elem = child
+					f.path = hit.header + " " + via
+					f.window, f.pid = w.node.name, w.node.pid
+				}
+				f.hits = append(f.hits, hit.header+" "+via)
+				return len(f.hits) < 2
 			}
 			kand := strings.ToLower(strings.TrimSpace(nd.name))
-			if kand != "" && strings.Contains(kand, n.text) && len(similar) < 5 {
-				similar = append(similar, nd.kind+" "+nd.name)
+			if kand != "" && strings.Contains(kand, n.text) && len(f.similar) < 5 {
+				f.similar = append(f.similar, nd.kind+" "+nd.name)
 			}
 			return true
 		})
@@ -292,7 +289,7 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 		}
 		return true
 	})
-	return matches, pathText, similar, windowTitle, windowPID
+	return f
 }
 
 // logAction writes one protocol line per action. It is the recording: which
@@ -313,7 +310,15 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 		fmt.Printf("name required, for example: --%s OK\n", word)
 		return
 	}
-	elem, path, similar, windowTitle, windowPID := findElementByNameFull(root, walker, name, maxDepth, onlyIn, kind)
+	f := findElementByNameFull(root, walker, name, maxDepth, onlyIn, kind)
+	if f.ambiguous() {
+		fmt.Print(f.ambiguity(word, name))
+		logAction(word, name, f.window, f.pid, "", "-", "refused",
+			fmt.Sprintf("ambiguous: %d hits", len(f.hits)))
+		f.discard()
+		os.Exit(3)
+	}
+	elem, path, similar, windowTitle, windowPID := f.elem, f.path, f.similar, f.window, f.pid
 	if elem == nil {
 		if onlyIn != "" {
 			fmt.Printf("no %s %q in windows containing %q.\n", word, name, onlyIn)
@@ -526,7 +531,13 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 // without acting. Output in English like the rest of the policy.
 func modeCheck(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, maxDepth int, onlyIn string, yes bool) {
-	elem, path, _, windowTitle, windowPID := findElementByNameFull(root, walker, name, maxDepth, onlyIn, "")
+	f := findElementByNameFull(root, walker, name, maxDepth, onlyIn, "")
+	if f.ambiguous() {
+		fmt.Print(f.ambiguity("element", name))
+		f.discard()
+		os.Exit(3)
+	}
+	elem, path, windowTitle, windowPID := f.elem, f.path, f.window, f.pid
 	if elem == nil {
 		fmt.Printf("not found: %q\n", name)
 		os.Exit(1)
@@ -589,16 +600,22 @@ var patternTable = []struct {
 // modePatterns names the patterns that an element offers.
 func modePatterns(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, maxDepth int, onlyIn string) {
-	elem, path, similar := findElementByName(root, walker, name, maxDepth, onlyIn, "")
+	f := findElementByNameFull(root, walker, name, maxDepth, onlyIn, "")
+	if f.ambiguous() {
+		fmt.Print(f.ambiguity("element", name))
+		f.discard()
+		os.Exit(3)
+	}
+	elem := f.elem
 	if elem == nil {
 		fmt.Printf("no element %q found.\n", name)
-		for _, a := range similar {
+		for _, a := range f.similar {
 			fmt.Printf("  similar: %q\n", a)
 		}
 		return
 	}
 	nd, _ := cachedNode(elem)
-	fmt.Printf("element: %s %q\n  at: %s\n", nd.kind, nd.name, path)
+	fmt.Printf("element: %s %q\n  at: %s\n", nd.kind, nd.name, f.path)
 	fmt.Println("patterns:")
 	for _, m := range patternTable {
 		p, _ := currentPattern(elem, wa.PATTERNID(m.ID))

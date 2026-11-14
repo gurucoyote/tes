@@ -43,7 +43,12 @@ type scopeHit struct {
 // carries a title of its own while the window carries the file name, so a
 // button the report listed came back as "not found" from act (chen-gn3,
 // measured 13.11.2026).
-func (s windowScope) resolve(w winRef, walker *wa.IUIAutomationTreeWalker) (scopeHit, bool) {
+//
+// deep skips that branch. It costs a four-level walk of every window, and it
+// is a widening of what counts as this window: once a hit is already in hand,
+// widening every remaining window buys nothing and made a press on a unique
+// name twice as slow (measured 14.11.2026: 1.8 s to 3.6 s).
+func (s windowScope) resolve(w winRef, walker *wa.IUIAutomationTreeWalker, deep bool) (scopeHit, bool) {
 	if s.pid >= 0 {
 		if w.node.pid != s.pid {
 			return scopeHit{}, false
@@ -55,6 +60,9 @@ func (s windowScope) resolve(w winRef, walker *wa.IUIAutomationTreeWalker) (scop
 	}
 	if strings.Contains(strings.ToLower(w.header()), s.titlePart) {
 		return scopeHit{elem: w.elem, header: w.header()}, true
+	}
+	if !deep {
+		return scopeHit{}, false
 	}
 	if emb := embeddedDialog(w.elem, walker, 4); emb != nil {
 		nd, _ := cachedNode(emb)

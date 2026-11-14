@@ -360,7 +360,7 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		if pick > 0 && w.index != pick {
 			return true
 		}
-		hit, ok := scope.resolve(w, walker)
+		hit, ok := scope.resolve(w, walker, true)
 		if !ok {
 			return true
 		}
