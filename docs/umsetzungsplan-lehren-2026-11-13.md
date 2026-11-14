@@ -98,6 +98,19 @@ Bauform:
   chen ist ein Prozess pro Vorgang; es braucht kein Singleton, nur eine
   Variable, die man herumreicht.
 
+  So gebaut am 14.11.2026, mit einer Abweichung: das session-struct gibt es
+  nicht. Die drei globalen Zähler (nodes, kAbsent, kUnknown) sind einfach weg,
+  weil sie niemandem gehörten. printTree führt seinen Knotenzähler selbst,
+  dumpText gibt seine drei Zahlen an den Aufrufer zurück. Den cache-Request in
+  cachedNode lasse ich als Paketvariable stehen, und zwar mit Absicht: er ist
+  eine unveränderliche COM-Ressource, die einmal beim Start gebaut wird, kein
+  Zustand. Ihn durch dreißig Aufrufstellen zu reichen wäre Aufwand ohne Gewinn.
+
+  Stand der Prüfung: 14 Aufnahmen von Hakenprobe und Zwillinge Zeile für Zeile
+  gleich, dazu 29 Aufnahmen an sieben Probe-Fenstern (Auswahl, Baum, Menü,
+  Vorgabe, Fokus, Zwillinge, Haken) gegen ein aus HEAD gebautes Binary,
+  inklusive Knotenzahlen. Ticket chen-4xh.
+
   Diese Phase ändert kein Verhalten. Das ist ihr einziger Zweck, und die
   Prüfung ist entsprechend streng.
 
