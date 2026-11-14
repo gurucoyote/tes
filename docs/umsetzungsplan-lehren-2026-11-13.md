@@ -171,6 +171,47 @@ Gate:
   wechselt.
   Fensterliste und Bericht: Zahl aus der Messung im Plan nachgetragen.
 
+Stand 14.11.2026: gebaut und geprüft.
+
+  predicate.go trägt jetzt den Treffer als eigenen Typ (finding) mit den Pfaden
+  der ersten zwei Treffer. findElementByNameFull zählt mit Grenze 2 und gibt
+  den Fund zurück, statt ihn zu verstecken. Verweigert wird an einer Stelle je
+  Befehl: press, toggle, select, expand, collapse, close, check, patterns,
+  check-Befehl, type und der Macro-Schritt dialogPress. Der Makro-Schritt und
+  der Actor werfen beziehungsweise melden, statt den Prozess zu beenden; der
+  Actor hat dafür ein neues Urteil "ambiguous".
+  Ein struct elementId braucht es nicht: needle und die Artprüfung sind das
+  Prädikat, und sie liegen seit Phase 1 an einer Stelle.
+
+  Die Verweigerung lautet, mit beiden Pfaden:
+    refused: press "OK" is ambiguous, 2 hits, nothing done.
+      at: [10] Window  Zwillinge  ... /Group/Button
+      at: [10] Window  Zwillinge  ... /Button
+  Rückgabewert 3, act-Zeile result=refused finding="ambiguous: 2 hits".
+
+  Gate erfüllt: Zwillinge verweigert, Zähler A=0 B=0 C=0 unverändert;
+  Eindeutig, Zählen und toggle gehen durch; id:Body greift weiter.
+
+  Ein Fehler beim ersten Wurf, gefunden durch die Messung und behoben: nach dem
+  ersten Treffer prüfte die Suche jedes weitere Fenster auf eingebettete
+  Dialoge, und das ist der teure Teil. Jetzt wird dieser weite Blick nur noch
+  gemacht, solange nichts gefunden ist (scope.resolve mit deep). Der weite Blick
+  erweitert, was als dieses Fenster gilt; ist der Fund schon in der Hand,
+  erweitert man nichts mehr.
+
+  Messung, im Wechsel vor und nach, sieben Läufe je Seite, damit Last auf der
+  Maschine beide gleich trifft:
+    eindeutiger Knopf: vorher min 3643 ms, nachher min 3132 ms
+    zwei Treffer:      vorher min 3242 ms, nachher min 1439 ms
+  Der eindeutige Fall kostet also nichts, der doppelte wird schneller, weil die
+  Suche beim zweiten Treffer aufhört.
+
+  Nebenbefund, noch nicht behoben: die absoluten Zeiten sind hoch, weil die
+  Suche die Fenster in Indexreihenfolge abarbeitet und vor dem Zielfenster jeden
+  fremden Fenster auf eingebettete Dialoge absucht. Mit --in wäre es billig,
+  die Fenster nach Titelübereinstimmung zu ordnen. Eigenes Ticket, nicht Teil
+  dieser Phase.
+
 ## Phase 3 — Urteil als eigener Typ, Rückgabewerte neu
 
 Ziel: Zwei Fragen getrennt beantworten. Angekommen? Geprüft?
