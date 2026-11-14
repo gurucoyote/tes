@@ -60,10 +60,7 @@ func (n node) line() string {
 }
 
 var (
-	cache    *wa.IUIAutomationCacheRequest
-	nodes    int
-	kAbsent  int
-	kUnknown int
+	cache *wa.IUIAutomationCacheRequest
 )
 
 // cachedNode fetches a node with all properties in one call.

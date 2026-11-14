@@ -258,52 +258,6 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 	var windowTitle string
 	var windowPID int32
 
-	header := ""
-	winTitle, winPID := "", int32(0)
-	var walk func(x *wa.IUIAutomationElement, depth int, path string) bool
-	walk = func(x *wa.IUIAutomationElement, depth int, path string) bool {
-		// A branch that is too deep ends, but the search goes on with the
-		// next sibling. Returning false here used to abort the whole level,
-		// and one deep branch (Word's ribbon) hid everything behind it - the
-		// document body was never reached (found 10.11.2026).
-		if depth > maxDepth {
-			return true
-		}
-		if matches != nil {
-			return false
-		}
-		child, err := walker.GetFirstChildElement(x)
-		if err != nil || child == nil {
-			return true
-		}
-		for {
-			nd, _ := cachedNode(child)
-			via := path + "/" + nd.kind
-			if kind == "" || nd.kind == kind {
-				kand := strings.ToLower(strings.TrimSpace(nd.name))
-				if n.exact(nd) {
-					child.AddRef()
-					matches = child
-					pathText = header + " " + via
-					windowTitle, windowPID = winTitle, winPID
-					return false
-				}
-				if kand != "" && strings.Contains(kand, n.text) && len(similar) < 5 {
-					similar = append(similar, nd.kind+" "+nd.name)
-				}
-			}
-			if !walk(child, depth+1, via) {
-				child.Release()
-				return false
-			}
-			next, err := walker.GetNextSiblingElement(child)
-			child.Release()
-			if err != nil || next == nil {
-				return true
-			}
-			child = next
-		}
-	}
 	scanWindows(root, walker, func(w winRef) bool {
 		if matches != nil {
 			return true
@@ -312,9 +266,27 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 		if !ok {
 			return true
 		}
-		header = hit.header
-		winTitle, winPID = w.node.name, w.node.pid
-		walk(hit.elem, 1, "")
+		// A branch that is too deep ends, but the search goes on with the
+		// next sibling. Returning false there used to abort the whole level,
+		// and one deep branch (Word's ribbon) hid everything behind it - the
+		// document body was never reached (found 10.11.2026).
+		walkTree(hit.elem, walker, maxDepth, nil, func(child *wa.IUIAutomationElement, nd node, depth int, via string) bool {
+			if kind != "" && nd.kind != kind {
+				return true
+			}
+			if n.exact(nd) {
+				child.AddRef()
+				matches = child
+				pathText = hit.header + " " + via
+				windowTitle, windowPID = w.node.name, w.node.pid
+				return false
+			}
+			kand := strings.ToLower(strings.TrimSpace(nd.name))
+			if kand != "" && strings.Contains(kand, n.text) && len(similar) < 5 {
+				similar = append(similar, nd.kind+" "+nd.name)
+			}
+			return true
+		})
 		if hit.borrowed {
 			hit.elem.Release()
 		}

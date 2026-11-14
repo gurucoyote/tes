@@ -132,7 +132,7 @@ func textOfElement(e *wa.IUIAutomationElement) (string, textPatternState, int32)
 
 // dumpText walks the tree and prints the text for every node with a
 // TextPattern. Aborted at the time limit, with an honest marker.
-func dumpText(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, maxDepth int, deadline func() bool) {
+func dumpText(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, maxDepth int, deadline func() bool) (known, absent, unknown int) {
 	var walk func(e *wa.IUIAutomationElement, depth int) bool
 	walk = func(e *wa.IUIAutomationElement, depth int) bool {
 		if depth > maxDepth || deadline() {
@@ -147,19 +147,19 @@ func dumpText(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 			txt, state, code := textOfElement(child)
 			switch state {
 			case textKnown:
-				nodes++
+				known++
 				fmt.Printf("%s%s\n", indent(depth), nd.line())
 				fmt.Printf("%sTextPattern: %d characters, HRESULT 0x%08x\n", indent(depth+1), len(txt), uint32(code))
 				for _, line := range splitLines(txt, 60) {
 					fmt.Printf("%s| %s\n", indent(depth+1), line)
 				}
 			case textAbsent:
-				kAbsent++
+				absent++
 				if enc := encodingNote(child); enc != "" {
 					fmt.Printf("%s%s  [no TextPattern, HRESULT 0x%08x]%s\n", indent(depth), nd.line(), uint32(code), enc)
 				}
 			case textUnknown:
-				kUnknown++
+				unknown++
 				fmt.Printf("%s%s  [TextPattern query FAILED, HRESULT 0x%08x - Unknown, not Absent]\n", indent(depth), nd.line(), uint32(code))
 			}
 			if !walk(child, depth+1) {
@@ -175,7 +175,7 @@ func dumpText(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 		}
 	}
 	walk(target, 1)
-	fmt.Printf("\ntextPattern: %d nodes with text (known), %d without the pattern (absent), %d query failed (unknown)\n", nodes, kAbsent, kUnknown)
+	return known, absent, unknown
 }
 
 func indent(n int) string {

@@ -71,11 +71,12 @@ always end with a newline.`,
 				fmt.Printf("window: %s\n\n", tn.line())
 			}
 			deadline := time.Now().Add(time.Duration(seconds) * time.Second)
-			dumpText(target, uiaWalker, depth, func() bool { return time.Now().After(deadline) })
+			known, absent, unknown := dumpText(target, uiaWalker, depth, func() bool { return time.Now().After(deadline) })
+			fmt.Printf("\ntextPattern: %d nodes with text (known), %d without the pattern (absent), %d query failed (unknown)\n", known, absent, unknown)
 			if time.Now().After(deadline) {
 				fmt.Printf("\ntime limit %ds reached, tree incomplete\n", seconds)
 			}
-			fmt.Printf("\n%d nodes, max depth %d\n", nodes, depth)
+			fmt.Printf("\n%d nodes, max depth %d\n", known, depth)
 			return nil
 		},
 	}
@@ -134,6 +135,7 @@ func runRead(args []string) error {
 // must not be released twice.
 func printTree(target *wa.IUIAutomationElement, maxDepth, seconds int, deadline time.Time) {
 	truncated := ""
+	nodes := 0
 	var walk func(e *wa.IUIAutomationElement, depth int)
 	walk = func(e *wa.IUIAutomationElement, depth int) {
 		if depth > maxDepth || truncated != "" {

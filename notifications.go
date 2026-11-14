@@ -268,54 +268,27 @@ func looksLikeContentDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomation
 func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int) *wa.IUIAutomationElement {
 	var matches *wa.IUIAutomationElement
-	var walk func(x *wa.IUIAutomationElement, depth int) bool
-	walk = func(x *wa.IUIAutomationElement, depth int) bool {
-		// Too deep ends this branch only; siblings are still searched.
-		if depth > maxDepth {
-			return true
-		}
-		if matches != nil {
+	walkTree(e, walker, maxDepth, nil, func(child *wa.IUIAutomationElement, nd node, depth int, via string) bool {
+		// Word and Excel draw their classic dialogs (Seite einrichten,
+		// Schriftart, Zellen formatieren) as child windows of class
+		// bosa_sdm_*, not as top-level dialogs and not as NUIDialog. Without
+		// this, the report said "no dialog open" while Page Setup was there
+		// (measured 10.11.2026).
+		if nd.class == "NUIDialog" || nd.class == "NetUINetUIDialog" ||
+			strings.HasPrefix(nd.class, "bosa_sdm") {
+			child.AddRef()
+			matches = child
 			return false
 		}
-		child, err := walker.GetFirstChildElement(x)
-		if err != nil || child == nil {
-			return true
+		// WinUI content dialogs: the container class alone is not enough
+		// (tooltips and flyouts use Popup too), so the content decides.
+		if xamlDialogHost(nd.class) && looksLikeContentDialog(child, walker, 4) {
+			child.AddRef()
+			matches = child
+			return false
 		}
-		for {
-			nd, _ := cachedNode(child)
-			// Word and Excel draw their classic dialogs (Seite einrichten,
-			// Schriftart, Zellen formatieren) as child windows of class
-			// bosa_sdm_*, not as top-level dialogs and not as NUIDialog. Without
-			// this, the report said "no dialog open" while Page Setup was there
-			// (measured 10.11.2026).
-			if nd.class == "NUIDialog" || nd.class == "NetUINetUIDialog" ||
-				strings.HasPrefix(nd.class, "bosa_sdm") {
-				child.AddRef()
-				matches = child
-				child.Release()
-				return false
-			}
-			// WinUI content dialogs: the container class alone is not enough
-			// (tooltips and flyouts use Popup too), so the content decides.
-			if xamlDialogHost(nd.class) && looksLikeContentDialog(child, walker, 4) {
-				child.AddRef()
-				matches = child
-				child.Release()
-				return false
-			}
-			if !walk(child, depth+1) {
-				child.Release()
-				return false
-			}
-			next, err := walker.GetNextSiblingElement(child)
-			child.Release()
-			if err != nil || next == nil {
-				return true
-			}
-			child = next
-		}
-	}
-	walk(e, 1)
+		return true
+	})
 	return matches
 }
 
@@ -391,35 +364,15 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		if !ok {
 			return true
 		}
-		var walk func(x *wa.IUIAutomationElement, depth int, path string) bool
-		walk = func(x *wa.IUIAutomationElement, depth int, path string) bool {
-			if depth > maxDepth || time.Now().After(deadline) || matches >= 50 {
-				return false
+		walkTree(hit.elem, walker, maxDepth, func() bool {
+			return time.Now().After(deadline) || matches >= 50
+		}, func(child *wa.IUIAutomationElement, nd node, depth int, via string) bool {
+			if n.contains(nd) {
+				matches++
+				fmt.Printf("%s\n    at: %s\n    element: %s\n", hit.header, via, nd.line())
 			}
-			child, err := walker.GetFirstChildElement(x)
-			if err != nil || child == nil {
-				return true
-			}
-			for {
-				nd, _ := cachedNode(child)
-				current := path + "/" + nd.kind
-				if n.contains(nd) {
-					matches++
-					fmt.Printf("%s\n    at: %s\n    element: %s\n", hit.header, current, nd.line())
-				}
-				if !walk(child, depth+1, current) {
-					child.Release()
-					return false
-				}
-				next, err := walker.GetNextSiblingElement(child)
-				child.Release()
-				if err != nil || next == nil {
-					return true
-				}
-				child = next
-			}
-		}
-		walk(hit.elem, 1, "")
+			return matches < 50
+		})
 		if hit.borrowed {
 			hit.elem.Release()
 		}

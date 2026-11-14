@@ -53,45 +53,23 @@ func findTextKind(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	maxDepth int) *wa.IUIAutomationElement {
 	var matches *wa.IUIAutomationElement
 	bestLen := -1
-	var walk func(x *wa.IUIAutomationElement, depth int) bool
-	walk = func(x *wa.IUIAutomationElement, depth int) bool {
-		// Too deep ends this branch only; the search continues with the next
-		// sibling (see findElementByNameFull, fixed 10.11.2026).
-		if depth > maxDepth {
-			return true
-		}
-		child, err := walker.GetFirstChildElement(x)
-		if err != nil || child == nil {
-			return true
-		}
-		for {
-			// Not the first hit wins, but the biggest: Word's window exposes
-			// text in the ribbon search box while the document body carries the
-			// text that was marked. Taking the first hit gave an empty range
-			// (measured 11.11.2026).
-			if t, state, _ := textOfElement(child); state == textKnown {
-				if len(t) > bestLen {
-					if matches != nil {
-						matches.Release()
-					}
-					child.AddRef()
-					matches = child
-					bestLen = len(t)
+	walkTree(e, walker, maxDepth, nil, func(child *wa.IUIAutomationElement, nd node, depth int, via string) bool {
+		// Not the first hit wins, but the biggest: Word's window exposes
+		// text in the ribbon search box while the document body carries the
+		// text that was marked. Taking the first hit gave an empty range
+		// (measured 11.11.2026).
+		if t, state, _ := textOfElement(child); state == textKnown {
+			if len(t) > bestLen {
+				if matches != nil {
+					matches.Release()
 				}
+				child.AddRef()
+				matches = child
+				bestLen = len(t)
 			}
-			if !walk(child, depth+1) {
-				child.Release()
-				return false
-			}
-			next, err := walker.GetNextSiblingElement(child)
-			child.Release()
-			if err != nil || next == nil {
-				return true
-			}
-			child = next
 		}
-	}
-	walk(e, 1)
+		return true
+	})
 	return matches
 }
 
