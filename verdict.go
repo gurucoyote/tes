@@ -2,6 +2,8 @@
 
 package main
 
+import "encoding/json"
+
 // The verdict answers two questions separately. chen used to answer both with
 // one bool: "confirmed" or "not confirmed". That mixes up "the call never
 // reached the target" with "the call ran but nothing showed", and it made a
@@ -39,6 +41,12 @@ func (v verdict) String() string {
 		return "delivered, unobserved"
 	}
 	return "unknown"
+}
+
+// MarshalJSON writes the verdict as its readable name, so a JSON reader sees
+// "delivered, unverified" and not the number.
+func (v verdict) MarshalJSON() ([]byte, error) {
+	return json.Marshal(v.String())
 }
 
 // delivered reports whether the call reached the target. It is the question

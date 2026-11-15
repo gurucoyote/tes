@@ -394,7 +394,9 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 			yes = v.ToBoolean()
 		}
 		res, err := typeChecked(k.root, k.walker, text, field, window, yes, false)
-		if err != nil {
+		// A refusal stops the macro. Text that arrived without a readable
+		// confirmation is handed back instead, so the script can decide.
+		if err != nil && !res.Verdict.delivered() {
 			panic(vm.NewGoError(err))
 		}
 		raw, _ := json.Marshal(res)

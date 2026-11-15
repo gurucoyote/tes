@@ -159,20 +159,29 @@ func editableFieldBeside(label *wa.IUIAutomationElement, walker *wa.IUIAutomatio
 // output names the field, the window and the number of characters.
 func modeType(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	text, name, onlyIn string, yes, dryRun bool) {
-	if _, err := typeChecked(root, walker, text, name, onlyIn, yes, dryRun); err != nil {
+	res, err := typeChecked(root, walker, text, name, onlyIn, yes, dryRun)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
 	}
+	// The exit code follows the verdict, not the presence of an error text:
+	// a refusal delivered nothing (3), text that arrived without a readable
+	// confirmation was delivered (4), only a verified write is 0. A dry run
+	// stays 0 - it was supposed to do nothing.
+	if res.DryRun {
+		return
+	}
+	os.Exit(res.Verdict.exitCode())
 }
 
 // typeResult is what a typing call reports; the typed text itself never appears.
 type typeResult struct {
-	Field     string `json:"field"`
-	Window    string `json:"window"`
-	Chars     int    `json:"chars"`
-	Confirmed bool   `json:"confirmed"`
-	Finding   string `json:"finding"`
-	DryRun    bool   `json:"dryRun,omitempty"`
+	Field     string  `json:"field"`
+	Window    string  `json:"window"`
+	Chars     int     `json:"chars"`
+	Confirmed bool    `json:"confirmed"`
+	Finding   string  `json:"finding"`
+	DryRun    bool    `json:"dryRun,omitempty"`
+	Verdict   verdict `json:"verdict"`
 }
 
 // typeChecked is the core the command line and the macro share: policy, then
@@ -189,7 +198,7 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	if f.ambiguous() {
 		msg := f.ambiguity("field", name)
 		f.discard()
-		return typeResult{}, fmt.Errorf("%s", msg)
+		return typeResult{Verdict: notDelivered}, fmt.Errorf("%s", msg)
 	}
 	elem, header, similar, windowTitle := f.elem, f.path, f.similar, f.window
 	if elem != nil && valuePatternOf(elem) == 0 {
@@ -206,7 +215,7 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		for _, s := range similar {
 			msg += "\n  similar: " + s
 		}
-		return typeResult{}, fmt.Errorf("%s", msg)
+		return typeResult{Verdict: notDelivered}, fmt.Errorf("%s", msg)
 	}
 	defer elem.Release()
 
@@ -224,7 +233,8 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 
 	ok, st, message := permissionType(name, scope, password, hasValue, readOnly, chars, yes)
 	if !ok {
-		return typeResult{}, fmt.Errorf("%s\nat: %s", message, header)
+		return typeResult{Field: name, Window: scope, Chars: chars, Verdict: notDelivered},
+			fmt.Errorf("%s\nat: %s", message, header)
 	}
 
 	fmt.Printf("at: %s\n", header)
@@ -232,6 +242,7 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	if dryRun {
 		res.DryRun = true
 		res.Confirmed = false
+		res.Verdict = notDelivered
 		res.Finding = fmt.Sprintf("would type %d characters (stage %s), not typed", chars, st)
 		fmt.Println("would type", chars, "characters (stage "+st.String()+"), not typed")
 		return res, nil
@@ -239,19 +250,29 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 
 	before, _ := valueRead(pattern)
 	if err := valueSet(pattern, text); err != nil {
+		res.Verdict = notDelivered
 		fmt.Printf("act: type %q window=%q chars=%d stage=%s result=error\n", name, scope, chars, st)
 		return res, fmt.Errorf("typing failed: %w", err)
 	}
 	after, err := valueRead(pattern)
 	switch {
 	case err != nil:
+		// The text was set; whether it arrived cannot be read. That is
+		// delivered and unobserved, not a failure.
+		res.Verdict = deliveredUnverified
 		res.Finding = "value not readable after typing: " + err.Error()
 	case after == text:
+		res.Verdict = deliveredVerified
 		res.Confirmed = true
 		res.Finding = fmt.Sprintf("value now holds the %d characters", chars)
 	case before == after:
+		res.Verdict = deliveredUnverified
 		res.Finding = "value unchanged"
 	default:
+		// The field took something that cannot be compared with what was
+		// typed - the case of a field that masks its content. The characters
+		// are in, the value stays unread, and the log keeps the count only.
+		res.Verdict = deliveredUnobserved
 		res.Finding = fmt.Sprintf("value changed but does not match what was typed (%d characters in the field)", len([]rune(after)))
 	}
 	result := "not confirmed"
@@ -259,7 +280,7 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		result = "confirmed"
 	}
 	fmt.Printf("check: %s - %s\n", result, res.Finding)
-	fmt.Printf("act: type %q window=%q chars=%d stage=%s result=%s\n", name, scope, chars, st, result)
+	fmt.Printf("act: type %q window=%q chars=%d stage=%s result=%s verdict=%q\n", name, scope, chars, st, result, res.Verdict.String())
 	if !res.Confirmed {
 		return res, fmt.Errorf("typing not confirmed: %s", res.Finding)
 	}
