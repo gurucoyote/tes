@@ -678,7 +678,7 @@ func windowVanished(handle uintptr, title string, root *wa.IUIAutomationElement,
 func pollDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	seen map[string]*dialog, pid int32) {
 	deadline := func() bool { return false }
-	list := collectDialogsOwned(root, walker, 8, deadline, pid)
+	list, _ := collectDialogsOwned(root, walker, 8, deadline, pid)
 	now := map[string]*dialog{}
 	filter := strings.ToLower(strings.TrimSpace(eventFilter))
 	for _, d := range list {

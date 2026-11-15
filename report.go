@@ -574,7 +574,7 @@ func absInt(n int64) int64 {
 
 // collectDialogs finds own and embedded dialogs.
 func collectDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	maxDepth int, deadline func() bool) []*dialog {
+	maxDepth int, deadline func() bool) ([]*dialog, bool) {
 	return collectDialogsOwned(root, walker, maxDepth, deadline, 0)
 }
 
@@ -582,11 +582,16 @@ func collectDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 // is not zero. A watcher bound to one window passes its pid: scanning every
 // top-level window with the embedded-dialog search costs seconds per round and
 // stalls the event stream (measured 12.11.2026).
+// The second return value says whether the scan saw every window before the
+// deadline ended it. A report that stopped early looks the same as a window
+// without dialogs, and that is the lie Phase 4 is about (chen-res).
 func collectDialogsOwned(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	maxDepth int, deadline func() bool, pid int32) []*dialog {
+	maxDepth int, deadline func() bool, pid int32) ([]*dialog, bool) {
 	var out []*dialog
+	complete := true
 	scanWindows(root, walker, func(w winRef) bool {
 		if deadline() {
+			complete = false
 			return false
 		}
 		if pid != 0 && w.node.pid != pid {
@@ -602,16 +607,43 @@ func collectDialogsOwned(root *wa.IUIAutomationElement, walker *wa.IUIAutomation
 		}
 		return true
 	})
-	return out
+	return out, complete
+}
+
+// reportOutput is the JSON form of a report. It used to be a bare list of
+// dialogs. The observation fields say whether the scan saw every window, so a
+// reader can tell "no dialog open" from "stopped before I could look", which is
+// the difference Phase 4 is about (chen-res).
+type reportOutput struct {
+	Complete         bool      `json:"complete"`
+	Truncated        bool      `json:"truncated"`
+	TruncationReason string    `json:"truncation_reason,omitempty"`
+	Elements         int       `json:"elements"`
+	Dialogs          []*dialog `json:"dialogs"`
+}
+
+// reportElements counts what the report describes. It is not the tree node
+// count of walkTree - the report describes dialog contents, not a raw tree - so
+// it is called elements, not nodes.
+func reportElements(list []*dialog) int {
+	n := 0
+	for _, d := range list {
+		n += len(d.Texts) + len(d.Buttons) + len(d.Fields)
+	}
+	return n
 }
 
 // modeReport prints the report. jsonOut true returns JSON for the agent.
 func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, seconds int, jsonOut bool) {
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
-	list := collectDialogs(root, walker, maxDepth, func() bool {
+	list, complete := collectDialogs(root, walker, maxDepth, func() bool {
 		return time.Now().After(deadline)
 	})
+	reason := ""
+	if !complete {
+		reason = fmt.Sprintf("time limit %ds reached", seconds)
+	}
 	if jsonOut {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")
@@ -619,10 +651,25 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 		if list == nil {
 			list = []*dialog{}
 		}
-		enc.Encode(list)
+		out := reportOutput{
+			Complete:  complete,
+			Truncated: !complete,
+			Elements:  reportElements(list),
+			Dialogs:   list,
+		}
+		if !complete {
+			out.TruncationReason = reason
+		}
+		enc.Encode(out)
 		return
 	}
 	if len(list) == 0 {
+		// An empty report from a scan that stopped early says nothing about
+		// the screen.
+		if !complete {
+			fmt.Printf("no dialog seen yet, but the scan was incomplete: %s. Raise --seconds and look again.\n", reason)
+			return
+		}
 		fmt.Println("no dialog open.")
 		return
 	}
@@ -670,6 +717,11 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 		}
 		fmt.Println()
 	}
+	if !complete {
+		// The list may be missing windows, and a reader must know that
+		// before drawing conclusions from what is not in it (chen-res).
+		fmt.Printf("incomplete: %s, windows after that point were not scanned\n", reason)
+	}
 }
 
 // modeReportPress reads the open dialogs and presses one button in the same
@@ -679,7 +731,7 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 func modeReportPress(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	target string, maxDepth int, seconds int, yes bool, dryRun bool, jsonOut bool) {
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
-	list := collectDialogs(root, walker, maxDepth, func() bool {
+	list, _ := collectDialogs(root, walker, maxDepth, func() bool {
 		return time.Now().After(deadline)
 	})
 	if len(list) == 0 {

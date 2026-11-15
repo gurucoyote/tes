@@ -202,7 +202,7 @@ func permission(patternID int32, name, targetWindow string, inDialog bool, inFro
 // path text carries the window header, so a dialog title found in it is enough.
 func targetInDialog(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, path string) bool {
 	deadline := time.Now().Add(1500 * time.Millisecond)
-	dialogs := collectDialogs(root, walker, 2, func() bool { return time.Now().After(deadline) })
+	dialogs, _ := collectDialogs(root, walker, 2, func() bool { return time.Now().After(deadline) })
 	for _, d := range dialogs {
 		if d.Title != "" && strings.Contains(path, d.Title) {
 			return true

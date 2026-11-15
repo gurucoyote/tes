@@ -178,7 +178,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 
 	_ = vm.Set("dialogList", func(call goja.FunctionCall) goja.Value {
 		deadline := time.Now().Add(5 * time.Second)
-		dialogs := collectDialogs(k.root, k.walker, 6, func() bool { return time.Now().After(deadline) })
+		dialogs, _ := collectDialogs(k.root, k.walker, 6, func() bool { return time.Now().After(deadline) })
 		raw, _ := json.Marshal(dialogs)
 		var list []interface{}
 		_ = json.Unmarshal(raw, &list)

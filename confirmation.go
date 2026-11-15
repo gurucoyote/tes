@@ -265,7 +265,8 @@ func appearedDialog(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 		}
 	}
 	deadline := time.Now().Add(1500 * time.Millisecond)
-	for _, d := range collectDialogsOwned(root, walker, 2, func() bool { return time.Now().After(deadline) }, pid) {
+	dialogs, _ := collectDialogsOwned(root, walker, 2, func() bool { return time.Now().After(deadline) }, pid)
+	for _, d := range dialogs {
 		if wanted[d.Title] {
 			return d, true
 		}
