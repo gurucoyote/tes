@@ -6,14 +6,14 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "Spaltenprobe"
+$form.Text = "Column probe"
 $form.Width = 700
 $form.Height = 460
 $form.StartPosition = "CenterScreen"
 $form.Font = New-Object System.Drawing.Font("Segoe UI", 11)
 
-$left = @("Links eins", "Links zwei", "Links drei", "Links vier")
-$right = @("Rechts eins", "Rechts zwei", "Rechts drei", "Rechts vier")
+$left = @("Left one", "Left two", "Left three", "Left four")
+$right = @("Right one", "Right two", "Right three", "Right four")
 
 $y = 50
 foreach ($t in $right) {
@@ -38,7 +38,7 @@ foreach ($t in $left) {
 }
 
 $foot = New-Object System.Windows.Forms.Label
-$foot.Text = "Fusszeile ueber beide Spalten"
+$foot.Text = "Footer across both columns"
 $foot.Left = 20
 $foot.Top = 260
 $foot.Width = 560

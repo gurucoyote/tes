@@ -1,11 +1,11 @@
 # Aligned rows: label and field on the same line. That is a table, not two
 # columns, and reading order must go row by row - the counterpart to
-# spaltenprobe.ps1, where the columns are staggered.
+# columnprobe.ps1, where the columns are staggered.
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "Tabellenprobe"
+$form.Text = "Table probe"
 $form.Width = 640
 $form.Height = 320
 $form.StartPosition = "CenterScreen"
@@ -13,8 +13,8 @@ $form.Font = New-Object System.Drawing.Font("Segoe UI", 11)
 
 $rows = @(
     @("Name", "Meier"),
-    @("Ort", "Bremen"),
-    @("Nummer", "4711")
+    @("Town", "Bremen"),
+    @("Number", "4711")
 )
 
 $y = 30

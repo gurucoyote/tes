@@ -84,9 +84,9 @@ public class SplitProbe {
         SendMessageW(list, 0x0030, (IntPtr)DEFAULT_GUI_FONT, IntPtr.Zero);
 
         for (int i = 0; i < 3; i++)
-            SendMessageW(tree, TVM_INSERTITEMW, IntPtr.Zero, "Ordner " + (i + 1));
+            SendMessageW(tree, TVM_INSERTITEMW, IntPtr.Zero, "Folder " + (i + 1));
         SendMessageW(list, LVM_INSERTCOLUMNW, IntPtr.Zero, "Name");
-        SendMessageW(list, LVM_INSERTCOLUMNW, (IntPtr)1, "Groesse");
+        SendMessageW(list, LVM_INSERTCOLUMNW, (IntPtr)1, "Size");
 
         SetTimer(frame, (IntPtr)1, (uint)(seconds * 1000), IntPtr.Zero);
 

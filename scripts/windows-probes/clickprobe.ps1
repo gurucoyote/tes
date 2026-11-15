@@ -1,6 +1,6 @@
-﻿# Klickt den Knopf "Zaehlen" der Hakenprobe ueber die echte Fensterlage (Win32),
-# nicht ueber die Rechteckangabe aus UIA. Gibt Fensterrechteck, Knopfrechteck,
-# Cursorposition und das getroffene Fenster aus.
+﻿# Clicks the "Count" button of the button probe at the real window position
+# (Win32), not at the rectangle reported by UIA. Prints the window rectangle,
+# the button rectangle, the cursor position and the window hit at that point.
 Add-Type -TypeDefinition @"
 using System;
 using System.Text;
@@ -28,37 +28,35 @@ $cb = [Probe+EnumProc]{
   if (-not [Probe]::IsWindowVisible($h)) { return $true }
   $sb = New-Object System.Text.StringBuilder 256
   [void][Probe]::GetWindowTextW($h, $sb, 256)
-  if ($sb.ToString() -eq "Hakenprobe") { $script:found = $h; return $false }
+  if ($sb.ToString() -eq "Button probe") { $script:found = $h; return $false }
   return $true
 }
 [void][Probe]::EnumWindows($cb, [IntPtr]::Zero)
-if ($found -eq [IntPtr]::Zero) { "kein Fenster Hakenprobe"; exit 1 }
+if ($found -eq [IntPtr]::Zero) { "no window 'Button probe'"; exit 1 }
 [void][Probe]::SetForegroundWindow($found)
-# Ueber alles legen: das Terminal ist topmost und deckt die Probe sonst zu
-# (gemessen 23:14: der Treffer an der Knopfposition war das Terminal).
+# Place it above everything: the terminal is topmost and would otherwise cover
+# the probe (measured 23:14: the hit at the button position was the terminal).
 [void][Probe]::SetWindowPos($found, [IntPtr](-1), 0, 0, 0, 0, 0x0001 -bor 0x0002)
 Start-Sleep -Milliseconds 400
 
 $wr = New-Object Probe+RECT
 [void][Probe]::GetWindowRect($found, [ref]$wr)
-"fenster: $($wr.Left),$($wr.Top) bis $($wr.Right),$($wr.Bottom)"
+"window: $($wr.Left),$($wr.Top) to $($wr.Right),$($wr.Bottom)"
 
 $btn = [IntPtr]::Zero
 $cbc = [Probe+EnumProc]{
   param($h, $p)
   $sb = New-Object System.Text.StringBuilder 256
   [void][Probe]::GetWindowTextW($h, $sb, 256)
-  # Umlaute meiden: PowerShell 5.1 liest die Datei ohne BOM als ANSI, dann
-  # kommt "Zaehlen" nie als "Zählen" an. Der Knopf endet auf "hlen".
-  if ($sb.ToString().EndsWith("hlen")) { $script:btn = $h; return $false }
+  if ($sb.ToString() -eq "Count") { $script:btn = $h; return $false }
   return $true
 }
 [void][Probe]::EnumChildWindows($found, $cbc, [IntPtr]::Zero)
-if ($btn -eq [IntPtr]::Zero) { "kein Knopf Zählen"; exit 1 }
+if ($btn -eq [IntPtr]::Zero) { "no button 'Count'"; exit 1 }
 
 $br = New-Object Probe+RECT
 [void][Probe]::GetWindowRect($btn, [ref]$br)
-"knopf: $($br.Left),$($br.Top) bis $($br.Right),$($br.Bottom)"
+"button: $($br.Left),$($br.Top) to $($br.Right),$($br.Bottom)"
 
 $cx = [int](($br.Left + $br.Right) / 2)
 $cy = [int](($br.Top + $br.Bottom) / 2)
@@ -74,9 +72,9 @@ $hit = [Probe]::WindowFromPoint($pt)
 $hitRoot = [Probe]::GetAncestor($hit, 2)
 $hs = New-Object System.Text.StringBuilder 256
 [void][Probe]::GetWindowTextW($hitRoot, $hs, 256)
-"treffer bei $cx,$cy : " + $hs.ToString()
+"hit at $cx,$cy : " + $hs.ToString()
 
 [Probe]::mouse_event(0x0002, 0, 0, 0, 0)
 Start-Sleep -Milliseconds 90
 [Probe]::mouse_event(0x0004, 0, 0, 0, 0)
-"geklickt auf $cx,$cy"
+"clicked at $cx,$cy"

@@ -2,8 +2,8 @@
 # cannot get right. Run, then read: chen32.exe report
 Add-Type -AssemblyName System.Windows.Forms
 [void][System.Windows.Forms.MessageBox]::Show(
-  "Vorgabe ist Nein, nicht Ja.",
-  "Vorgabeprobe",
+  "The default is No, not Yes.",
+  "Default probe",
   [System.Windows.Forms.MessageBoxButtons]::YesNo,
   [System.Windows.Forms.MessageBoxIcon]::Question,
   [System.Windows.Forms.MessageBoxDefaultButton]::Button2)
