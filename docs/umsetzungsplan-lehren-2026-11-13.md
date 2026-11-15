@@ -534,6 +534,40 @@ Gate:
   Die Urteile aus Phase 3 bleiben gleich, die Ausgabe nennt zusätzlich die
   Stufe und unterscheidet "übergangen" von "versucht und gescheitert".
 
+Gebaut am 15.11.2026 (Epic chen-45u, Aufgaben chen-och, chen-4jf, chen-au8).
+
+Wie gebaut:
+
+  rungs.go: type rung {label, gate, run}, type rungResult {verdict, result,
+  stage, finding, stop, code}, runRungs und rungLog. Die Hochstufungsregel steht
+  jetzt einmal in runRungs ("was eine Stufe geliefert hat, macht ein späterer
+  Fehlschlag nicht ungeliefert"), statt in sechs Zweigen.
+
+  handleAction hat zwei Stufen: legacy (nur im Hintergrund, gate prüft die
+  Stufe) und pattern. Die Verzweigung ist weg; die Ausgabetexte jeder Stufe
+  sind geblieben, weil sie das Detail tragen. Geloggt wird die act-Zeile jetzt
+  an einer Stelle, aus dem zurückgegebenen Urteil.
+
+  Eine Zeile schreibt nur, wer etwas sagt, was der Leser nicht schon sieht:
+  "rung legacy: skipped - the stage does not apply", "rung legacy: delivered,
+  effect not seen - going on to the pattern", und ein Fehlschlag. Ein glatter
+  Erfolg bleibt ohne Stufenzeile, weil die check-Zeile und stage= in der
+  act-Zeile es schon sagen; das spart dem Screenreader Zeilen.
+
+Vergleich vor und nach dem Umbau, gleiche Fälle an Tree probe, Ausgaben in
+/root/.hermes/cache/scratch/phase7:
+
+  select ohne --yes     vorher 0 "confirmed ... (legacy layer)", nachher gleich
+  select mit --yes      vorher 4 "not confirmed - state stayed selected",
+                        nachher gleich, zusätzlich die Stufe-übergangen-Zeile
+  press Gibtsnicht      vorher und nachher 5
+  check                 vorher und nachher 0
+  press Schließen ohne  vorher 4 "unverifiable", nachher gleich
+
+Grenze: der Zweig "Muster scheitert, nachdem die Legacy-Stufe geliefert hat"
+(Code 4 mit error) und der Zweig "Stufe disruptive von Anfang an" (skip-Zeile
+für legacy) sind im Umbau erhalten, aber nicht absichtlich erzeugt worden.
+
 ## Phase 8 — Zeitbudget im session-struct
 
 Ziel: Ein Budget als Wert statt drei Konstanten.
