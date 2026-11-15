@@ -258,6 +258,9 @@ Bauform:
     2  Argumente
     3  verweigert, nichts geliefert
     4  geliefert, ungeprüft
+    5  nicht gefunden (entschieden am 15.11.2026, chen-hdh: eigener Code,
+       damit ein Skript "nicht vorhanden" von "vorhanden, aber verweigert"
+       unterscheiden kann)
   Der vierte Wert ist die Neuerung, die ohne die Freiheit nicht ginge. Er lässt
   Makros und Skripte "hat gewirkt" von "weiß ich nicht" unterscheiden, ohne den
   Text zu lesen.
@@ -312,6 +315,11 @@ daneben weggelesen:
 
 Nicht in dieser Phase, eigenes Ticket: ein Name, der gar nicht gefunden wird,
 endet weiter mit 0 (chen-hdh). Das widerspricht der Tabelle oben.
+
+Nachtrag 15.11.2026 (chen-hdh): der Fall hat jetzt den eigenen Code 5.
+handleAction loggt ihn als result="not found" und endet mit 5, modeCheck
+ebenfalls (vorher 1), und der Tippweg unterscheidet ihn ueber ein NotFound-Feld
+(vorher haette er 3 gegeben). 3 bleibt der Verweigerung vorbehalten.
 
 ## Phase 4 — Teilbeobachtung ehrlich melden
 

@@ -348,7 +348,10 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 		for _, a := range similar {
 			fmt.Printf("  similar: %q\n", a)
 		}
-		return
+		// Nothing found is its own outcome, not a success and not a refusal:
+		// the element is not there at all (chen-hdh).
+		logAction(word, name, "", 0, "", "-", notDelivered, "not found", "")
+		os.Exit(exitNotFound)
 	}
 	nd, _ := cachedNode(elem)
 	fmt.Printf("found: %s %q\n  at: %s\n", nd.kind, nd.name, path)
@@ -594,7 +597,7 @@ func modeCheck(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	elem, path, windowTitle, windowPID := f.elem, f.path, f.window, f.pid
 	if elem == nil {
 		fmt.Printf("not found: %q\n", name)
-		os.Exit(1)
+		os.Exit(exitNotFound)
 	}
 	defer elem.Release()
 	nd, _ := cachedNode(elem)

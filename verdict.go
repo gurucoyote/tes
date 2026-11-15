@@ -49,6 +49,14 @@ func (v verdict) MarshalJSON() ([]byte, error) {
 	return json.Marshal(v.String())
 }
 
+// exitNotFound is the process code for "the target is not there at all". It is
+// deliberately not 3: 3 means the target exists and the policy refused it. A
+// script that reads 3 must not repeat, one that reads 5 may wait for the window
+// or hand the name to a person. Decided 15.11.2026 (chen-hdh): the difference is
+// worth its own code, because "absent" and "locked" lead to different next
+// steps.
+const exitNotFound = 5
+
 // delivered reports whether the call reached the target. It is the question
 // the old bool could not answer at all.
 func (v verdict) delivered() bool {

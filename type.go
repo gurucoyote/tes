@@ -163,6 +163,9 @@ func modeType(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 	}
+	if res.NotFound {
+		os.Exit(exitNotFound)
+	}
 	// The exit code follows the verdict, not the presence of an error text:
 	// a refusal delivered nothing (3), text that arrived without a readable
 	// confirmation was delivered (4), only a verified write is 0. A dry run
@@ -182,6 +185,9 @@ type typeResult struct {
 	Finding   string  `json:"finding"`
 	DryRun    bool    `json:"dryRun,omitempty"`
 	Verdict   verdict `json:"verdict"`
+	// NotFound separates "there is no such field here" (exit 5) from a policy
+	// refusal (exit 3): the two need different next steps (chen-hdh).
+	NotFound bool `json:"not_found,omitempty"`
 }
 
 // typeChecked is the core the command line and the macro share: policy, then
@@ -215,7 +221,7 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		for _, s := range similar {
 			msg += "\n  similar: " + s
 		}
-		return typeResult{Verdict: notDelivered}, fmt.Errorf("%s", msg)
+		return typeResult{Verdict: notDelivered, NotFound: true}, fmt.Errorf("%s", msg)
 	}
 	defer elem.Release()
 
