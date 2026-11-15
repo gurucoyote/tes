@@ -448,6 +448,13 @@ Grenze: gemessen an einem Chrome-Fenster mit offener Seite. Edge und Electron
 sind nicht gemessen; sie teilen die Fensterklasse, aber das ist eine Annahme,
 kein Beleg.
 
+Nachtrag 15.11.2026: Edge ist gemessen und verhält sich wie Chrome, Seite ab
+-d 6 erreichbar, Knotenzahl sättigt, Klasse Chrome_WidgetWin_1. Einzelheiten in
+docs/edge-messung-2026-11-15.md. Zwei Grenzen bleiben: Electron ist auf diesem
+Rechner nicht installiert und weiter ungemessen, und ein Edge-Fenster, das noch
+nie im Vordergrund war, liefert den Seiteninhalt gar nicht - chen zeigt dann
+eine leere Seite, ohne es zu sagen.
+
 ## Phase 6 — Leseausgänge sortieren
 
 Ziel: Ein fehlgeschlagener Lesevorgang wird einsortiert, bevor jemand ihn

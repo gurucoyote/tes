@@ -56,7 +56,10 @@ Bericht) und Frage 2 (logische Tiefe für --max-depth).
 
 ## Offene Grenzen
 
-  Edge und Electron teilen die Chromium-Klasse, sind aber nicht gemessen.
+  Edge ist gemessen (docs/edge-messung-2026-11-15.md): Seite erreichbar ab -d 6
+  wie in Chrome, Knotenzahl sättigt. Electron ist nicht installiert und bleibt
+  ungemessen. Neu, Ticket chen-n75: ein nie aktiviertes Edge-Fenster liefert
+  eine leere Seite ohne Hinweis.
   Der Mehrfachfall bei "mehrere Fenster auf einmal verschwunden" ist nicht
   absichtlich erzeugbar.
   Der Zweig "Muster scheitert nach gelieferter Legacy-Stufe" und der Zweig
