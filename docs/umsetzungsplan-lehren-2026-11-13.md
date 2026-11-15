@@ -1,6 +1,8 @@
 # Umsetzungsplan: die Lehren aus agent-desktop in chen
 
 Stand: 13. November 2026. Bezug: docs/agent-desktop-lehren-2026-11-13.md.
+Umsetzung: 15. November 2026 alle acht Phasen gebaut, zwei Nachträge dazu
+(chen-n75, chen-rbz). Die Zuordnung Plan zu Ticket steht im Abschnitt Tickets.
 
 Dieser Plan setzt nur die Lehren um. Er berührt weder das Remote-Protokoll noch
 den Screenreader-Gedanken. Beides steht in eigenen Memos.
@@ -664,16 +666,29 @@ cobra lehnt ein unbekanntes erstes Wort ab, bevor der Befehl läuft. Das bleibt
 so (Schutz vor einem Tippfehler, der sonst als Fenstersuche durchgeht), der tote
 Zweig in root.go ist weg, der Plan sagt jetzt die Wahrheit.
 
-## Vorgeschlagene Tickets
+## Tickets: Stand 15.11.2026
 
-Noch nicht angelegt. Reihenfolge ist die Reihenfolge der Phasen.
+Alle Phasen sind gebaut, alle Tickets sind geschlossen. Die Wahrheit steht im bd,
+nicht hier: bd list --status closed --no-daemon. Hier nur die Zuordnung, damit man
+vom Plan zum Ticket und zurück findet.
 
-  Phase 1  Ein Baumlauf statt vier, session-struct statt Globals
-  Phase 1  twinprobe.ps1 und Probe mit wechselndem Namen (Vorbedingung)
-  Phase 2  Prädikat mit Zählung, Mehrdeutigkeit verweigern
-  Phase 3  Urteil als Typ, Hochstufung, Rückgabewert 4
-  Phase 4  Teilbeobachtung in Text und JSON
-  Phase 5  Web-Hüllen, gated auf Chromium-Abstammung
-  Phase 6  Leseausgänge in vier Fälle
-  Phase 7  handleAction als Stufenfolge
-  Phase 8  Zeitbudget im session-struct
+  Phase 1  chen-4xh (ein Baumlauf, Zaehler statt Globals), chen-zsp (Zwillingsprobe)
+  Phase 2  chen-jyi (Praedikat mit Zaehlung, Mehrdeutigkeit verweigern)
+  Phase 3  chen-j1c (Epic), chen-6j4 (verdict.go), chen-141 (confirmAction),
+           chen-5xy (handleAction), chen-gdu (actlog), chen-svt (type)
+  Phase 4  chen-3ne (Epic), chen-qq5 (Abbruchgrund), chen-aik (find),
+           chen-res (report --json), chen-17a (Gate)
+  Phase 5  chen-b9b (Epic), chen-y58 (webhuellen.go), chen-peo (Tiefen),
+           chen-q2v (Gate Chrome gegen Notepad und WinForms)
+  Phase 6  chen-c86 (Epic), chen-l34 (readoutcome.go), chen-p3x (Einordnung),
+           chen-rjo (Gate)
+  Phase 7  chen-45u (Epic), chen-och (rungs.go), chen-4jf (handleAction),
+           chen-au8 (Gate)
+  Phase 8  chen-ebg (Zeitbudget)
+  danach   chen-n75 (Hinweis bei nicht gebauter Webseite), chen-rbz (ein Befehl
+           mit drei Modi)
+
+Eine Abweichung vom Plan, bewusst: Phase 8 sollte das Zeitbudget in ein
+session-struct legen. Gebaut ist ein eigener Typ budget mit nil als "keine
+Grenze", weil ein Struct den Laufzustand mit dem Budget vermischt haette. Die
+Ausgabe ist an allen Proben Zeile fuer Zeile gleich geblieben.

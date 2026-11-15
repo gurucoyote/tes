@@ -61,10 +61,11 @@ der Zustand schon erreicht ist.
 
 ## Nächstes
 
-Der Umsetzungsplan ist mit Phase 8 abgearbeitet. Offen sind nur die drei
-Grenzen, die keiner Phase zugeordnet sind (siehe unten) und die Liste "Offene
-Fragen" im Plan, vor allem Frage 1 (getrennte Befehle für Baum, Text und
-Bericht) und Frage 2 (logische Tiefe für --max-depth).
+Der Umsetzungsplan ist abgearbeitet: alle acht Phasen plus die Nachträge chen-n75
+und chen-rbz. Alle drei Planfragen sind beantwortet oder warten auf einen Fall:
+Frage 1 und Frage 2 wurden am 15.11.2026 mit chen-rbz entschieden, Frage 3 bleibt
+offen bis ein echter Mehrdeutigkeitsfall auftritt. Kein offenes Ticket im bd,
+Arbeitsbaum sauber.
 
 ## Offene Grenzen
 
@@ -112,3 +113,16 @@ Leere, mit "yolo an" ging es sofort.
   Für einen Vorher-Nachher-Vergleich am selben Programm: git worktree add
   --detach in das Scratch-Verzeichnis, dort aus HEAD bauen; das Original bleibt
   unberührt.
+
+  chen "TITEL" läuft nicht: cobra lehnt ein unbekanntes erstes Wort ab, bevor
+  RunE drankommt. Der Plan hatte die Kurzform jahrelang behauptet, sie war nie in
+  Kraft (gemessen 15.11.2026, chen-rbz). Wer sie wieder will, setzt Args auf
+  cobra.ArbitraryArgs - und verliert die Fehlermeldung bei einem Tippfehler.
+
+  Ein Commit, der seinen eigenen Hash in einer Datei nennt, ist nur per amend zu
+  korrigieren, und das ändert den Hash erneut. Solche Selbstbezüge weglassen.
+
+  Bei zusammengelegten Befehlen die Fehlerfälle mitprüfen: zwei Modi zugleich,
+  --json ohne --dialogs, Fenster bei --dialogs, --pick bei --dialogs. Alle vier
+  geben 2 und nennen den Schalter; ohne diese Prüfung wäre ein Schalter aus dem
+  falschen Modus still ignoriert worden.

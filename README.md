@@ -21,17 +21,17 @@ geprüft.
     ./chen32.exe read --pick 4        # Baum des Fensters Nr. 4
     ./chen32.exe read --pick 4 6 30   # Tiefe 6, 30 s
     ./chen32.exe read "Notepad"       # Baum per Titelteil
-    ./chen32.exe text --pick 4        # Text des Fensters Nr. 4
+    ./chen32.exe read --text --pick 4 # Text des Fensters Nr. 4
     ./chen32.exe watch --pick 2 --interval 5 --rounds 16 --depth 12
     ./chen32.exe notifications        # Dialoge, Tooltips, Toasts, Popups
     ./chen32.exe find "Datei"         # Element mit diesem Namen suchen
     ./chen32.exe excel                # laufende Excel-Mappe: aktive Zelle und Format
     ./chen32.exe press OK             # Knopf mit genau diesem Namen drücken
     ./chen32.exe press OK --dry-run   # nur zeigen, was getroffen würde
-    ./chen32.exe report --press 1     # Dialog 1 aus dem Bericht: Vorgabeknopf drücken
-    ./chen32.exe report --states      # je Knopf den MSAA-Zustand (Diagnose)
+    ./chen32.exe read --dialogs --press 1   # Dialog 1 aus dem Bericht: Vorgabeknopf drücken
+    ./chen32.exe read --dialogs --states    # je Knopf den MSAA-Zustand (Diagnose)
     ./chen32.exe shot --in Word --out '\\wsl.localhost\golang\root\bild.png'
-    ./chen32.exe report --press "Ja"  # Knopf nach Namen, Bericht und Handlung in einem
+    ./chen32.exe read --dialogs --press "Ja" # Knopf nach Namen, Bericht und Handlung in einem
     ./chen32.exe toggle NAME          # Haken oder Umschalter betätigen
     ./chen32.exe select NAME          # Eintrag auswählen
     ./chen32.exe expand NAME          # aufklappen (collapse für zu)
@@ -47,6 +47,12 @@ Argumente, Schalter und Beispiele. ./chen32.exe --help listet alle Befehle.
 Gemeinsame Schalter (--filter, --coords, --reading-order, --sink, --act-log)
 gelten vor jedem Befehl.
 
+Ein Befehl, drei Ansichten (15.11.2026): chen read liest den Baum (--tree, die
+Vorgabe), den Text (--text) oder die Dialoge (--dialogs). Die früheren Befehle
+chen text und chen report gibt es nicht mehr, auch nicht als Alias. Ein Schalter,
+der zu einem anderen Modus gehört, endet mit Rückgabewert 2 und nennt den
+Schalter, statt still etwas anderes zu tun.
+
 Eine Mappe, die aus WSL geöffnet wurde, landet in der geschützten Ansicht -
 dort erreicht chen das Excel-Objekt nicht. Einmal "Bearbeitung aktivieren"
 drücken, dann liest chen normal. compare-sheet übersetzt den Windows-Pfad
@@ -57,8 +63,8 @@ drücken, dann liest chen normal. compare-sheet übersetzt den Windows-Pfad
     ./chen32.exe excel --json         # aktive Zelle als JSON (ohne Bereich)
     ./chen32.exe version              # Fassung (beim Bauen per -ldflags gesetzt)
     ./chen32.exe notifications --sink dialoge.log   # Ausgabe in eine Datei statt auf den Schirm
-    ./chen32.exe report               # offene Dialoge: Text, Knöpfe, Vorgabeknopf
-    ./chen32.exe report --json        # dasselbe als JSON für den Agenten
+    ./chen32.exe read --dialogs       # offene Dialoge: Text, Knöpfe, Vorgabeknopf
+    ./chen32.exe read --dialogs --json # dasselbe als JSON für den Agenten
     ./chen32.exe patterns NAME        # welche Muster ein Element anbietet
     ./chen32.exe default NAME         # Vordergrundaktion der alten Schicht
     ./chen32.exe gui probe.js         # Fenster aus einem Skript bauen (siehe unten)
@@ -88,7 +94,8 @@ Windows "Zugriff verweigert", und eine Kopie nach C: landet mit Rechten 000. Die
 freigeben.
 
 Die Binary läuft aus WSL heraus über die Windows-Interop direkt, ohne Kopie nach /mnt/c.
-Die lesenden Befehle (read, text, attrs, report, excel, word) greifen nicht ein.
+Die lesenden Befehle (read, attrs, formats, excel, word) greifen nicht ein; read
+hat drei Modi: --tree (Vorgabe), --text und --dialogs.
 Die handelnden Befehle (press, toggle, select, type, close, default, act, macro,
 record) tun es, jede unter ihrer Stufe und mit Protokollzeile; keine von ihnen
 holt ein Fenster nach vorn, ohne dass --yes es verlangt.
@@ -277,7 +284,7 @@ Drei Eigenheiten, die man beim Auswerten kennen muss:
 Anlass: das Add-on copyTrim sollte beim Kopieren aus dem Terminal die Leerzeichen am
 Zeilenende entfernen. Der kopierte Text lag noch in einem unbenannten Notepad-Fenster.
 
-    ./chen32.exe text --pick 4 5 20
+    ./chen32.exe read --text --pick 4 5 20
 
 Ergebnis: 5 Zeilen, 0 Zeilen mit Leerzeichen am Ende, Einrückung der Zeile mit dem
 Statusbalken unverändert (zwei führende Leerzeichen). Damit ist der Trim unabhängig
@@ -579,7 +586,7 @@ Der ganze Ablauf sieht dann so aus:
 
 ## Geometrie im Baumdruck: --coords
 
-    ./chen32.exe text --pick 2 --reading-order --coords
+    ./chen32.exe read --text --pick 2 --reading-order --coords
 
 Hängt an jede Zeile Lage und Größe des Elements: [links,oben breitexhoehe].
 Damit lässt sich die Lesereihenfolge gegen die wirkliche Lage prüfen; ohne
@@ -602,7 +609,7 @@ Kombinationsfelder, nicht zum Öffnen von Word-Menüs.
 Jede Aktion schreibt ihre Zeile als Text. Mit --act-log daneben auch als
 JSON-Zeile, eine pro Aktion, angehängt, nie überschrieben:
 
-    ./chen32.exe report --press OK --act-log /root/.hermes/cache/acts.jsonl
+    ./chen32.exe read --dialogs --press OK --act-log /root/.hermes/cache/acts.jsonl
 
 Eine Zeile trägt Zeit, Aktion, Ziel, Fenster, Prozess, Elementpfad, Stufe,
 Ergebnis und Befund. Sie trägt keinen eingetippten Text (nur die Zeichenzahl),
@@ -739,7 +746,7 @@ Anbieter seine Elemente ausgibt. Die Regel:
 Der Baumausdruck folgt standardmäßig weiter der Anbieterreihenfolge; mit
 --reading-order sortiert er die Geschwister nach derselben Regel:
 
-    ./chen32.exe text --pick 10 --reading-order
+    ./chen32.exe read --text --pick 10 --reading-order
 
 Gemessen am 10.11.2026 mit scripts/windows-probes/columnprobe.ps1 (zwei
 versetzte Spalten, rechte zuerst angelegt): Der Anbieter lieferte rechts vor
@@ -788,7 +795,7 @@ Gemessen am 10.11.2026 an einer MessageBox mit Vorgabe "Nein": Nein trägt
 0x100 und wird erkannt, "Ja" trägt es nicht und wird nicht mehr fälschlich
 markiert. Erneut gemessen am 13.11.2026 mit derselben Vorgabe: "Nein [default
 by dialog id]", also über die Nummer des Dialogs - die Namensliste hätte hier
-"Ja" gesagt. --report --press drückt genau diesen Knopf. --states zeigt den
+"Ja" gesagt. chen read --dialogs --press drückt genau diesen Knopf. --states zeigt den
 Zustand jedes Knopfes zur Kontrolle.
 
 ## Ereignisse statt Polling: --events

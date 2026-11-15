@@ -1,5 +1,5 @@
 # A message box whose default button is "No" - the case a name-based guess
-# cannot get right. Run, then read: chen32.exe report
+# cannot get right. Run, then read: chen32.exe read --dialogs
 Add-Type -AssemblyName System.Windows.Forms
 [void][System.Windows.Forms.MessageBox]::Show(
   "The default is No, not Yes.",
