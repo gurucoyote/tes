@@ -295,14 +295,14 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 			return
 		}
 		if err == nil {
-			confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
-			if !confirmed {
+			v, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
+			if v != deliveredVerified {
 				if gone, msg := elementGone(root, walker, nd.name, nd.kind, depth, r.Window); gone {
-					confirmed, finding = true, msg
+					v, finding = deliveredVerified, msg
 				}
 			}
 			switch {
-			case confirmed:
+			case v == deliveredVerified:
 				out.Raised = restored || fgBefore != foregroundWindow()
 				out.Verdict, out.Finding = "confirmed", "legacy layer: "+finding
 				return
@@ -334,13 +334,13 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 		out.Verdict, out.Error = "error", err.Error()
 		return
 	}
-	confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
-	if !confirmed {
+	v, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
+	if v != deliveredVerified {
 		if gone, msg := elementGone(root, walker, nd.name, nd.kind, depth, r.Window); gone {
-			confirmed, finding = true, msg
+			v, finding = deliveredVerified, msg
 		}
 	}
-	if confirmed {
+	if v == deliveredVerified {
 		out.Verdict, out.Finding = "confirmed", finding
 		return
 	}

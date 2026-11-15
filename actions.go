@@ -403,13 +403,13 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 			return
 		}
 		if err == nil {
-			confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
-			if !confirmed {
+			v, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
+			if v != deliveredVerified {
 				if gone, msg := elementGone(root, walker, nd.name, nd.kind, maxDepth, onlyIn); gone {
-					confirmed, finding = true, msg
+					v, finding = deliveredVerified, msg
 				}
 			}
-			if confirmed {
+			if v == deliveredVerified {
 				fmt.Printf("raised: %v\n", raisedByLegacy || fgBefore != foregroundWindow())
 				fmt.Println("check: confirmed -", finding, "(legacy layer)")
 				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "confirmed", "via legacy layer: "+finding)
@@ -446,13 +446,13 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 		return
 	}
 	fmt.Printf("raised: %v (foreground was 0x%x, now 0x%x)\n", raisedByPattern || fgBefore != foregroundWindow(), fgBefore, foregroundWindow())
-	confirmed, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
-	if !confirmed {
+	v, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
+	if v != deliveredVerified {
 		if gone, msg := elementGone(root, walker, nd.name, nd.kind, maxDepth, onlyIn); gone {
-			confirmed, finding = true, msg
+			v, finding = deliveredVerified, msg
 		}
 	}
-	if confirmed {
+	if v == deliveredVerified {
 		fmt.Println("check: confirmed -", finding)
 		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "confirmed", finding)
 		return

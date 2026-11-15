@@ -15,9 +15,9 @@ package main
 
 import (
 	"encoding/json"
-	"sort"
 	"fmt"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -260,9 +260,9 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 				return e
 			})
 			if legacyErr == nil {
-				confirmed, finding := confirmAction(k.root, k.walker, elem, UIA_InvokePatternId,
+				v, finding := confirmAction(k.root, k.walker, elem, UIA_InvokePatternId,
 					stateBefore, -1, windowsBefore, titleBefore)
-				if confirmed {
+				if v == deliveredVerified {
 					k.log("act: dialogPress " + strconv.Quote(name) + " result=confirmed via legacy layer finding=" + strconv.Quote(finding))
 					return vm.ToValue(map[string]interface{}{
 						"pressed":   true,
@@ -296,8 +296,9 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		}); err != nil {
 			panic(vm.NewGoError(fmt.Errorf("dialogPress: %w", err)))
 		}
-		confirmed, finding := confirmAction(k.root, k.walker, elem, UIA_InvokePatternId,
+		v, finding := confirmAction(k.root, k.walker, elem, UIA_InvokePatternId,
 			stateBefore, -1, windowsBefore, titleBefore)
+		confirmed := v == deliveredVerified
 		k.log("act: dialogPress " + strconv.Quote(name) + " result=confirmed finding=" + strconv.Quote(finding))
 		// A macro should be able to check the success instead of assuming it:
 		// var r = dialogPress("OK"); assert(r.confirmed, r.finding);

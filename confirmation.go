@@ -151,9 +151,11 @@ func windowSet() (int, string) {
 }
 
 // confirmAction looks whether the action had an effect and describes it.
+// The verdict speaks for the effect only: the call has already gone through,
+// so a missing effect is "delivered, unverified", never "not delivered".
 func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	elem *wa.IUIAutomationElement, patternID int32, stateBefore int, want int,
-	windowsBefore int, titleBefore string) (bool, string) {
+	windowsBefore int, titleBefore string) (verdict, string) {
 
 	deadline := time.Now().Add(confirmationWait)
 	var last string
@@ -170,18 +172,18 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 			// < 0) any change counts. Measured 10.11.2026: Word's split button
 			// flipped twice and the old rule made the directions look swapped.
 			if want >= 0 && stateBefore == want {
-				return true, "already " + stateText(patternID, want)
+				return deliveredVerified, "already " + stateText(patternID, want)
 			}
 			now := patternState(elem, patternID)
 			if now >= 0 && want >= 0 && now == want {
-				return true, fmt.Sprintf("%s -> %s", stateText(patternID, stateBefore), stateText(patternID, now))
+				return deliveredVerified, fmt.Sprintf("%s -> %s", stateText(patternID, stateBefore), stateText(patternID, now))
 			}
 			if now >= 0 && want < 0 && now != stateBefore {
-				return true, fmt.Sprintf("%s -> %s", stateText(patternID, stateBefore), stateText(patternID, now))
+				return deliveredVerified, fmt.Sprintf("%s -> %s", stateText(patternID, stateBefore), stateText(patternID, now))
 			}
 			last = "state stayed " + stateText(patternID, stateBefore)
 			if time.Now().After(deadline) {
-				return false, last
+				return deliveredUnverified, last
 			}
 			time.Sleep(confirmationStep)
 			continue
@@ -199,7 +201,7 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 			// this is the scan failing, never a result (chen-uqz).
 			last = "no window list this time, that is no effect of one action"
 			if time.Now().After(deadline) {
-				return false, last
+				return deliveredUnverified, last
 			}
 			time.Sleep(confirmationStep)
 			continue
@@ -214,29 +216,29 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 				if n := len(strings.Split(gone, "|")); n > 1 {
 					last = fmt.Sprintf("%d windows vanished at once, that is no effect of one action: %s", n, gone)
 					if time.Now().After(deadline) {
-						return false, last
+						return deliveredUnverified, last
 					}
 					time.Sleep(confirmationStep)
 					continue
 				}
-				return true, "window gone: " + gone
+				return deliveredVerified, "window gone: " + gone
 			case added != "":
 				if d, ok := appearedDialog(root, walker, elem, added); ok {
-					return true, fmt.Sprintf("dialog opened: %s (%s)", d.Title, d.ClassName)
+					return deliveredVerified, fmt.Sprintf("dialog opened: %s (%s)", d.Title, d.ClassName)
 				}
 				last = "a window appeared, but no dialog of this program: " + added
 			default:
 				last = "window set changed without a new or vanished title; not counted"
 			}
 			if time.Now().After(deadline) {
-				return false, last
+				return deliveredUnverified, last
 			}
 			time.Sleep(confirmationStep)
 			continue
 		}
 		last = "window set unchanged"
 		if time.Now().After(deadline) {
-			return false, last
+			return deliveredUnverified, last
 		}
 		time.Sleep(confirmationStep)
 	}
