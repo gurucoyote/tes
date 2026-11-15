@@ -64,11 +64,11 @@ Bericht) und Frage 2 (logische Tiefe für --max-depth).
 
 ## Aufräumen am Sitzungsende
 
-Drei Probefenster waren noch offen und konnten nicht geschlossen werden: jeder
-taskkill-Aufruf lief in die Freigabeabfrage und lief ohne Antwort ab. Offen
-waren Tree probe (PID 28116), Button probe (PID 17656) und Focus probe aus
-dialog.ps1 (PID 14208). Beim nächsten Lauf zuerst prüfen, ob sie noch stehen
-(chen windows), dann per taskkill /PID beenden.
+Geprüft und erledigt: die drei Probefenster Tree probe (PID 28116), Button probe
+(PID 17656) und Focus probe aus dialog.ps1 (PID 14208) sind am 15.11.2026 um
+19:26 per taskkill /PID beendet, danach standen elf Fenster und keine Probe.
+taskkill braucht die Freigabe; die Abfrage lief beim ersten Versuch zweimal ins
+Leere, mit "yolo an" ging es sofort.
 
 ## Fallen, die Zeit gekostet haben
 
