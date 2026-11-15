@@ -409,6 +409,45 @@ Gate:
   Gegenprobe Notepad und WinForms: Knotenzahl unverändert. Ohne diese
   Gegenprobe richtet die Regel Schaden an.
 
+Gebaut am 15.11.2026 (Epic chen-b9b, Aufgaben chen-y58, chen-peo, chen-q2v).
+
+Bauform, wie gebaut:
+
+  webhuellen.go: classIsChromium kennt Chrome_WidgetWin_* und
+  Chrome_RenderWidgetHostHWND; isEmptyWebShell ist wahr bei Group, Custom oder
+  Pane ohne Namen und ohne autoID. Die Abstammung wird einmal am Wurzelknoten
+  gelesen (die Fensterklasse des Ziels), nicht pro Knoten.
+
+  walkTree und printTree fuehren jetzt zwei Tiefen: depth (logisch, das ist was
+  --depth meint) und rawDepth (rohe Sicherheitsgrenze rawCap = maxDepth + 16,
+  damit eine Huelle, die sich selbst enthaelt, den Lauf nicht aufhaengt). Eine
+  leere Huelle im Chromium-Fall erhoeht die logische Tiefe nicht, zaehlt nicht
+  als Knoten und rueckt die Ausgabe nicht ein.
+
+  Die Regel steht in beiden Laeufen, weil printTree seinen eigenen Lauf hat
+  (Phase 4 hat ihm treeRun gegeben, aber nicht walkTree). Das ist die eine
+  verbliebene Doppelung im Baumlauf.
+
+Gemessen am 15.11.2026, je Fenster ein Lauf, -s 30:
+
+  Chrome "(20+) Messenger | Facebook", -d 8    vorher 72 Knoten, nachher 141
+  Chrome, -d 20                                vorher 207 Knoten und
+                                               "incomplete: depth limit 20",
+                                               nachher 186 Knoten und komplett
+  Notepad "todos M.txt", -d 8                  vorher 68, nachher 68
+  WinForms Baumprobe, -d 8                     vorher 13, nachher 13
+
+  Der Dokumentkoerper ist bei -d 8 jetzt sichtbar: Zeile 144 der Ausgabe ist
+  Document "(20+) Messenger | Facebook" [id=RootWebArea]. Vorher endete der
+  Lauf bei -d 8 oberhalb der Seite.
+
+  Auffaellig: bei -d 20 sinkt die Knotenzahl von 207 auf 186, weil die Huellen
+  wegfallen; der Lauf ist dafuer jetzt vollstaendig statt abgeschnitten.
+
+Grenze: gemessen an einem Chrome-Fenster mit offener Seite. Edge und Electron
+sind nicht gemessen; sie teilen die Fensterklasse, aber das ist eine Annahme,
+kein Beleg.
+
 ## Phase 6 — Leseausgänge sortieren
 
 Ziel: Ein fehlgeschlagener Lesevorgang wird einsortiert, bevor jemand ihn
