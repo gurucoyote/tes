@@ -273,6 +273,46 @@ Gate:
   passwortprobe: Verweigerung vorher, unverändert.
   Die drei Fälle im JSONL gegengelesen.
 
+Gebaut am 15.11.2026 (Epic chen-j1c, Aufgaben chen-6j4, chen-141, chen-5xy,
+chen-gdu, chen-svt, Probe chen-ygb).
+
+Abweichungen vom Entwurf, alle beim Bauen entschieden:
+
+  verdict.go bekam ausser den vier Werten noch String, MarshalJSON (lesbarer
+  Name statt Zahl), exitCode, delivered und retrySafe. Damit steht die Abbildung
+  an einer Stelle und nicht in jedem Aufrufer.
+
+  confirmAction gibt nur das Urteil zur Wirkung zurueck: der Aufruf ist da schon
+  durch, also ist "keine Wirkung" immer deliveredUnverified, nie notDelivered.
+
+  Die Hochstufungsregel steckt in handleAction in der Variablen deliveredSoFar.
+  Sie wird gesetzt, sobald die Legacy-Stufe ohne Fehler zurueckkommt. Scheitert
+  danach die Muster-Stufe, endet der Lauf mit 4, nicht mit 1.
+
+  Der Weg "Legacy ohne Rueckkehr" (modaler Dialog) meldet 4. Vorher war das 0.
+
+  Tippen (type.go) folgt derselben Tabelle: verweigert 3 (vorher 2),
+  bestaetigt 0, geschrieben aber unveraendert oder nicht lesbar 4,
+  geschrieben und nicht vergleichbar (maskiertes Feld) deliveredUnobserved und 4.
+  Im Makro bricht nur noch notDelivered ab; deliveredUnverified kommt als
+  Ergebnis zurueck, damit das Skript entscheiden kann.
+
+  Die Textzeilen der Ausgabe blieben Wort fuer Wort, zusaetzlich traegt die
+  act-Zeile von type jetzt verdict="...".
+
+Gate, je Fall ein Lauf, Ausgabe und Exitcode aus demselben Aufruf, JSONL
+daneben weggelesen:
+  dialog.ps1, press OK --yes          exit 0, delivered=true  verified=true  retry_safe=false
+  Hakenprobe, press Loeschen          exit 3, delivered=false verified=false retry_safe=true
+  Hakenprobe, press Dialog im Hinter-
+    grund (Legacy haengt im Dialog)   exit 4, delivered=true  verified=false retry_safe=true
+  Hakenprobe, press Dialog im Vorder-
+    grund (Muster-Aufruf scheitert)   exit 1, delivered=false verified=false retry_safe=true
+  passwortprobe, type mit --yes       exit 3, Verweigerungstext unveraendert
+
+Nicht in dieser Phase, eigenes Ticket: ein Name, der gar nicht gefunden wird,
+endet weiter mit 0 (chen-hdh). Das widerspricht der Tabelle oben.
+
 ## Phase 4 — Teilbeobachtung ehrlich melden
 
 Ziel: Ein abgeschnittener Baum sagt es, und zwar an der Stelle.
