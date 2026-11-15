@@ -67,7 +67,9 @@ var (
 func cachedNode(e *wa.IUIAutomationElement) (node, error) {
 	c, err := buildUpdatedCache(e, cache)
 	if err != nil {
-		return node{}, err
+		// The outcome travels with the error, so a walk can tell "gone" from
+		// "did not answer" without reading the text (Phase 6, chen-p3x).
+		return node{}, &outcomeError{outcome: classifyReadError(err), msg: err.Error()}
 	}
 	defer c.Release()
 	name, _ := cachedString(c, c.VTable().Get_CachedName)

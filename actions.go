@@ -421,6 +421,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 			// stays unread, because the modal dialog has not closed yet.
 			fmt.Printf("raised: %v\n", raisedByLegacy)
 			fmt.Println("check: unverifiable - the legacy call did not return within 1500 ms, a modal dialog is holding it. The call was not waited for.")
+			fmt.Println("outcome:", outcomeNoReturn, "-", outcomeNoReturn.explain())
 			logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), deliveredUnverified, "unverifiable", "legacy call still running after 1500 ms")
 			finish(deliveredUnverified)
 		}

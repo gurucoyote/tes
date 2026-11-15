@@ -210,7 +210,8 @@ func printTree(target *wa.IUIAutomationElement, maxDepth, seconds int, deadline 
 				fmt.Printf("%s%s\n", strings.Repeat("  ", logical), line)
 				walk(child, logical, rawDepth+1, via+"/"+nd.kind)
 			} else {
-				fmt.Printf("%s<unreadable: %v>\n", strings.Repeat("  ", depth), err)
+				run.unreadable++
+				fmt.Printf("%s<unreadable: %v> [%s]\n", strings.Repeat("  ", depth), err, classifyReadError(err).explain())
 			}
 		}
 		for _, ch := range children {

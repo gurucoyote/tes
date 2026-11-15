@@ -19,6 +19,10 @@ type walkVisitor func(child *wa.IUIAutomationElement, nd node, depth int, via st
 type walkStats struct {
 	nodes int
 	cut   int
+	// unreadable counts elements whose cache could not be read at all. A tree
+	// with unreadable elements is not complete, and the reader should know
+	// (Phase 6, chen-p3x).
+	unreadable int
 }
 
 // treeRun is the whole result of one printed tree run: how much was seen and,
@@ -26,15 +30,21 @@ type walkStats struct {
 // different answers, and a reader who only sees the summary cannot tell them
 // apart (Phase 4).
 type treeRun struct {
-	nodes    int
-	complete bool
-	reason   string
-	cutAt    string
+	nodes      int
+	unreadable int
+	complete   bool
+	reason     string
+	cutAt      string
 }
 
 // summary is the one line a reader gets after the tree.
 func (r treeRun) summary() string {
 	if r.complete {
+		// A tree that was read to the end but had elements without a cache is
+		// not quite complete either (Phase 6, chen-p3x).
+		if r.unreadable > 0 {
+			return fmt.Sprintf("complete, but %d elements could not be read", r.unreadable)
+		}
 		return ""
 	}
 	where := r.cutAt
@@ -77,7 +87,21 @@ func walkTree(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 			return true
 		}
 		for {
-			nd, _ := cachedNode(child)
+			nd, nerr := cachedNode(child)
+			if nerr != nil {
+				st.unreadable++
+				// A vanished element is not worth a visit: skip it and go on
+				// with the next sibling.
+				if classifyReadError(nerr) == outcomeGone {
+					next, gerr := walker.GetNextSiblingElement(child)
+					child.Release()
+					if gerr != nil || next == nil {
+						return true
+					}
+					child = next
+					continue
+				}
+			}
 			shell := web && isEmptyWebShell(nd)
 			if !shell {
 				st.nodes++

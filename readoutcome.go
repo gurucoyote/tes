@@ -2,7 +2,11 @@
 
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
 
 // readOutcome sorts a failed read into what it means for the caller, before
 // anybody repeats it. Until Phase 6 everything that came back non-zero was
@@ -22,6 +26,10 @@ const (
 	outcomeRetry
 	outcomeGone
 	outcomeTerminal
+	// outcomeNoReturn is not a failure: the call is still running, held by a
+	// modal dialog, and waiting for it would stall the caller. The action was
+	// delivered, its effect is just not observed (Phase 6).
+	outcomeNoReturn
 )
 
 // String is what a reader sees in a log line.
@@ -33,6 +41,8 @@ func (o readOutcome) String() string {
 		return "retry"
 	case outcomeGone:
 		return "gone"
+	case outcomeNoReturn:
+		return "no return"
 	}
 	return "terminal"
 }
@@ -107,8 +117,53 @@ func (o readOutcome) explain() string {
 		return "the call was busy or timed out: repeating is right"
 	case outcomeGone:
 		return "the element is no longer in the tree: look for it again"
+	case outcomeNoReturn:
+		return "the call is held by a modal dialog and was not waited for: not a failure"
 	}
 	return "the failure is final: no repeat"
+}
+
+// classifyReadError sorts a library error, as cachedNode and the tree walks get
+// them. The w32 binding answers with plain text, so the HRESULT is taken from
+// the text when there is one; everything else is terminal, which is the honest
+// default: repeat nothing one cannot classify.
+func classifyReadError(err error) readOutcome {
+	if err == nil {
+		return outcomeTerminal
+	}
+	if oe, ok := err.(*outcomeError); ok {
+		return oe.outcome
+	}
+	if hr, ok := hresultFromText(err.Error()); ok {
+		return classifyHRESULT(hr)
+	}
+	return outcomeTerminal
+}
+
+// hresultFromText finds the first 0x value in a text and reads it as an HRESULT.
+func hresultFromText(s string) (uintptr, bool) {
+	lower := strings.ToLower(s)
+	for i := strings.Index(lower, "0x"); i >= 0; {
+		j := i + 2
+		for j < len(s) && isHexDigit(s[j]) {
+			j++
+		}
+		if j > i+2 {
+			if v, err := strconv.ParseUint(s[i+2:j], 16, 32); err == nil {
+				return uintptr(v), true
+			}
+		}
+		next := strings.Index(lower[j:], "0x")
+		if next < 0 {
+			break
+		}
+		i = j + next
+	}
+	return 0, false
+}
+
+func isHexDigit(b byte) bool {
+	return b >= '0' && b <= '9' || b >= 'a' && b <= 'f' || b >= 'A' && b <= 'F'
 }
 
 // outcomeLine is the log-friendly form: "absent (final, no repeat)".
