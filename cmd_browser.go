@@ -292,7 +292,7 @@ func runBrowser() error {
 		children = append(children, Composite{
 			Layout: HBox{},
 			Children: []Widget{
-				PushButton{Text: "Zurück", OnClicked: func() {
+				PushButton{Text: "Back", OnClicked: func() {
 					if cdp != nil {
 						cdp.eval("history.back()")
 						refreshAddress()
@@ -306,7 +306,7 @@ func runBrowser() error {
 						}
 					}
 				}},
-				PushButton{Text: "Vorwärts", OnClicked: func() {
+				PushButton{Text: "Forward", OnClicked: func() {
 					if cdp != nil {
 						cdp.eval("history.forward()")
 						refreshAddress()
@@ -339,14 +339,14 @@ func runBrowser() error {
 						}
 					},
 				},
-				PushButton{Text: "Öffnen", OnClicked: func() {
+				PushButton{Text: "Open", OnClicked: func() {
 					if address != nil {
 						goTo(address.Text())
 					}
 				}},
 				// Somebody who lost the page puts the focus back into it without
 				// touching the mouse.
-				PushButton{Text: "Seite", OnClicked: func() {
+				PushButton{Text: "Page", OnClicked: func() {
 					if browserFlags.separate {
 						win.SetForegroundWindow(foreign)
 						return

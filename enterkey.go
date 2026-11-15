@@ -61,9 +61,9 @@ func installEnterKey(mw *walk.MainWindow) error {
 }
 
 var (
-	user32Enter          = syscall.NewLazyDLL("user32.dll")
-	procGetFocus         = user32Enter.NewProc("GetFocus")
-	procPostMessageW     = user32Enter.NewProc("PostMessageW")
+	user32Enter      = syscall.NewLazyDLL("user32.dll")
+	procGetFocus     = user32Enter.NewProc("GetFocus")
+	procPostMessageW = user32Enter.NewProc("PostMessageW")
 )
 
 const bmClick = 0x00F5

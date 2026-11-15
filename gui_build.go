@@ -7,10 +7,10 @@ package main
 // and NVDA reads the same roles it reads in Office or Explorer.
 
 import (
-	"sync"
 	"encoding/json"
 	"fmt"
 	"os"
+	"sync"
 
 	"github.com/dop251/goja"
 	"github.com/lxn/walk"
@@ -132,8 +132,8 @@ func buildAndRun(state *guiState) error {
 		Layout:   VBox{},
 		Children: children,
 	}
-	// Menue, Werkzeugleiste, Statusbarbereiche (chen-2vo, chen-lo5). Alles
-	// echte Win32-Elemente, damit NVDA sie im Baum findet.
+	// Menu, toolbar, status bar sections (chen-2vo, chen-lo5). All of them
+	// real Win32 elements, so NVDA finds them in the tree.
 	ui.MenuItems = b.menuItems(state.root.menu)
 	if len(state.root.toolbar) > 0 {
 		ui.ToolBar = ToolBar{Items: b.toolbarItems(state.root.toolbar)}
@@ -147,7 +147,7 @@ func buildAndRun(state *guiState) error {
 	}
 	state.mw = mw
 
-	// Das Tray-Symbol haengt am Fenster und verschwindet mit ihm.
+	// The tray icon belongs to the window and disappears with it.
 	tray, trayErr := startTray(mw, state.root.tray, b.runAction)
 	if trayErr != nil {
 		fmt.Fprintf(os.Stderr, "gui: %v\n", trayErr)

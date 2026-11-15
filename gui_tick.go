@@ -2,21 +2,21 @@
 
 package main
 
-// Takt und Ereignisse fuer GUI-Skripte (chen-3lf).
+// Tick and events for GUI scripts (chen-3lf).
 //
-// Ohne Takt ist das Fenster nur eine Flaeche: das Skript laeuft einmal durch,
-// bevor das Fenster gebaut wird, und danach nur bei einem Klick. Ein Programm
-// muss aber auch von selbst nachsehen. tick(ms, fn) ruft eine Skriptfunktion im
-// Intervall, onEvent(fn) bekommt die Ereignisse des Beobachters.
+// Without a tick the window is only a surface: the script runs once before the
+// window is built, and afterwards only on a click. A program has to look by
+// itself as well. tick(ms, fn) calls a script function on an interval,
+// onEvent(fn) receives the observer's events.
 //
-// Regeln, die aus Fehlern der Vergangenheit kommen:
-//   - Beide Wege laufen im Fenster-Thread (Synchronize). Widgets duerfen nur
-//     dort gelesen werden, und ein Skriptfehler darf den Prozess nicht
-//     mitnehmen, also wird er gefangen und geschrieben.
-//   - Ein Takt, der laenger dauert als sein Intervall, wird uebersprungen, nicht
-//     gestapelt. Zwei Laeufe derselben Funktion gleichzeitig waeren ein Fehler,
-//     den niemand sieht.
-//   - Beim Schliessen endet der Takt, bevor die Widgets entsorgt werden.
+// Rules that come from past mistakes:
+//   - Both paths run on the window thread (Synchronize). Widgets may only be
+//     read there, and a script error must not take the process down, so it is
+//     caught and written.
+//   - A tick that takes longer than its interval is skipped, not stacked. Two
+//     runs of the same function at the same time would be an error nobody
+//     sees.
+//   - On close the tick ends before the widgets are disposed.
 
 import (
 	"fmt"

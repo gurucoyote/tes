@@ -150,7 +150,7 @@ func shortText(s string) string {
 	return s
 }
 
-// modeMacroFromLog is the command line: --macro-from-log PFAD [--out DATEI].
+// modeMacroFromLog is the command line: --macro-from-log PATH [--out FILE].
 func modeMacroFromLog(path, out string) {
 	text, summary, err := macroFromLog(path)
 	if err != nil {

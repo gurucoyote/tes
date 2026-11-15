@@ -25,8 +25,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strings"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -35,68 +35,68 @@ import (
 )
 
 var (
-	user32Rec              = syscall.NewLazyDLL("user32.dll")
-	kernel32Rec            = syscall.NewLazyDLL("kernel32.dll")
-	procSetWindowsHookEx   = user32Rec.NewProc("SetWindowsHookExW")
-	procUnhookWindowsHook  = user32Rec.NewProc("UnhookWindowsHookEx")
-	procCallNextHookExRec  = user32Rec.NewProc("CallNextHookEx")
-	procWindowFromPoint    = user32Rec.NewProc("WindowFromPoint")
-	procGetAncestorRec     = user32Rec.NewProc("GetAncestor")
-	procGetWindowLongRec   = user32Rec.NewProc("GetWindowLongW")
-	procGetMessageRec      = user32Rec.NewProc("GetMessageW")
-	procPostThreadMessage  = user32Rec.NewProc("PostThreadMessageW")
+	user32Rec               = syscall.NewLazyDLL("user32.dll")
+	kernel32Rec             = syscall.NewLazyDLL("kernel32.dll")
+	procSetWindowsHookEx    = user32Rec.NewProc("SetWindowsHookExW")
+	procUnhookWindowsHook   = user32Rec.NewProc("UnhookWindowsHookEx")
+	procCallNextHookExRec   = user32Rec.NewProc("CallNextHookEx")
+	procWindowFromPoint     = user32Rec.NewProc("WindowFromPoint")
+	procGetAncestorRec      = user32Rec.NewProc("GetAncestor")
+	procGetWindowLongRec    = user32Rec.NewProc("GetWindowLongW")
+	procGetMessageRec       = user32Rec.NewProc("GetMessageW")
+	procPostThreadMessage   = user32Rec.NewProc("PostThreadMessageW")
 	procGetCurrentThreadRec = kernel32Rec.NewProc("GetCurrentThreadId")
 )
 
 const (
-	whKeyboardLL = 13
-	whMouseLL    = 14
-	wmKeyDownRec = 0x0100
-	wmSysKeyDown = 0x0104
-	wmLDown      = 0x0201
-	wmLUp        = 0x0202
-	wmQuit       = 0x0012
-	wmRDown      = 0x0204
+	whKeyboardLL  = 13
+	whMouseLL     = 14
+	wmKeyDownRec  = 0x0100
+	wmSysKeyDown  = 0x0104
+	wmLDown       = 0x0201
+	wmLUp         = 0x0202
+	wmQuit        = 0x0012
+	wmRDown       = 0x0204
 	esPasswordRec = 0x0020
-	gwlStyle     = uintptr(0xFFFFFFF0) // GWL_STYLE on the 32-bit build
-	gaRoot       = 2
+	gwlStyle      = uintptr(0xFFFFFFF0) // GWL_STYLE on the 32-bit build
+	gaRoot        = 2
 )
 
 // recEvent is one line of the log. The shape follows Stufe B and adds source,
 // so a macro built from chen's own actions and one from human steps can be told
 // apart (chen-7ek).
 type recEvent struct {
-	Time   string `json:"time"`
-	Ms     int64  `json:"ms"`
-	Source string `json:"source"`
-	Kind   string `json:"kind"`
-	Key    string `json:"key,omitempty"`
-	X      int32  `json:"x,omitempty"`
-	Y      int32  `json:"y,omitempty"`
+	Time    string `json:"time"`
+	Ms      int64  `json:"ms"`
+	Source  string `json:"source"`
+	Kind    string `json:"kind"`
+	Key     string `json:"key,omitempty"`
+	X       int32  `json:"x,omitempty"`
+	Y       int32  `json:"y,omitempty"`
 	Element string `json:"element,omitempty"`
 	Role    string `json:"role,omitempty"`
 	Path    string `json:"path,omitempty"`
 	Window  string `json:"window,omitempty"`
-	PID    uint32 `json:"pid,omitempty"`
-	Note   string `json:"note,omitempty"`
+	PID     uint32 `json:"pid,omitempty"`
+	Note    string `json:"note,omitempty"`
 }
 
 // recorder is the state the hook callbacks need. One recorder at a time; the
 // callbacks run on the thread that installed the hooks.
 type recorder struct {
-	allow  []string
-	out    *os.File
-	start  time.Time
-	mu      sync.Mutex
-	count   int
-	events  []recEvent
-	saw     int32
-	dropKey int32
+	allow       []string
+	out         *os.File
+	start       time.Time
+	mu          sync.Mutex
+	count       int
+	events      []recEvent
+	saw         int32
+	dropKey     int32
 	dropNoFocus int32
-	dropPwd int32
-	dropTitle int32
-	dropAllow int32
-	closed bool
+	dropPwd     int32
+	dropTitle   int32
+	dropAllow   int32
+	closed      bool
 }
 
 var activeRecorder *recorder
@@ -109,7 +109,7 @@ var recCallbackPtr = syscall.NewCallback(recCallback)
 // written lines.
 func recordFor(allow []string, outPath string, forDur time.Duration) (int, error) {
 	if len(allow) == 0 {
-		return 0, fmt.Errorf("no allow list: name at least one window or program, for example --allow Hakenprobe")
+		return 0, fmt.Errorf("no allow list: name at least one window or program, for example --allow %q", "Button probe")
 	}
 	f, err := os.OpenFile(outPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
 	if err != nil {
@@ -129,7 +129,7 @@ func recordFor(allow []string, outPath string, forDur time.Duration) (int, error
 		defer close(done)
 		kb, _, kerr := procSetWindowsHookEx.Call(whKeyboardLL, recCallbackPtr, 0, 0)
 		ms, _, merr := procSetWindowsHookEx.Call(whMouseLL, recCallbackPtr, 0, 0)
-			if kb == 0 && ms == 0 {
+		if kb == 0 && ms == 0 {
 			hookErr = fmt.Errorf("no hook: keyboard %v, mouse %v", kerr, merr)
 			return
 		}
@@ -213,11 +213,11 @@ type kbdllHook struct {
 
 // msllHook is MSLLHOOKSTRUCT on the 32-bit build.
 type msllHook struct {
-	pt struct{ x, y int32 }
-	mouseData  uint32
-	flags      uint32
-	time       uint32
-	extraInfo  uintptr
+	pt        struct{ x, y int32 }
+	mouseData uint32
+	flags     uint32
+	time      uint32
+	extraInfo uintptr
 }
 
 // keyName turns a virtual key code into the action it stands for. Anything not
@@ -323,13 +323,13 @@ func (r *recorder) describe(hwnd uintptr) (recEvent, bool) {
 	}
 	now := time.Now()
 	return recEvent{
-		Time:   now.Format(time.RFC3339),
-		Ms:     now.Sub(r.start).Milliseconds(),
-		Source: "human",
+		Time:    now.Format(time.RFC3339),
+		Ms:      now.Sub(r.start).Milliseconds(),
+		Source:  "human",
 		Element: element,
 		Window:  title,
 		PID:     pid,
-		Note:   proc,
+		Note:    proc,
 	}, true
 }
 

@@ -8,8 +8,8 @@ package main
 // called, what types it takes) can be read without the Win32 noise.
 
 import (
-	"strconv"
 	"fmt"
+	"strconv"
 
 	"github.com/dop251/goja"
 )

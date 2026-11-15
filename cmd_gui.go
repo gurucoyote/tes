@@ -17,8 +17,8 @@ package main
 
 import (
 	"fmt"
-	"time"
 	"os"
+	"time"
 
 	"github.com/dop251/goja"
 	"github.com/lxn/walk"

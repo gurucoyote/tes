@@ -2,14 +2,14 @@
 
 package main
 
-// Menue, Werkzeugleiste, Statusbarbereiche und Tray (chen-2vo, chen-lo5).
+// Menu, toolbar, status bar parts and tray (chen-2vo, chen-lo5).
 //
-// Alles davon sind echte Windows-Elemente, keine Zeichnung: die Menueleiste und
-// ihre Punkte landen damit im UIA-Baum und NVDA liest sie wie in jedem anderen
-// Programm. Ein Menuepunkt kann Untermenues, ein Kuerzel, einen Haken und einen
-// Rueckruf ins Skript tragen.
+// All of it consists of real Windows elements, not drawing: the menu bar and
+// its items therefore end up in the UIA tree, and NVDA reads them as in any
+// other program. A menu item can carry submenus, a shortcut, a check mark and a
+// callback into the script.
 //
-// Das Skript beschreibt sie als einfache Objekte:
+// The script describes them as plain objects (labels are the script's content):
 //
 //	window({menu: [{text: "Datei", items: [
 //	        {text: "Neu", shortcut: "Ctrl+N", onClick: ...},
@@ -17,7 +17,7 @@ package main
 //	        {text: "Ende", onClick: function(){ close(); }},
 //	]}]})
 //
-// Gesetzt wird das in gui_build.go, gelesen in gui_script.go.
+// Set in gui_build.go, read in gui_script.go.
 
 import (
 	"fmt"

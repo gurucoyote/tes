@@ -39,9 +39,9 @@ var fontAttributes = []struct {
 	{40017, "superscript"},
 	{40026, "strikethrough"},
 	{40030, "underline"},
-	// Absatz-Attribute (chen-1v2). Die Nummern stehen so in der
-	// UIAutomationClient.idl; nachgeprueft am 13.11.2026 gegen die bereits
-	// benutzten Werte (40014 italic, 40026 strikethrough, 40030 underline).
+	// Paragraph attributes (chen-1v2). The numbers are as they appear in
+	// UIAutomationClient.idl; checked on 13.11.2026 against the values already
+	// in use (40014 italic, 40026 strikethrough, 40030 underline).
 	{40009, "alignment"},
 	{40010, "indentFirstLine"},
 	{40011, "indentLeading"},

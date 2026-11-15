@@ -104,11 +104,11 @@ func compareBaseline(path string, paras []paraInfo) error {
 		switch {
 		case hadBefore && !hasNow:
 			missing++
-			fmt.Printf("Absatz %d fehlt jetzt: %q\n", n, b.Text)
+			fmt.Printf("paragraph %d is gone now: %q\n", n, b.Text)
 			continue
 		case !hadBefore && hasNow:
 			added++
-			fmt.Printf("Absatz %d ist neu: %q\n", n, a.Text)
+			fmt.Printf("paragraph %d is new: %q\n", n, a.Text)
 			continue
 		}
 		var parts []string
@@ -119,21 +119,21 @@ func compareBaseline(path string, paras []paraInfo) error {
 		}
 		if len(parts) > 0 {
 			changedFormat++
-			fmt.Printf("Absatz %d (%q): %s.\n", n, a.Text, strings.Join(parts, ", "))
+			fmt.Printf("paragraph %d (%q): %s.\n", n, a.Text, strings.Join(parts, ", "))
 		}
 		if b.Text != a.Text {
 			changedText++
-			fmt.Printf("Absatz %d: anderer Text, das ist kein Formatbefund (%q auf %q).\n", n, b.Text, a.Text)
+			fmt.Printf("paragraph %d: different text, that is no format finding (%q to %q).\n", n, b.Text, a.Text)
 		}
 		if b.Box != a.Box {
 			changedBox++
-			fmt.Printf("Absatz %d: andere Lage, vorher [%d,%d %dx%d], jetzt [%d,%d %dx%d].\n", n,
+			fmt.Printf("paragraph %d: different position, before [%d,%d %dx%d], now [%d,%d %dx%d].\n", n,
 				b.Box[0], b.Box[1], b.Box[2]-b.Box[0], b.Box[3]-b.Box[1],
 				a.Box[0], a.Box[1], a.Box[2]-a.Box[0], a.Box[3]-a.Box[1])
 		}
 	}
-	fmt.Printf("vergleich gegen %s (gespeichert %s): %d Absätze mit anderen Formatwerten, "+
-		"%d mit anderem Text, %d mit anderer Lage, %d fehlend, %d neu.\n",
+	fmt.Printf("comparison against %s (saved %s): %d paragraphs with different format values, "+
+		"%d with different text, %d with a different position, %d missing, %d new.\n",
 		path, old.Saved, changedFormat, changedText, changedBox, missing, added)
 	return nil
 }

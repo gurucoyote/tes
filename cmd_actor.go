@@ -7,8 +7,8 @@ package main
 // directly, this command only speaks JSON to it.
 
 import (
-	"bytes"
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -23,7 +23,7 @@ func newActCmd() *cobra.Command {
 		Short: "Run action orders from standard input, one JSON line each",
 		Long: "Reads orders as JSON lines, one per line, and answers each with one\n" +
 			"JSON line. Orders run one after another on a single thread.\n\n" +
-			"Each order: {\"num\":1,\"action\":\"press\",\"element\":\"OK\",\"window\":\"Titel\",\"yes\":true}\n" +
+			"Each order: {\"num\":1,\"action\":\"press\",\"element\":\"OK\",\"window\":\"Title\",\"yes\":true}\n" +
 			"Actions: toggle, select, expand, collapse, press, default, close.\n\n" +
 			"Example:\n" +
 			"  echo '{\"num\":1,\"action\":\"press\",\"element\":\"OK\",\"window\":\"Setup\",\"yes\":true}' | chen act",

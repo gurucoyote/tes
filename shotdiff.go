@@ -47,21 +47,21 @@ type region struct {
 func (r region) describe(imgW, imgH int) string {
 	centerX := (r.Left + r.Right) / 2
 	centerY := (r.Top + r.Bottom) / 2
-	side := "links"
+	side := "left"
 	switch {
 	case centerX >= 2*imgW/3:
-		side = "rechts"
+		side = "right"
 	case centerX >= imgW/3:
-		side = "in der Mitte"
+		side = "middle"
 	}
-	place := "mittig"
+	place := "centered"
 	switch {
 	case centerY < imgH/4:
-		place = "oben"
+		place = "top"
 	case centerY >= 3*imgH/4:
-		place = "unten"
+		place = "bottom"
 	}
-	return fmt.Sprintf("%s %s (im Ausschnitt x %d bis %d, y %d bis %d, %d mal %d Pixel)",
+	return fmt.Sprintf("%s %s (in region x %d to %d, y %d to %d, %d by %d pixels)",
 		place, side, r.Left, r.Right, r.Top, r.Bottom, r.Right-r.Left, r.Bottom-r.Top)
 }
 
@@ -275,13 +275,13 @@ func reportPictureDiff(reference, current string, box, refBox [4]int, tile int, 
 	before = cropImage(before, refBox)
 	after = cropImage(after, box)
 	if before.Bounds().Dx() != after.Bounds().Dx() || before.Bounds().Dy() != after.Bounds().Dy() {
-		fmt.Printf("nicht vergleichbar: vorher %dx%d, jetzt %dx%d Pixel.\n",
+		fmt.Printf("not comparable: before %dx%d, now %dx%d pixels.\n",
 			before.Bounds().Dx(), before.Bounds().Dy(), after.Bounds().Dx(), after.Bounds().Dy())
 		return -1
 	}
 	regions := comparePictures(before, after, tile, threshold)
 	if len(regions) == 0 {
-		fmt.Println("vergleich: keine Unterschiede.")
+		fmt.Println("comparison: no differences.")
 		return 0
 	}
 	w, h := before.Bounds().Dx(), before.Bounds().Dy()
@@ -289,10 +289,10 @@ func reportPictureDiff(reference, current string, box, refBox [4]int, tile int, 
 	for _, r := range regions {
 		area += (r.Right - r.Left) * (r.Bottom - r.Top)
 	}
-	fmt.Printf("vergleich: %d Regionen geaendert, %.1f Prozent der Flaeche.\n",
+	fmt.Printf("comparison: %d regions changed, %.1f percent of the area.\n",
 		len(regions), 100*float64(area)/float64(w*h))
 	for i, r := range regions {
-		fmt.Printf("- Region %d, %s.\n", i+1, r.describe(w, h))
+		fmt.Printf("- region %d, %s.\n", i+1, r.describe(w, h))
 	}
 	return len(regions)
 }

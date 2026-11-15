@@ -29,7 +29,7 @@ import (
 // observerEvent is one line the GUI may show. It carries data only.
 type observerEvent struct {
 	Time   string `json:"time"`
-	Kind   string `json:"kind"`   // dialog, appeared, vanished, title
+	Kind   string `json:"kind"` // dialog, appeared, vanished, title
 	Window string `json:"window"`
 	Detail string `json:"detail,omitempty"`
 }
