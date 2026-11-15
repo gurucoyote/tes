@@ -157,7 +157,10 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 	elem *wa.IUIAutomationElement, patternID int32, stateBefore int, want int,
 	windowsBefore int, titleBefore string) (verdict, string) {
 
-	deadline := time.Now().Add(confirmationWait)
+	// The action loop runs on one budget, the same value the tree readers
+	// get: the time limit is confirmationWait, and the step is
+	// confirmationStep, the pause between two tries (Phase 8, chen-ebg).
+	b := newBudgetFor(confirmationWait)
 	var last string
 	for {
 		// 1. Pattern state: for a tick, expand and selection that is the
@@ -182,7 +185,7 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 				return deliveredVerified, fmt.Sprintf("%s -> %s", stateText(patternID, stateBefore), stateText(patternID, now))
 			}
 			last = "state stayed " + stateText(patternID, stateBefore)
-			if time.Now().After(deadline) {
+			if b.over() {
 				return deliveredUnverified, last
 			}
 			time.Sleep(confirmationStep)
@@ -200,7 +203,7 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 			// No reading at all: a single action cannot empty the desktop, so
 			// this is the scan failing, never a result (chen-uqz).
 			last = "no window list this time, that is no effect of one action"
-			if time.Now().After(deadline) {
+			if b.over() {
 				return deliveredUnverified, last
 			}
 			time.Sleep(confirmationStep)
@@ -215,7 +218,7 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 				// when a doomed scan reported every window as gone.
 				if n := len(strings.Split(gone, "|")); n > 1 {
 					last = fmt.Sprintf("%d windows vanished at once, that is no effect of one action: %s", n, displayTitles(gone))
-					if time.Now().After(deadline) {
+					if b.over() {
 						return deliveredUnverified, last
 					}
 					time.Sleep(confirmationStep)
@@ -230,14 +233,14 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 			default:
 				last = "window set changed without a new or vanished title; not counted"
 			}
-			if time.Now().After(deadline) {
+			if b.over() {
 				return deliveredUnverified, last
 			}
 			time.Sleep(confirmationStep)
 			continue
 		}
 		last = "window set unchanged"
-		if time.Now().After(deadline) {
+		if b.over() {
 			return deliveredUnverified, last
 		}
 		time.Sleep(confirmationStep)
@@ -264,8 +267,8 @@ func appearedDialog(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 			wanted[t] = true
 		}
 	}
-	deadline := time.Now().Add(1500 * time.Millisecond)
-	dialogs, _ := collectDialogsOwned(root, walker, 2, func() bool { return time.Now().After(deadline) }, pid)
+	b := newBudgetFor(1500 * time.Millisecond)
+	dialogs, _ := collectDialogsOwned(root, walker, 2, b, pid)
 	for _, d := range dialogs {
 		if wanted[d.Title] {
 			return d, true

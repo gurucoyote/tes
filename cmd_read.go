@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 
 	wa "github.com/hnakamur/w32uiautomation"
 	"github.com/spf13/cobra"
@@ -70,11 +69,11 @@ always end with a newline.`,
 			if tn, err := cachedNode(target); err == nil {
 				fmt.Printf("window: %s\n\n", tn.line())
 			}
-			deadline := time.Now().Add(time.Duration(seconds) * time.Second)
-			known, absent, unknown := dumpText(target, uiaWalker, depth, func() bool { return time.Now().After(deadline) })
+			b := newBudget(seconds)
+			known, absent, unknown := dumpText(target, uiaWalker, depth, b)
 			fmt.Printf("\ntextPattern: %d nodes with text (known), %d without the pattern (absent), %d query failed (unknown)\n", known, absent, unknown)
-			if time.Now().After(deadline) {
-				fmt.Printf("\ntime limit %ds reached, tree incomplete\n", seconds)
+			if b.over() {
+				fmt.Printf("\n%s, tree incomplete\n", b.reason())
 			}
 			fmt.Printf("\n%d nodes, max depth %d\n", known, depth)
 			return nil
@@ -125,15 +124,14 @@ func runRead(args []string) error {
 	if tn, err := cachedNode(target); err == nil {
 		fmt.Printf("window: %s\n\n", tn.line())
 	}
-	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
-	printTree(target, depth, seconds, deadline)
+	printTree(target, depth, newBudget(seconds))
 	return nil
 }
 
 // printTree walks the tree once, releasing every child it collected. The
 // nextSibling helper releases the element it is given, so collected children
 // must not be released twice.
-func printTree(target *wa.IUIAutomationElement, maxDepth, seconds int, deadline time.Time) treeRun {
+func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun {
 	run := treeRun{complete: true}
 	// cut records why and where the run ended early. Only the first cut
 	// counts: after it the walk stops, so every later one would be noise.
@@ -179,8 +177,8 @@ func printTree(target *wa.IUIAutomationElement, maxDepth, seconds int, deadline 
 		}
 		for sib := 0; sib < len(children); sib++ {
 			child := children[sib]
-			if time.Now().After(deadline) {
-				cut(fmt.Sprintf("time limit %ds reached", seconds), via)
+			if b.over() {
+				cut(b.reason(), via)
 				child.Release()
 				return
 			}

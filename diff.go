@@ -47,11 +47,11 @@ func (n snapNode) signature() string {
 
 // snapshot reads the tree flat.
 func snapshot(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	maxDepth int, deadline func() bool) []snapNode {
+	maxDepth int, b *budget) []snapNode {
 	var out []snapNode
 	var walk func(e *wa.IUIAutomationElement, depth int, path string) bool
 	walk = func(e *wa.IUIAutomationElement, depth int, path string) bool {
-		if depth > maxDepth || deadline() {
+		if depth > maxDepth || b.over() {
 			return false
 		}
 		child, err := walker.GetFirstChildElement(e)
@@ -145,13 +145,14 @@ func describe(n snapNode) string {
 // modeWatch keeps a baseline and afterwards reports only changes.
 func modeWatch(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth, interval, rounds int) {
-	deadline := func() bool { return false }
-	before := snapshot(target, walker, maxDepth, deadline)
+	// A watch has no end of its own: it runs the rounds it was given, so the
+	// snapshot gets nil, the explicit "no limit" (Phase 8).
+	before := snapshot(target, walker, maxDepth, nil)
 	fmt.Printf("baseline: %d nodes, then only changes every %ds\n\n", len(before), interval)
 	total := 0
 	for r := 1; r <= rounds; r++ {
 		time.Sleep(time.Duration(interval) * time.Second)
-		now := snapshot(target, walker, maxDepth, deadline)
+		now := snapshot(target, walker, maxDepth, nil)
 		stamp := time.Now().Format("15:04:05")
 		n := diffSnapshots(before, now, stamp)
 		if n > 0 {

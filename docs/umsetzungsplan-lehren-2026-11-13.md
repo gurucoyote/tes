@@ -581,6 +581,35 @@ die Voraussetzung dafür, dass Phase 4 und 6 nicht an jeder neuen Stelle neu
 erfunden werden. Nach Phase 1 ist es billig, deshalb steht es am Ende und nicht
 am Anfang.
 
+So gebaut am 15.11.2026 (chen-ebg), mit zwei Abweichungen:
+
+  Das session-struct gibt es nicht, siehe Phase 1. Das Budget braucht es auch
+  nicht: es ist eine Datei budget.go mit einem Typ, der als Zeiger durch Lauf,
+  Suche und Aktionsschleife gereicht wird. nil heißt ausdrücklich "keine
+  Grenze", und das ist der Wert, den die Suche und der Ereignisstrom bekommen -
+  ein Lauf, der mittendrin aufhört, muss es sagen, statt still zu enden.
+
+  Die Schrittgrenze sitzt dort, wo es vorher eine gab: die 50 Treffer in
+  "find" sind jetzt withSteps(50), ein Schritt ist ein Treffer. Die 5000 in
+  printTree bleibt eine Grenze je Geschwisterebene und ist bewusst nicht Teil
+  des Budgets: sie begrenzt eine Ebene, nicht den Lauf.
+
+Ersetzt wurden die selbstgebauten Deadlines in read, text, notifications, find,
+report, report --press, makro dialogList, policy targetInDialog und der
+Bestätigungsschleife, dazu zwei Dauerläufer ohne Grenze (watch und die
+ereignisgesteuerte Dialogabfrage), die vorher eine Closure mitgaben, die immer
+false liefert.
+
+Prüfung: alter Stand aus HEAD gegen den neuen gebaut, an drei Probefenstern
+(Tree probe, Button probe, Dialog "Focus probe") Zeile für Zeile samt
+Rückgabewert verglichen: read 8/12, text, notifications, report, report --json,
+find (einfach, mehrdeutig, breit mit 50 Treffern), watch, select (legacy mit
+Bestätigung). Alles gleich bis auf zwei Stellen, die vorher schon
+zustandsabhängig waren: die Knotenzahl nach einer Sekunde Budget streut in
+beiden Fassungen (alt 309/309/334, neu 310/307/305), und ein zweites
+"select" auf dasselbe Element meldet in beiden Fassungen "no effect", weil der
+Zustand schon erreicht ist.
+
 ## Bewusst nicht in diesem Plan
 
 - Gespeicherte Bezüge über Aufrufgrenzen (@s3f:e4 mit Refmap-Datei). Wäre jetzt

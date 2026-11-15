@@ -131,11 +131,11 @@ func textOfElement(e *wa.IUIAutomationElement) (string, textPatternState, int32)
 }
 
 // dumpText walks the tree and prints the text for every node with a
-// TextPattern. Aborted at the time limit, with an honest marker.
-func dumpText(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, maxDepth int, deadline func() bool) (known, absent, unknown int) {
+// TextPattern. Aborted at the budget, with an honest marker.
+func dumpText(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, maxDepth int, b *budget) (known, absent, unknown int) {
 	var walk func(e *wa.IUIAutomationElement, depth int) bool
 	walk = func(e *wa.IUIAutomationElement, depth int) bool {
-		if depth > maxDepth || deadline() {
+		if depth > maxDepth || b.over() {
 			return false
 		}
 		child, err := walker.GetFirstChildElement(e)

@@ -677,8 +677,9 @@ func windowVanished(handle uintptr, title string, root *wa.IUIAutomationElement,
 // dialog is there, with its text and buttons.
 func pollDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	seen map[string]*dialog, pid int32) {
-	deadline := func() bool { return false }
-	list, _ := collectDialogsOwned(root, walker, 8, deadline, pid)
+	// The polling round has no budget of its own: the event stream runs until
+	// it is stopped, so nil is right here (Phase 8, chen-ebg).
+	list, _ := collectDialogsOwned(root, walker, 8, nil, pid)
 	now := map[string]*dialog{}
 	filter := strings.ToLower(strings.TrimSpace(eventFilter))
 	for _, d := range list {

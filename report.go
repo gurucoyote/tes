@@ -15,7 +15,6 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-	"time"
 	"unsafe"
 
 	wa "github.com/hnakamur/w32uiautomation"
@@ -574,8 +573,8 @@ func absInt(n int64) int64 {
 
 // collectDialogs finds own and embedded dialogs.
 func collectDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	maxDepth int, deadline func() bool) ([]*dialog, bool) {
-	return collectDialogsOwned(root, walker, maxDepth, deadline, 0)
+	maxDepth int, b *budget) ([]*dialog, bool) {
+	return collectDialogsOwned(root, walker, maxDepth, b, 0)
 }
 
 // collectDialogsOwned does the same but only for windows of one process when pid
@@ -583,14 +582,14 @@ func collectDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 // top-level window with the embedded-dialog search costs seconds per round and
 // stalls the event stream (measured 12.11.2026).
 // The second return value says whether the scan saw every window before the
-// deadline ended it. A report that stopped early looks the same as a window
+// budget ended it. A report that stopped early looks the same as a window
 // without dialogs, and that is the lie Phase 4 is about (chen-res).
 func collectDialogsOwned(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	maxDepth int, deadline func() bool, pid int32) ([]*dialog, bool) {
+	maxDepth int, b *budget, pid int32) ([]*dialog, bool) {
 	var out []*dialog
 	complete := true
 	scanWindows(root, walker, func(w winRef) bool {
-		if deadline() {
+		if b.over() {
 			complete = false
 			return false
 		}
@@ -636,10 +635,8 @@ func reportElements(list []*dialog) int {
 // modeReport prints the report. jsonOut true returns JSON for the agent.
 func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, seconds int, jsonOut bool) {
-	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
-	list, complete := collectDialogs(root, walker, maxDepth, func() bool {
-		return time.Now().After(deadline)
-	})
+	b := newBudget(seconds)
+	list, complete := collectDialogs(root, walker, maxDepth, b)
 	reason := ""
 	if !complete {
 		reason = fmt.Sprintf("time limit %ds reached", seconds)
@@ -730,10 +727,8 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 // confirmation are exactly the ones of a plain --press.
 func modeReportPress(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	target string, maxDepth int, seconds int, yes bool, dryRun bool, jsonOut bool) {
-	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
-	list, _ := collectDialogs(root, walker, maxDepth, func() bool {
-		return time.Now().After(deadline)
-	})
+	b := newBudget(seconds)
+	list, _ := collectDialogs(root, walker, maxDepth, b)
 	if len(list) == 0 {
 		fmt.Println("no dialog open.")
 		os.Exit(3)

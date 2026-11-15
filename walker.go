@@ -61,10 +61,10 @@ func (r treeRun) summary() string {
 // was invisible (fixed 10.11.2026).
 //
 // A branch that is too deep ends, and the walk goes on with the next sibling.
-// stop ends everything when it returns true, which is how a time limit is
-// applied without a deadline at every node.
+// The budget ends everything when it is over, which is how a time or step
+// limit is applied without a deadline at every node (Phase 8, chen-ebg).
 func walkTree(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	maxDepth int, stop func() bool, visit walkVisitor) walkStats {
+	maxDepth int, b *budget, visit walkVisitor) walkStats {
 	var st walkStats
 	rootNode, _ := cachedNode(root)
 	web := classIsChromium(rootNode.class)
@@ -78,7 +78,7 @@ func walkTree(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		if depth > maxDepth || rawDepth > rawCap {
 			return true
 		}
-		if stop != nil && stop() {
+		if b.over() {
 			st.cut++
 			return false
 		}

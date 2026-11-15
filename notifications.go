@@ -15,7 +15,6 @@ import (
 	"os"
 	"strings"
 	"syscall"
-	"time"
 	"unsafe"
 
 	wa "github.com/hnakamur/w32uiautomation"
@@ -164,10 +163,10 @@ func findWindowByIndex(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 // dumpCompact prints the tree of a window compactly: one node per line with
 // kind and name, and where a TextPattern yields something, its first lines.
 func dumpCompact(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	maxDepth int, deadline func() bool, indent string) {
+	maxDepth int, b *budget, indent string) {
 	var walk func(x *wa.IUIAutomationElement, depth int) bool
 	walk = func(x *wa.IUIAutomationElement, depth int) bool {
-		if depth > maxDepth || deadline() {
+		if depth > maxDepth || b.over() {
 			return false
 		}
 		child, err := walker.GetFirstChildElement(x)
@@ -296,7 +295,7 @@ func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 // content. That is the part that NVDA does not reach, or only with focus.
 func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, seconds int) {
-	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
+	b := newBudget(seconds)
 	found := 0
 	scanWindows(root, walker, func(w winRef) bool {
 		if !w.candidat && w.node.name == "" && w.kind == "" {
@@ -309,9 +308,10 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 		}
 		found++
 		fmt.Println(w.header())
-		dumpCompact(w.elem, walker, maxDepth, func() bool {
-			return time.Now().After(deadline)
-		}, "    ")
+		// One budget for the whole listing: the same value answers "may I
+		// open the next window" and "may I descend into this one"
+		// (Phase 8, chen-ebg).
+		dumpCompact(w.elem, walker, maxDepth, b, "    ")
 		fmt.Println()
 		return true
 	})
@@ -319,7 +319,7 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 	// the list as a window of their own, but as a child window in the middle
 	// of the program window. Class NUIDialog, proven on 09.11.2026 on Excel.
 	scanWindows(root, walker, func(w winRef) bool {
-		if time.Now().After(deadline) {
+		if b.over() {
 			return false
 		}
 		e := embeddedDialog(w.elem, walker, 4)
@@ -329,9 +329,7 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 		found++
 		nd, _ := cachedNode(e)
 		fmt.Printf("[%d] embedded dialog  %s  {%s}\n", w.index, nd.name, nd.class)
-		dumpCompact(e, walker, maxDepth, func() bool {
-			return time.Now().After(deadline)
-		}, "    ")
+		dumpCompact(e, walker, maxDepth, b, "    ")
 		fmt.Println()
 		e.Release()
 		return true
@@ -341,8 +339,8 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 	} else {
 		fmt.Printf("%d candidates.\n", found)
 	}
-	if time.Now().After(deadline) {
-		fmt.Printf("time limit %ds reached, list incomplete.\n", seconds)
+	if b.over() {
+		fmt.Printf("%s, list incomplete.\n", b.reason())
 	}
 }
 
@@ -351,18 +349,20 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, maxDepth int, seconds int, pick int, onlyIn string) {
 	n := parseNeedle(name)
 	scope := parseWindowScope(onlyIn)
-	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
+	// The budget carries both limits of a search: the time, and the step
+	// limit. A step is a match, so "50 is enough" is a budget value now and
+	// not a second condition inside the visitor (Phase 8, chen-ebg).
+	b := newBudget(seconds).withSteps(50)
 	matches := 0
 	var st walkStats
 	budgetEnded := false
 	scanWindows(root, walker, func(w winRef) bool {
-		if time.Now().After(deadline) {
+		// The walker ticks on every match, so the next window must not be
+		// opened once the budget is over.
+		if b.over() {
 			// The budget stopped the scan before the next window was even
 			// opened: that is as incomplete as a cut inside a tree.
 			budgetEnded = true
-			return false
-		}
-		if matches >= 50 {
 			return false
 		}
 		if pick > 0 && w.index != pick {
@@ -372,14 +372,13 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		if !ok {
 			return true
 		}
-		run := walkTree(hit.elem, walker, maxDepth, func() bool {
-			return time.Now().After(deadline) || matches >= 50
-		}, func(child *wa.IUIAutomationElement, nd node, depth int, via string) bool {
+		run := walkTree(hit.elem, walker, maxDepth, b, func(child *wa.IUIAutomationElement, nd node, depth int, via string) bool {
 			if n.contains(nd) {
 				matches++
 				fmt.Printf("%s\n    at: %s\n    element: %s\n", hit.header, via, nd.line())
+				return !b.tick()
 			}
-			return matches < 50
+			return true
 		})
 		st.nodes += run.nodes
 		st.cut += run.cut
