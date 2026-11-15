@@ -3,6 +3,8 @@
 package main
 
 import (
+	"fmt"
+
 	wa "github.com/hnakamur/w32uiautomation"
 )
 
@@ -17,6 +19,29 @@ type walkVisitor func(child *wa.IUIAutomationElement, nd node, depth int, via st
 type walkStats struct {
 	nodes int
 	cut   int
+}
+
+// treeRun is the whole result of one printed tree run: how much was seen and,
+// when it ended early, why and where. "Nothing there" and "stopped early" are
+// different answers, and a reader who only sees the summary cannot tell them
+// apart (Phase 4).
+type treeRun struct {
+	nodes    int
+	complete bool
+	reason   string
+	cutAt    string
+}
+
+// summary is the one line a reader gets after the tree.
+func (r treeRun) summary() string {
+	if r.complete {
+		return ""
+	}
+	where := r.cutAt
+	if where == "" {
+		where = "the root"
+	}
+	return fmt.Sprintf("incomplete: %s, stopped at %s", r.reason, where)
 }
 
 // walkTree is the one tree walk. Until 14.11.2026 this loop existed four times

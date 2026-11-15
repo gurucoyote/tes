@@ -133,12 +133,27 @@ func runRead(args []string) error {
 // printTree walks the tree once, releasing every child it collected. The
 // nextSibling helper releases the element it is given, so collected children
 // must not be released twice.
-func printTree(target *wa.IUIAutomationElement, maxDepth, seconds int, deadline time.Time) {
-	truncated := ""
-	nodes := 0
-	var walk func(e *wa.IUIAutomationElement, depth int)
-	walk = func(e *wa.IUIAutomationElement, depth int) {
-		if depth > maxDepth || truncated != "" {
+func printTree(target *wa.IUIAutomationElement, maxDepth, seconds int, deadline time.Time) treeRun {
+	run := treeRun{complete: true}
+	// cut records why and where the run ended early. Only the first cut
+	// counts: after it the walk stops, so every later one would be noise.
+	cut := func(reason, at string) {
+		if run.complete {
+			run.complete = false
+			run.reason = reason
+			run.cutAt = at
+		}
+	}
+	var walk func(e *wa.IUIAutomationElement, depth int, via string)
+	walk = func(e *wa.IUIAutomationElement, depth int, via string) {
+		if !run.complete {
+			return
+		}
+		if depth > maxDepth {
+			// The depth limit is a cut like any other. It used to end the
+			// branch silently, so a tree that stopped at -d 3 looked complete
+			// (Phase 4, chen-qq5).
+			cut(fmt.Sprintf("depth limit %d reached", maxDepth), via)
 			return
 		}
 		children := []*wa.IUIAutomationElement{}
@@ -162,16 +177,16 @@ func printTree(target *wa.IUIAutomationElement, maxDepth, seconds int, deadline 
 		for sib := 0; sib < len(children); sib++ {
 			child := children[sib]
 			if time.Now().After(deadline) {
-				truncated = fmt.Sprintf("time limit %ds reached, tree incomplete", seconds)
+				cut(fmt.Sprintf("time limit %ds reached", seconds), via)
 				child.Release()
 				return
 			}
 			if sib > 5000 {
-				truncated = "sibling limit 5000 reached, subtree incomplete"
+				cut("sibling limit 5000 reached", via)
 				child.Release()
 				return
 			}
-			nodes++
+			run.nodes++
 			if nd, err := cachedNode(child); err == nil {
 				line := nd.line()
 				if coordsMode {
@@ -180,18 +195,19 @@ func printTree(target *wa.IUIAutomationElement, maxDepth, seconds int, deadline 
 					}
 				}
 				fmt.Printf("%s%s\n", strings.Repeat("  ", depth), line)
+				walk(child, depth+1, via+"/"+nd.kind)
 			} else {
 				fmt.Printf("%s<unreadable: %v>\n", strings.Repeat("  ", depth), err)
 			}
-			walk(child, depth+1)
 		}
 		for _, ch := range children {
 			ch.Release()
 		}
 	}
-	walk(target, 1)
-	if truncated != "" {
-		fmt.Println("\n" + truncated)
+	walk(target, 1, "")
+	if line := run.summary(); line != "" {
+		fmt.Println("\n" + line)
 	}
-	fmt.Printf("\n%d nodes, max depth %d\n", nodes, maxDepth)
+	fmt.Printf("\n%d nodes, max depth %d\n", run.nodes, maxDepth)
+	return run
 }
