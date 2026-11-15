@@ -341,6 +341,55 @@ Gate:
   baumprobe mit --seconds 20: complete ja.
   find mit absichtlich kleinem Budget: "unvollständig", nicht "nicht gefunden".
 
+Gebaut am 15.11.2026 (Epic chen-3ne, Aufgaben chen-qq5, chen-aik, chen-res,
+chen-17a).
+
+Abweichungen und Entscheidungen beim Bauen:
+
+  read: printTree gibt jetzt treeRun zurueck (nodes, complete, reason, cutAt).
+  Am Ende steht "incomplete: <Grund>, stopped at <Zweig>", bei Abbruch am
+  Wurzelknoten heisst der Zweig "the root". Die Tiefengrenze (--depth) galt
+  vorher nicht als Abbruch und zaehlt jetzt mit. Ohne Abbruch ist die Ausgabe
+  Zeile fuer Zeile wie vorher.
+
+  find: modeFind summiert walkStats aus jedem walkTree und merkt sich, wenn das
+  Zeitbudget schon vor dem naechsten Fenster zuschlug. Dann heisst es
+  "no element ... found so far, but the walk was incomplete", mit der Zahl der
+  gesehenen Knoten und dem Hinweis, --seconds oder --depth zu erhoehen.
+  Ohne Abbruch bleibt der gewohnte Satz.
+
+  report --json hat seine Form geaendert: statt einer nackten Liste von Dialogen
+  kommt ein Objekt mit complete, truncated, truncation_reason, elements und
+  dialogs. Das ist eine brechende Aenderung fuer Leser der alten Liste; sie
+  muessen jetzt unter "dialogs" greifen. Grund: eine leere Liste aus einem
+  abgebrochenen Lauf sah aus wie "kein Dialog offen" (chen-res).
+
+  Der Report zaehlt "elements" und nicht "nodes": er beschreibt Dialoginhalte,
+  keinen Baum, deshalb waere ein Knotenzaehler dort eine andere Zahl unter
+  demselben Namen. Im Text sagt der Report bei Abbruch zusaetzlich
+  "incomplete: <Grund>, windows after that point were not scanned".
+
+  collectDialogsOwned gibt jetzt (Liste, complete) zurueck; die vier anderen
+  Aufrufer (confirmAction, events, makro, policy) ignorieren den zweiten Wert.
+
+Gemessen, je Fall ein Lauf:
+  read Baumprobe -d 1 -s 20      "incomplete: depth limit 1 reached, stopped at /List"
+  read Baumprobe -d 20 -s 0      "incomplete: time limit 0s reached, stopped at the root"
+  read Baumprobe -d 20 -s 20     keine Abbruchzeile, 13 Knoten
+  find Nirgends --in Baumprobe -s 0   "found so far, but the walk was incomplete"
+  find Nirgends --in Baumprobe -s 20  "no element ... in windows containing ..."
+  report --json -s 20            complete true, elements 3, ein Dialog
+  report --json -s 0             complete false, truncated true, truncation_reason "time limit 0s reached"
+  report -s 0 (Text)             "no dialog seen yet, but the scan was incomplete: ..."
+
+Ein echtes 1-Sekunden-Budget liess sich an den Probefenstern nicht erzeugen,
+sie sind mit 13 Knoten zu klein; gemessen wurde mit 0 Sekunden, was denselben
+Zweig nimmt.
+
+Nebenbefund, eigenes Ticket chen-5am: difference() verbindet Titel mit Komma,
+die Pruefung auf mehrere gleichzeitig verschwundene Fenster splittet aber auf
+"|" und greift deshalb nie.
+
 ## Phase 5 — Web-Hüllen überspringen, nur bei erkannter Abstammung
 
 Ziel: Electron und Chromium verlieren nicht mehr eine Größenordnung an Tiefe.
