@@ -1,0 +1,98 @@
+# Übergabe chen, 15.11.2026, 19:25, Phase 8
+
+Diese Datei ersetzt die Übergabe docs/handoff-2026-11-15.md (19:15) als Einstieg.
+Wer neu anfängt, liest zuerst hier, dann den Umsetzungsplan
+docs/umsetzungsplan-lehren-2026-11-13.md.
+
+## Stand
+
+Alle Phasen 1 bis 8 sind gebaut. Getestet wird am echten Programm, nicht mit
+Unit-Tests. Bau: GOOS=windows GOARCH=386 go build -ldflags "-s -w" -o chen32.exe .
+
+Urteile und Exitcodes:
+
+  0  ausgeführt und geprüft
+  1  Fehler
+  2  Argumente
+  3  verweigert oder nichts geliefert, Mehrdeutigkeit
+  4  geliefert, Wirkung ungeprüft
+  5  nicht gefunden
+
+## Was in dieser Sitzung gebaut wurde
+
+Phase 8, Zeitbudget als Wert (Ticket chen-ebg, Commit 030e70b):
+
+  Neue Datei budget.go mit dem Typ budget: Zeitgrenze, Schrittgrenze, nil heißt
+  "keine Grenze". Es gibt kein session-struct, siehe Abweichung in Phase 1; das
+  Budget braucht es nicht.
+
+  Umgestellt sind read, text, notifications, find, report, report --press,
+  walkTree, dumpText, dumpCompact, snapshot, collectDialogs(Owned), das Makro
+  dialogList, die Policy-Prüfung targetInDialog und die Bestätigungsschleife.
+  watch und die ereignisgesteuerte Dialogabfrage geben jetzt nil statt einer
+  Closure, die immer false liefert.
+
+  Die 50 Treffer in find sind withSteps(50), ein Schritt ist ein Treffer. Die
+  5000 in printTree bleibt eine Grenze je Geschwisterebene und ist bewusst nicht
+  Teil des Budgets.
+
+Prüfung: alter Stand aus HEAD als eigenes Binary gebaut, gegen den neuen
+gestellt, an drei Probefenstern verglichen, Zeile für Zeile samt Rückgabewert:
+read -d 8 und -d 12, text, notifications, report, report --json, find (einfach,
+mehrdeutig, breit mit 50 Treffern), watch, select über die Legacy-Stufe mit
+Bestätigung. Alles gleich.
+
+Zwei Unterschiede sind erklärt, nicht offen: die Knotenzahl nach einer Sekunde
+Budget streut in beiden Fassungen (alt 309/309/334, neu 310/307/305), und ein
+zweites select auf dasselbe Element meldet in beiden Fassungen "no effect", weil
+der Zustand schon erreicht ist.
+
+## Nächstes
+
+Der Umsetzungsplan ist mit Phase 8 abgearbeitet. Offen sind nur die drei
+Grenzen, die keiner Phase zugeordnet sind (siehe unten) und die Liste "Offene
+Fragen" im Plan, vor allem Frage 1 (getrennte Befehle für Baum, Text und
+Bericht) und Frage 2 (logische Tiefe für --max-depth).
+
+## Offene Grenzen
+
+  Edge und Electron teilen die Chromium-Klasse, sind aber nicht gemessen.
+  Der Mehrfachfall bei "mehrere Fenster auf einmal verschwunden" ist nicht
+  absichtlich erzeugbar.
+  Der Zweig "Muster scheitert nach gelieferter Legacy-Stufe" und der Zweig
+  "disruptive von Anfang an" sind gebaut, aber nicht erzeugt worden.
+
+## Aufräumen am Sitzungsende
+
+Drei Probefenster waren noch offen und konnten nicht geschlossen werden: jeder
+taskkill-Aufruf lief in die Freigabeabfrage und lief ohne Antwort ab. Offen
+waren Tree probe (PID 28116), Button probe (PID 17656) und Focus probe aus
+dialog.ps1 (PID 14208). Beim nächsten Lauf zuerst prüfen, ob sie noch stehen
+(chen windows), dann per taskkill /PID beenden.
+
+## Fallen, die Zeit gekostet haben
+
+  PowerShell nur unter /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+  aufrufen, Sonden mit -ExecutionPolicy Bypass -File und einem UNC-Pfad
+  (\\wsl.localhost\golang\root\esar\...).
+
+  Sonden mit BOM: nach einem Umbau prüfen, ob genau ein BOM am Dateianfang
+  steht. Doppeltes BOM lässt PowerShell "Add-Type" nicht finden.
+
+  Ein press ohne --yes auf einen Knopf, der einen modalen Dialog öffnet, lässt
+  das Fenster hängen: der Baum ist dann nicht mehr lesbar. Aufräumen dann per
+  taskkill /PID, nach Freigabe. Deshalb für Messungen lieber treeprobe nehmen,
+  das keine modalen Dialoge hat.
+
+  taskkill aus dem Agenten heraus löst die Freigabeabfrage aus und läuft ohne
+  Antwort ab. Nicht wiederholen und nicht umformulieren, sondern Martin fragen.
+
+  bd nur mit --no-daemon, vor jedem Commit bd export -o .beads/issues.jsonl und
+  die Datei mitstagen.
+
+  Fremde uncommittete Dateien im Repo (research, tts, stt, ptyshare-Binary)
+  nicht mitstagen.
+
+  Für einen Vorher-Nachher-Vergleich am selben Programm: git worktree add
+  --detach in das Scratch-Verzeichnis, dort aus HEAD bauen; das Original bleibt
+  unberührt.
