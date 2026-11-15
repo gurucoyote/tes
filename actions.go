@@ -382,126 +382,127 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	}
 	windowsBefore, titleBefore := windowSet()
 
-	// finish ends the run with the code that belongs to the verdict. 0 means
-	// the action was executed and its effect was seen, 4 that it was delivered
-	// but the effect could not be seen, 3 that nothing was delivered. A macro
-	// or a script can then tell "worked" from "do not know" from "did not
-	// happen" without reading the text.
-	finish := func(v verdict) {
-		os.Exit(v.exitCode())
-	}
-
-	// deliveredSoFar remembers whether an earlier stage already put the
-	// action into the target program. The escalation rule: when a later stage
-	// fails after that, the result stays delivered-and-unverified, never
-	// "nothing delivered".
-	deliveredSoFar := false
-
-	// Background stage: try the legacy layer first. It changes the element
-	// without raising the window (measured 10.11.2026: tick, button, selection).
-	if stage == stageBackground {
-		// Snapshot the window titles through user32, not UIA: if the call
-		// blocks in a modal dialog, UIA does not answer for that process.
-		pid32 := elementProcessID(elem)
-		titlesBefore32 := topLevelTitlesOfProcess(pid32)
-		returned, err := legacyAction(elem, patternID)
-		raisedByLegacy := fgBefore != foregroundWindow()
-		if !returned {
-			// The call did not come back: a modal dialog is holding it. Take
-			// that dialog as the effect and go on, so the actor stays free for
-			// other orders.
-			if fresh := newTitlesWin32(titlesBefore32, topLevelTitlesOfProcess(pid32)); len(fresh) > 0 {
-				fmt.Printf("raised: %v\n", raisedByLegacy)
-				fmt.Printf("check: confirmed - dialog opened: %s\n", strings.Join(fresh, ", "))
-				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), deliveredVerified, "confirmed", "dialog opened via legacy layer: "+strings.Join(fresh, ", "))
-				finish(deliveredVerified)
-			}
-			// The call is still running in the target program, so something
-			// reached it. That is delivered, not nothing - and the effect
-			// stays unread, because the modal dialog has not closed yet.
-			fmt.Printf("raised: %v\n", raisedByLegacy)
-			fmt.Println("check: unverifiable - the legacy call did not return within 1500 ms, a modal dialog is holding it. The call was not waited for.")
-			fmt.Println("outcome:", outcomeNoReturn, "-", outcomeNoReturn.explain())
-			logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), deliveredUnverified, "unverifiable", "legacy call still running after 1500 ms")
-			finish(deliveredUnverified)
-		}
-		if err == nil {
-			deliveredSoFar = true
-			v, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
-			if v != deliveredVerified {
-				if gone, msg := elementGone(root, walker, nd.name, nd.kind, maxDepth, onlyIn); gone {
-					v, finding = deliveredVerified, msg
+	// Phase 7: the order of the stages is a slice, the escalation rule lives in
+	// runRungs, and every rung leaves one line that says whether it was skipped
+	// or tried. The words in the act line stay what they were.
+	rungs := []rung{
+		{
+			label: "legacy",
+			gate:  func() bool { return stage == stageBackground },
+			run: func(delivered bool) rungResult {
+				st := stage.String()
+				// Snapshot the window titles through user32, not UIA: if the call
+				// blocks in a modal dialog, UIA does not answer for that process.
+				pid32 := elementProcessID(elem)
+				titlesBefore32 := topLevelTitlesOfProcess(pid32)
+				returned, err := legacyAction(elem, patternID)
+				raisedByLegacy := fgBefore != foregroundWindow()
+				if !returned {
+					// The call did not come back: a modal dialog is holding it.
+					// Take that dialog as the effect and go on, so the actor
+					// stays free for other orders.
+					if fresh := newTitlesWin32(titlesBefore32, topLevelTitlesOfProcess(pid32)); len(fresh) > 0 {
+						fmt.Printf("raised: %v\n", raisedByLegacy)
+						opened := strings.Join(fresh, ", ")
+						fmt.Printf("check: confirmed - dialog opened: %s\n", opened)
+						return rungResult{verdict: deliveredVerified, result: "confirmed", stage: st,
+							finding: "dialog opened via legacy layer: " + opened, stop: true}
+					}
+					fmt.Printf("raised: %v\n", raisedByLegacy)
+					fmt.Println("check: unverifiable - the legacy call did not return within 1500 ms, a modal dialog is holding it. The call was not waited for.")
+					fmt.Println("outcome:", outcomeNoReturn, "-", outcomeNoReturn.explain())
+					return rungResult{verdict: deliveredUnverified, result: "unverifiable", stage: st,
+						finding: "legacy call still running after 1500 ms", stop: true}
 				}
-			}
-			if v == deliveredVerified {
-				fmt.Printf("raised: %v\n", raisedByLegacy || fgBefore != foregroundWindow())
-				fmt.Println("check: confirmed -", finding, "(legacy layer)")
-				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), deliveredVerified, "confirmed", "via legacy layer: "+finding)
-				finish(deliveredVerified)
-			}
-			if stateBefore >= 0 {
-				if !yes {
-					fmt.Println("no effect in the background window; repeat with --yes to raise the window and use the pattern.")
-					logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), deliveredUnverified, "not confirmed", "no effect in the background window (legacy layer)")
-					// Delivered, not refused: the legacy call returned, the
-					// program took it, and only the effect stayed unseen. A
-					// later stage failing must not overwrite that.
-					finish(deliveredUnverified)
+				if err != nil {
+					if !yes {
+						fmt.Println("error: legacy layer failed:", err, "- repeat with --yes to raise the window.")
+						return rungResult{verdict: notDelivered, result: "error", stage: st,
+							finding: "legacy layer: " + err.Error(), stop: true, code: 1}
+					}
+					fmt.Println("legacy layer failed, raising the window:", err)
+					stage = stageDisruptive
+					fmt.Printf("policy: stage %s\n", stage)
+					return rungResult{stage: st}
 				}
-				fmt.Println("legacy layer had no effect; raising the window and using the pattern.")
-			} else {
+				v, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
+				if v != deliveredVerified {
+					if gone, msg := elementGone(root, walker, nd.name, nd.kind, maxDepth, onlyIn); gone {
+						v, finding = deliveredVerified, msg
+					}
+				}
+				if v == deliveredVerified {
+					fmt.Printf("raised: %v\n", raisedByLegacy || fgBefore != foregroundWindow())
+					fmt.Println("check: confirmed -", finding, "(legacy layer)")
+					return rungResult{verdict: deliveredVerified, result: "confirmed", stage: st,
+						finding: "via legacy layer: " + finding, stop: true}
+				}
+				if stateBefore >= 0 {
+					if !yes {
+						fmt.Println("no effect in the background window; repeat with --yes to raise the window and use the pattern.")
+						// Delivered, not refused: the legacy call returned, the
+						// program took it, and only the effect stayed unseen.
+						return rungResult{verdict: deliveredUnverified, result: "not confirmed", stage: st,
+							finding: "no effect in the background window (legacy layer)", stop: true}
+					}
+					fmt.Println("legacy layer had no effect; raising the window and using the pattern.")
+					stage = stageDisruptive
+					fmt.Printf("policy: stage %s\n", stage)
+					return rungResult{verdict: deliveredUnverified, result: "no effect", stage: st}
+				}
 				fmt.Printf("raised: %v\n", raisedByLegacy || fgBefore != foregroundWindow())
 				fmt.Println("check: unverifiable -", finding, "(legacy layer, no readable state).")
 				fmt.Println("The old layer ran, but this element has no state to read back, so the effect cannot be confirmed. Read the window to see the result.")
-				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), deliveredUnverified, "unverifiable", "via legacy layer: "+finding)
-				finish(deliveredUnverified)
-			}
-		} else if !yes {
-			fmt.Println("error: legacy layer failed:", err, "- repeat with --yes to raise the window.")
-			logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), notDelivered, "error", "legacy layer: "+err.Error())
-			os.Exit(1)
-		} else {
-			fmt.Println("legacy layer failed, raising the window:", err)
-		}
-		stage = stageDisruptive
-		fmt.Printf("policy: stage %s\n", stage)
+				return rungResult{verdict: deliveredUnverified, result: "unverifiable", stage: st,
+					finding: "via legacy layer: " + finding, stop: true}
+			},
+		},
+		{
+			label: "pattern",
+			run: func(delivered bool) rungResult {
+				st := stage.String()
+				raisedByPattern, err := focusGuard(func() error { _, e := patternMethod(elem, patternID, method); return e })
+				if err != nil {
+					// The outcome says whether repeating could ever help;
+					// "absent" never can, and a caller that does not know that
+					// waits for nothing (Phase 6, chen-p3x).
+					fmt.Println("error:", err)
+					fmt.Println("outcome:", outcomeOf(err), "-", outcomeOf(err).explain())
+					if delivered {
+						// The earlier stage already delivered; this one failed.
+						// That is delivered and unverified, not a failure to
+						// deliver.
+						return rungResult{verdict: deliveredUnverified, result: "error", stage: st,
+							finding: err.Error(), stop: true, code: 4}
+					}
+					return rungResult{verdict: notDelivered, result: "error", stage: st,
+						finding: err.Error(), stop: true, code: 1}
+				}
+				fmt.Printf("raised: %v (foreground was 0x%x, now 0x%x)\n", raisedByPattern || fgBefore != foregroundWindow(), fgBefore, foregroundWindow())
+				v, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
+				if v != deliveredVerified {
+					if gone, msg := elementGone(root, walker, nd.name, nd.kind, maxDepth, onlyIn); gone {
+						v, finding = deliveredVerified, msg
+					}
+				}
+				if v == deliveredVerified {
+					fmt.Println("check: confirmed -", finding)
+					return rungResult{verdict: deliveredVerified, result: "confirmed", stage: st, finding: finding, stop: true}
+				}
+				fmt.Println("check: not confirmed -", finding)
+				// The call went through, only the effect is unproven. That is a
+				// verdict of its own, and it has its own exit code.
+				return rungResult{verdict: deliveredUnverified, result: "not confirmed", stage: st, finding: finding, stop: true}
+			},
+		},
 	}
-	raisedByPattern, err := focusGuard(func() error { _, e := patternMethod(elem, patternID, method); return e })
-	if err != nil {
-		// The outcome says whether repeating could ever help; "absent" never
-		// can, and a caller that does not know that waits for nothing
-		// (Phase 6, chen-p3x).
-		fmt.Println("error:", err)
-		fmt.Println("outcome:", outcomeOf(err), "-", outcomeOf(err).explain())
-		logVerdict := notDelivered
-		if deliveredSoFar {
-			logVerdict = deliveredUnverified
-		}
-		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), logVerdict, "error", err.Error())
-		if deliveredSoFar {
-			// The earlier stage already delivered; this later one failed.
-			// That is delivered and unverified, not a failure to deliver.
-			finish(deliveredUnverified)
-		}
-		os.Exit(1)
+
+	end := runRungs(rungs)
+	logAction(word, nd.name, windowTitle, windowPID, path, end.stage, end.verdict, end.result, end.finding)
+	if end.code != 0 {
+		os.Exit(end.code)
 	}
-	fmt.Printf("raised: %v (foreground was 0x%x, now 0x%x)\n", raisedByPattern || fgBefore != foregroundWindow(), fgBefore, foregroundWindow())
-	v, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
-	if v != deliveredVerified {
-		if gone, msg := elementGone(root, walker, nd.name, nd.kind, maxDepth, onlyIn); gone {
-			v, finding = deliveredVerified, msg
-		}
-	}
-	if v == deliveredVerified {
-		fmt.Println("check: confirmed -", finding)
-		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), deliveredVerified, "confirmed", finding)
-		finish(deliveredVerified)
-	}
-	fmt.Println("check: not confirmed -", finding)
-	logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), deliveredUnverified, "not confirmed", finding)
-	// The call went through, only the effect is unproven. That is a verdict of
-	// its own, and it has its own exit code.
-	finish(deliveredUnverified)
+	os.Exit(end.verdict.exitCode())
 }
 
 // modePress presses a button that is named as given.
