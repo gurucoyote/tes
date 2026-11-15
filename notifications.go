@@ -353,8 +353,16 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	scope := parseWindowScope(onlyIn)
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
 	matches := 0
+	var st walkStats
+	budgetEnded := false
 	scanWindows(root, walker, func(w winRef) bool {
-		if time.Now().After(deadline) || matches >= 50 {
+		if time.Now().After(deadline) {
+			// The budget stopped the scan before the next window was even
+			// opened: that is as incomplete as a cut inside a tree.
+			budgetEnded = true
+			return false
+		}
+		if matches >= 50 {
 			return false
 		}
 		if pick > 0 && w.index != pick {
@@ -364,7 +372,7 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		if !ok {
 			return true
 		}
-		walkTree(hit.elem, walker, maxDepth, func() bool {
+		run := walkTree(hit.elem, walker, maxDepth, func() bool {
 			return time.Now().After(deadline) || matches >= 50
 		}, func(child *wa.IUIAutomationElement, nd node, depth int, via string) bool {
 			if n.contains(nd) {
@@ -373,13 +381,19 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 			}
 			return matches < 50
 		})
+		st.nodes += run.nodes
+		st.cut += run.cut
 		if hit.borrowed {
 			hit.elem.Release()
 		}
 		return true
 	})
 	if matches == 0 {
-		if onlyIn != "" {
+		// A walk that ran out of budget saw only part of the tree, so "not
+		// found" would be a claim it cannot support (chen-aik).
+		if st.cut > 0 || budgetEnded {
+			fmt.Printf("no element %q found so far, but the walk was incomplete: %d nodes seen, then the budget ended it. Raise --seconds or --depth and look again.\n", name, st.nodes)
+		} else if onlyIn != "" {
 			fmt.Printf("no element %q in windows containing %q.\n", name, onlyIn)
 		} else {
 			fmt.Printf("no element %q found.\n", name)
