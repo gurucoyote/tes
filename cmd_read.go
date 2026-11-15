@@ -206,6 +206,9 @@ func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun
 					}
 				}
 				fmt.Printf("%s%s\n", strings.Repeat("  ", logical), line)
+				if hint := pageNotExposed(child, nd, web); hint != "" {
+					fmt.Printf("%s<%s>\n", strings.Repeat("  ", logical+1), hint)
+				}
 				walk(child, logical, rawDepth+1, via+"/"+nd.kind)
 			} else {
 				run.unreadable++

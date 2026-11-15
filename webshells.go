@@ -2,7 +2,11 @@
 
 package main
 
-import "strings"
+import (
+	"strings"
+
+	wa "github.com/hnakamur/w32uiautomation"
+)
 
 // Chromium windows (Chrome, Edge, Electron apps) wrap their content in layers
 // of nameless Group, Custom and Pane elements. Depth is spent on wrappers
@@ -37,4 +41,35 @@ func isEmptyWebShell(nd node) bool {
 		return true
 	}
 	return false
+}
+
+// pageNotExposed names the case a reader otherwise reads as "empty page": a
+// Document without a single child in a Chromium window whose document range
+// answers UIA_E_ELEMENTNOTAVAILABLE. Measured 15.11.2026 on Edge: a window that
+// has never been in the foreground keeps its page tree to itself, the document
+// is there but holds nothing and its text is not available (chen-n75).
+//
+// The same HRESULT comes from a page that is really empty, so the wording has
+// to carry both readings. What tells them apart in practice is the name: a
+// built document carries the page title, an unbuilt one has none. Named and
+// childless means empty page; unnamed raises the question instead of claiming
+// an answer.
+func pageNotExposed(e *wa.IUIAutomationElement, nd node, web bool) string {
+	if !web || nd.kind != "Document" {
+		return ""
+	}
+	if child, err := uiaWalker.GetFirstChildElement(e); err == nil && child != nil {
+		child.Release()
+		return ""
+	}
+	// The pattern itself is usually there; the document range is what fails.
+	// textOfElement goes that far and hands the HRESULT back.
+	_, _, code := textOfElement(e)
+	if code != -2147220991 {
+		return ""
+	}
+	if strings.TrimSpace(nd.name) != "" {
+		return "the page is empty: this document has no content"
+	}
+	return "no page content: either the page is empty or this window has not been in front yet, bring it up once and read again"
 }

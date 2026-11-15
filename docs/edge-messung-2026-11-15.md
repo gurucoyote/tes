@@ -61,10 +61,45 @@ liefert ihm eine leere Seite, und chen zeigt sie als gewöhnliche Struktur ohne
 Inhalt. Wer die Ausgabe liest, hält die Seite für leer. Das ist genau die Sorte
 stiller Falschaussage, gegen die Phase 4 und 6 gebaut sind.
 
-Vorschlag, eigener Schritt: wenn ein Knoten Document ist, keine Kinder hat und
-das Fenster zur Chromium-Klasse gehört, eine Zeile anhängen - etwa "page not
-exposed yet: this window has not been in front; bring it up once and read
-again". Dazu eine Laufprobe mit einem frisch geöffneten Edge-Fenster.
+Vorschlag, eigener Schritt (gebaut, siehe unten): wenn ein Knoten Document ist,
+keine Kinder hat und das Fenster zur Chromium-Klasse gehört, eine Zeile anhängen
+- etwa "page not exposed yet: this window has not been in front; bring it up once
+and read again". Dazu eine Laufprobe mit einem frisch geöffneten Edge-Fenster.
+
+## Was chen seit dem 15.11.2026 dazu sagt (chen-n75)
+
+Beim Lesen eines Document-Knotens ohne Kinder in einem Chromium-Fenster fragt
+chen den Textbereich ab. Antwortet der mit 0x80040201 (Element nicht verfügbar),
+hängt chen eine Zeile an. Benanntes Dokument heißt: Seite ist leer. Unbenanntes
+heißt: offen, ob leer oder nicht gebaut.
+
+Laufprobe, alles am echten Programm:
+
+  frischer Edge-Prozess, Fenster nach dem Laden nie im Vordergrund
+      Document [id=RootWebArea]
+        <no page content: either the page is empty or this window has not been
+         in front yet, bring it up once and read again>
+      Knopf nicht vorhanden, 179 Knoten
+
+  dasselbe Fenster einmal nach vorn geholt
+      Hinweis verschwindet, "Tief-Knopf" da, 217 Knoten bei -d 8
+
+  leere Seite (leer.html, Titel "Leer"), Fenster aktiv
+      Document "Leer" [id=RootWebArea]
+        <the page is empty: this document has no content>
+
+  native Probe (Tree probe), Chrome mit Inhalt
+      kein Hinweis, Knotenzahl wie vorher (Tree probe 13 Knoten)
+
+Damit die Unterscheidung: ein gebautes Dokument trägt den Seitentitel, ein
+ungebautes nicht. Ist das Dokument benannt und trotzdem ohne Inhalt, ist die
+Seite leer; ist es unbenannt, sagt chen beide Möglichkeiten und den Handgriff.
+
+Grenze: der Fehlzustand entsteht nur mit einem frisch gestarteten Edge-Prozess,
+dessen Fenster nach dem Laden nie aktiv war. Sobald Edge den Baum einmal gebaut
+hat, sind alle Fenster dieses Prozesses lesbar; ein Wiederholen braucht also
+einen neuen Edge-Prozess. Ein Neustart stellt die Sitzung wieder her, das hilft
+beim Nachstellen.
 
 ## Was für die Wiederholung nötig ist
 
