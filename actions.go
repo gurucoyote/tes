@@ -378,6 +378,21 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	}
 	windowsBefore, titleBefore := windowSet()
 
+	// finish ends the run with the code that belongs to the verdict. 0 means
+	// the action was executed and its effect was seen, 4 that it was delivered
+	// but the effect could not be seen, 3 that nothing was delivered. A macro
+	// or a script can then tell "worked" from "do not know" from "did not
+	// happen" without reading the text.
+	finish := func(v verdict) {
+		os.Exit(v.exitCode())
+	}
+
+	// deliveredSoFar remembers whether an earlier stage already put the
+	// action into the target program. The escalation rule: when a later stage
+	// fails after that, the result stays delivered-and-unverified, never
+	// "nothing delivered".
+	deliveredSoFar := false
+
 	// Background stage: try the legacy layer first. It changes the element
 	// without raising the window (measured 10.11.2026: tick, button, selection).
 	if stage == stageBackground {
@@ -395,14 +410,18 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 				fmt.Printf("raised: %v\n", raisedByLegacy)
 				fmt.Printf("check: confirmed - dialog opened: %s\n", strings.Join(fresh, ", "))
 				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "confirmed", "dialog opened via legacy layer: "+strings.Join(fresh, ", "))
-				return
+				finish(deliveredVerified)
 			}
+			// The call is still running in the target program, so something
+			// reached it. That is delivered, not nothing - and the effect
+			// stays unread, because the modal dialog has not closed yet.
 			fmt.Printf("raised: %v\n", raisedByLegacy)
 			fmt.Println("check: unverifiable - the legacy call did not return within 1500 ms, a modal dialog is holding it. The call was not waited for.")
 			logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "unverifiable", "legacy call still running after 1500 ms")
-			return
+			finish(deliveredUnverified)
 		}
 		if err == nil {
+			deliveredSoFar = true
 			v, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
 			if v != deliveredVerified {
 				if gone, msg := elementGone(root, walker, nd.name, nd.kind, maxDepth, onlyIn); gone {
@@ -413,13 +432,16 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 				fmt.Printf("raised: %v\n", raisedByLegacy || fgBefore != foregroundWindow())
 				fmt.Println("check: confirmed -", finding, "(legacy layer)")
 				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "confirmed", "via legacy layer: "+finding)
-				return
+				finish(deliveredVerified)
 			}
 			if stateBefore >= 0 {
 				if !yes {
 					fmt.Println("no effect in the background window; repeat with --yes to raise the window and use the pattern.")
 					logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "not confirmed", "no effect in the background window (legacy layer)")
-					os.Exit(3)
+					// Delivered, not refused: the legacy call returned, the
+					// program took it, and only the effect stayed unseen. A
+					// later stage failing must not overwrite that.
+					finish(deliveredUnverified)
 				}
 				fmt.Println("legacy layer had no effect; raising the window and using the pattern.")
 			} else {
@@ -427,12 +449,12 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 				fmt.Println("check: unverifiable -", finding, "(legacy layer, no readable state).")
 				fmt.Println("The old layer ran, but this element has no state to read back, so the effect cannot be confirmed. Read the window to see the result.")
 				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "unverifiable", "via legacy layer: "+finding)
-				return
+				finish(deliveredUnverified)
 			}
 		} else if !yes {
 			fmt.Println("error: legacy layer failed:", err, "- repeat with --yes to raise the window.")
 			logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "error", "legacy layer: "+err.Error())
-			return
+			os.Exit(1)
 		} else {
 			fmt.Println("legacy layer failed, raising the window:", err)
 		}
@@ -443,7 +465,12 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	if err != nil {
 		fmt.Println("error:", err)
 		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "error", err.Error())
-		return
+		if deliveredSoFar {
+			// The earlier stage already delivered; this later one failed.
+			// That is delivered and unverified, not a failure to deliver.
+			finish(deliveredUnverified)
+		}
+		os.Exit(1)
 	}
 	fmt.Printf("raised: %v (foreground was 0x%x, now 0x%x)\n", raisedByPattern || fgBefore != foregroundWindow(), fgBefore, foregroundWindow())
 	v, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
@@ -455,10 +482,13 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	if v == deliveredVerified {
 		fmt.Println("check: confirmed -", finding)
 		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "confirmed", finding)
-		return
+		finish(deliveredVerified)
 	}
 	fmt.Println("check: not confirmed -", finding)
 	logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "not confirmed", finding)
+	// The call went through, only the effect is unproven. That is a verdict of
+	// its own, and it has its own exit code.
+	finish(deliveredUnverified)
 }
 
 // modePress presses a button that is named as given.
