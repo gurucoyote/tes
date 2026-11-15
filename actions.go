@@ -246,15 +246,12 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 	scope := parseWindowScope(onlyIn)
 	var f finding
 
-	scanWindows(root, walker, func(w winRef) bool {
-		if len(f.hits) >= 2 {
-			return false
-		}
-		// The wide probe costs a walk of every window; it is only worth it
-		// while nothing has been found yet.
-		hit, ok := scope.resolve(w, walker, len(f.hits) == 0)
+	// probe walks one window and records hits. deep adds the embedded-dialog
+	// widening; it costs a four-level walk of the window.
+	probe := func(w winRef, deep bool) {
+		hit, ok := scope.resolve(w, walker, deep)
 		if !ok {
-			return true
+			return
 		}
 		// A branch that is too deep ends, but the search goes on with the
 		// next sibling. Returning false there used to abort the whole level,
@@ -287,8 +284,30 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 		if hit.borrowed {
 			hit.elem.Release()
 		}
-		return true
+	}
+
+	// Windows the --in text names are probed first. Scanning in index order made
+	// every foreign window pay the embedded-dialog walk before the target was
+	// even looked at (chen-t0x, measured 14.11.2026: 3-5 s for a unique button
+	// in window 10, with 13 nodes). The others keep their original order and
+	// follow, so a name that only lives in an embedded dialog is still found.
+	var later []winRef
+	scanWindows(root, walker, func(w winRef) bool {
+		if len(f.hits) >= 2 {
+			return false
+		}
+		if !scope.titleMatches(w) {
+			w.elem.AddRef()
+			later = append(later, w)
+			return true
+		}
+		probe(w, len(f.hits) == 0)
+		return len(f.hits) < 2
 	})
+	for _, w := range later {
+		probe(w, len(f.hits) == 0)
+		w.elem.Release()
+	}
 	return f
 }
 

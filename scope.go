@@ -38,6 +38,16 @@ type scopeHit struct {
 	borrowed bool
 }
 
+// titleMatches reports whether the --in text names this window directly. The
+// scan takes matching windows first; everything else is opened up for embedded
+// dialogs only as a fallback.
+func (s windowScope) titleMatches(w winRef) bool {
+	if s.pid >= 0 || s.titlePart == "" {
+		return true
+	}
+	return strings.Contains(strings.ToLower(w.header()), s.titlePart)
+}
+
 // resolve answers whether this window is in scope, and which element inside it
 // to walk. The embedded-dialog branch is not decoration: Word's "Drucken"
 // carries a title of its own while the window carries the file name, so a
@@ -58,7 +68,7 @@ func (s windowScope) resolve(w winRef, walker *wa.IUIAutomationTreeWalker, deep 
 	if s.titlePart == "" {
 		return scopeHit{elem: w.elem, header: w.header()}, true
 	}
-	if strings.Contains(strings.ToLower(w.header()), s.titlePart) {
+	if s.titleMatches(w) {
 		return scopeHit{elem: w.elem, header: w.header()}, true
 	}
 	if !deep {

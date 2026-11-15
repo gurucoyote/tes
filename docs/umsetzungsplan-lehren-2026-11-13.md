@@ -206,11 +206,22 @@ Stand 14.11.2026: gebaut und geprüft.
   Der eindeutige Fall kostet also nichts, der doppelte wird schneller, weil die
   Suche beim zweiten Treffer aufhört.
 
-  Nebenbefund, noch nicht behoben: die absoluten Zeiten sind hoch, weil die
-  Suche die Fenster in Indexreihenfolge abarbeitet und vor dem Zielfenster jeden
-  fremden Fenster auf eingebettete Dialoge absucht. Mit --in wäre es billig,
-  die Fenster nach Titelübereinstimmung zu ordnen. Eigenes Ticket, nicht Teil
-  dieser Phase.
+  Nebenbefund, behoben am 15.11.2026 (chen-t0x): die absoluten Zeiten waren
+  hoch, weil die Suche die Fenster in Indexreihenfolge abarbeitete und vor dem
+  Zielfenster jedes fremde Fenster auf eingebettete Dialoge absuchte. Mit --in
+  nimmt sie jetzt zuerst die Fenster, deren Titel passt, und öffnet die übrigen
+  nur nach, wenn dort nichts gefunden wurde (scope.titleMatches, die Nachlese
+  steht in findElementByNameFull).
+
+  Messung, im Wechsel vor und nach, sieben Läufe je Seite, Ziel war ein
+  eindeutiger Knopf in Fenster 14 mit dreizehn Fenstern davor, ganze
+  Prozesslaufzeit inklusive Start:
+    vorher min 3405 ms, Median 4481 ms
+    nachher min 2293 ms, Median 2576 ms
+  Ausgabe und Rückgabewerte vorher und nachher gleich (eindeutig gefunden,
+  zwei Treffer verweigert mit Exitcode 3). Der Rückweg über eingebettete
+  Dialoge ist nicht am echten Dialog geprüft, dafür bräuchte es Word; er läuft
+  unverändert im zweiten Durchgang.
 
 ## Phase 3 — Urteil als eigener Typ, Rückgabewerte neu
 
