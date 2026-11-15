@@ -144,12 +144,15 @@ func printTree(target *wa.IUIAutomationElement, maxDepth, seconds int, deadline 
 			run.cutAt = at
 		}
 	}
-	var walk func(e *wa.IUIAutomationElement, depth int, via string)
-	walk = func(e *wa.IUIAutomationElement, depth int, via string) {
+	rootNode, _ := cachedNode(target)
+	web := classIsChromium(rootNode.class)
+	rawCap := maxDepth + 16
+	var walk func(e *wa.IUIAutomationElement, depth int, rawDepth int, via string)
+	walk = func(e *wa.IUIAutomationElement, depth, rawDepth int, via string) {
 		if !run.complete {
 			return
 		}
-		if depth > maxDepth {
+		if depth > maxDepth || rawDepth > rawCap {
 			// The depth limit is a cut like any other. It used to end the
 			// branch silently, so a tree that stopped at -d 3 looked complete
 			// (Phase 4, chen-qq5).
@@ -186,16 +189,26 @@ func printTree(target *wa.IUIAutomationElement, maxDepth, seconds int, deadline 
 				child.Release()
 				return
 			}
-			run.nodes++
 			if nd, err := cachedNode(child); err == nil {
+				// An empty web shell holds no information, only depth:
+				// it is not counted and does not deepen the indent
+				// (Phase 5, chen-peo).
+				shell := web && isEmptyWebShell(nd)
+				if !shell {
+					run.nodes++
+				}
+				logical := depth + 1
+				if shell {
+					logical = depth
+				}
 				line := nd.line()
 				if coordsMode {
 					if r, rerr := child.Get_CurrentBoundingRectangle(); rerr == nil {
 						line += fmt.Sprintf("  [%d,%d %dx%d]", r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top)
 					}
 				}
-				fmt.Printf("%s%s\n", strings.Repeat("  ", depth), line)
-				walk(child, depth+1, via+"/"+nd.kind)
+				fmt.Printf("%s%s\n", strings.Repeat("  ", logical), line)
+				walk(child, logical, rawDepth+1, via+"/"+nd.kind)
 			} else {
 				fmt.Printf("%s<unreadable: %v>\n", strings.Repeat("  ", depth), err)
 			}
@@ -204,7 +217,7 @@ func printTree(target *wa.IUIAutomationElement, maxDepth, seconds int, deadline 
 			ch.Release()
 		}
 	}
-	walk(target, 1, "")
+	walk(target, 1, 1, "")
 	if line := run.summary(); line != "" {
 		fmt.Println("\n" + line)
 	}

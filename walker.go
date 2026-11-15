@@ -56,9 +56,16 @@ func (r treeRun) summary() string {
 func walkTree(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, stop func() bool, visit walkVisitor) walkStats {
 	var st walkStats
-	var walk func(x *wa.IUIAutomationElement, depth int, via string) bool
-	walk = func(x *wa.IUIAutomationElement, depth int, via string) bool {
-		if depth > maxDepth {
+	rootNode, _ := cachedNode(root)
+	web := classIsChromium(rootNode.class)
+	// Two depths: the logical one is what a reader counts and what --depth
+	// means; the raw one only keeps a wrapper chain from running forever.
+	// Empty web shells keep the logical depth and are not counted, which is
+	// what makes a page reachable at the same -d (Phase 5).
+	rawCap := maxDepth + 16
+	var walk func(x *wa.IUIAutomationElement, depth int, rawDepth int, via string) bool
+	walk = func(x *wa.IUIAutomationElement, depth, rawDepth int, via string) bool {
+		if depth > maxDepth || rawDepth > rawCap {
 			return true
 		}
 		if stop != nil && stop() {
@@ -71,14 +78,21 @@ func walkTree(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		}
 		for {
 			nd, _ := cachedNode(child)
-			st.nodes++
+			shell := web && isEmptyWebShell(nd)
+			if !shell {
+				st.nodes++
+			}
+			logical := depth + 1
+			if shell {
+				logical = depth
+			}
 			current := via + "/" + nd.kind
-			if !visit(child, nd, depth+1, current) {
+			if !visit(child, nd, logical, current) {
 				st.cut++
 				child.Release()
 				return false
 			}
-			if !walk(child, depth+1, current) {
+			if !walk(child, logical, rawDepth+1, current) {
 				child.Release()
 				return false
 			}
@@ -90,6 +104,6 @@ func walkTree(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 			child = next
 		}
 	}
-	walk(root, 1, "")
+	walk(root, 1, 1, "")
 	return st
 }
