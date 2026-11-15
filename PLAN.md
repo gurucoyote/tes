@@ -1141,7 +1141,8 @@ Stand 12.11.2026, gebaut und geprobt:
   Nicht geprobt: press und die anderen Aktionen an einem echten Dialog - der
   einzige offene Dialog war Martins Outlook-Erinnerung, die niemand druecken
   darf. Die Aktionspfade sind unveraendert, nur der Aufruf ist neu.
-  Der alte Einstieg "chen TITEL" bleibt als Kurzform fuer "chen read TITEL".
+  Der alte Einstieg "chen TITEL" ist keine Kurzform; cobra lehnt ein unbekanntes
+  erstes Wort ab, und das bleibt so (gemessen 15.11.2026, chen-rbz).
 
 Preis, der bewusst gezahlt wird: rund ein Megabyte mehr Binary durch cobra und
 pflag. Bei chen zaehlt Startzeit, nicht Groesse.

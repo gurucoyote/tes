@@ -643,11 +643,26 @@ greift. Deshalb die Gegenprobe in einer nativen Anwendung als Pflichtgate.
 1. Braucht chen nach dem Umbau noch getrennte Befehle für Baum, Text und
    Bericht, oder wird das ein Befehl mit Auswahl? "unsicher". Erst nach Phase 1
    entscheiden, weil dann sichtbar wird, wie viel gemeinsam ist.
+   Entschieden am 15.11.2026 (chen-rbz): ein Befehl mit Auswahl. chen read hat
+   drei Modi, --tree (Vorgabe), --text und --dialogs; chen text und chen report
+   sind weg, ohne Alias, wie es die Regel verlangt. Flags, die zu einem anderen
+   Modus gehören, werden mit Rückgabewert 2 abgelehnt.
 2. Ist die logische Tiefe das richtige Maß für --max-depth, oder braucht es
    zwei Schalter? Vorschlag: ein Schalter, logisch, rohe Tiefe als Sicherung.
+   Entschieden am 15.11.2026 (chen-rbz): ein Schalter, logisch. Die rohe Tiefe
+   bleibt die interne Sicherung maxDepth plus 16 und bekommt keinen Schalter;
+   seit es einen Befehl mit drei Modi gibt, wäre ein zweiter Tiefenbegriff an
+   einer Stelle erklärt und damit billig, aber ein Begriff mehr, den man bei
+   jeder Ausgabe mitdenken muss.
 3. Soll die Verweigerung bei Mehrdeutigkeit eine Auswahl über den Pfad
    anbieten, also eine Kopiervorlage statt einer Erfindung? Vorschlag: ja, aber
    erst wenn ein echter Fall es verlangt.
+
+Nebenbefund 15.11.2026, im selben Schritt erledigt: der Einstieg "chen TITEL",
+den der Plan als Kurzform für "chen read TITEL" nannte, war nie in Kraft -
+cobra lehnt ein unbekanntes erstes Wort ab, bevor der Befehl läuft. Das bleibt
+so (Schutz vor einem Tippfehler, der sonst als Fenstersuche durchgeht), der tote
+Zweig in root.go ist weg, der Plan sagt jetzt die Wahrheit.
 
 ## Vorgeschlagene Tickets
 

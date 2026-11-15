@@ -1,0 +1,67 @@
+chen: zwei Entscheidungen, Stand 15.11.2026
+Kontext zum Lesen, keine Empfehlung. Beides steht im Umsetzungsplan als offene Frage.
+
+ENTSCHEIDUNG 1: Was bedeutet -d (--max-depth)
+
+Was heute gilt
+- Es gibt einen Schalter: -d/--depth, Vorgabe 8, dazu -s/--seconds für die Zeit.
+- Er zählt logische Tiefe: ein Element zählt eine Ebene, wenn es etwas trägt, also Namen oder ID.
+- Leere Web-Hüllen in Chromium-Fenstern fallen weg: namenlose Group, Custom, Pane ohne ID.
+- Sie zählen keine Ebene und rücken die Ausgabe nicht ein, die Seite liegt also auf kleiner Tiefe.
+- Daneben gibt es eine rohe Tiefe, aber nur als Sicherung gegen Endlosschleifen: maxDepth plus 16.
+- Diese rohe Tiefe ist kein Schalter, man kann sie nicht einstellen.
+
+Gemessen
+- Chrome, Seite hinter zehn leeren Hüllen: -d 6 reicht bis zum Knopf, in Edge genauso.
+- Chrome bei -d 20: 207 Knoten statt 186 mit Hüllen, und der Lauf ist vollständig statt abgeschnitten.
+- Native Fenster bleiben unverändert: Notepad 68 Knoten, WinForms 13, vorher wie nachher.
+- Edge 192 Knoten gegen Chrome 161 auf derselben Seite, der Unterschied ist die Browser-Oberfläche.
+
+Was zur Wahl steht
+a) Alles bleibt, ein Schalter, logisch. Rohe Tiefe nur intern als Sicherung.
+   Vorteil: -d heißt, was ein Leser zählt, auch bei Web-Seiten.
+   Nachteil: die Zahl ist zwischen Programmen nicht vergleichbar, 6 bei Chrome ist nicht 6 bei Notepad.
+b) Zwei Schalter: -d logisch, neu --raw-depth roh.
+   Vorteil: brauchbar für Fehlersuche und für Vergleiche zwischen Programmen.
+   Nachteil: ein zweiter Begriff, den man verstehen muss, und mehr Oberfläche, die stimmen muss.
+c) Nur roh, logisch fällt weg.
+   Vorteil: ein Begriff, überall dasselbe.
+   Nachteil: die Web-Hüllen-Regel aus Phase 5 wird unsichtbar, eine Seite wäre wieder tief.
+
+Der Vorschlag im Plan ist a.
+>> ja, mach a
+
+ENTSCHEIDUNG 2: Baum, Text und Bericht, drei Befehle oder einer
+
+Was heute gilt
+- chen read: Baum Zeile für Zeile, mit Tiefe, Zeitgrenze, optional Koordinaten und Lesereihenfolge.
+- chen text: Text über das TextPattern, der Weg für Terminals und Rich-Edit-Felder.
+- chen report: offene Dialoge mit Texten, Feldern, Knöpfen und Standardknopf, kann --json und --press.
+- Alle drei nehmen das Fenster per Titelteil oder --pick, dazu -d und -s. Die ersten Schritte sind gleich.
+
+Was gemeinsam ist
+- Fenster auflösen, Tiefe und Zeit (seit heute ein Budget), Fensterliste, Ausgabehelfer.
+- Getrennt bleibt der Kern: read läuft mit Abbruchgründen, text fragt das TextPattern, report sammelt Dialoge.
+
+Was zur Wahl steht
+a) Drei Befehle bleiben.
+   Vorteil: jede Frage hat ihren Namen, Skripte und Makros bleiben stabil, --json bleibt beim Bericht.
+   Nachteil: drei Stellen mit denselben ersten Schritten, dreimal -d und -s erklärt.
+b) Ein Befehl mit Auswahl, etwa chen show --tree, --text, --dialogs.
+   Vorteil: eine Stelle für Fenster und Grenzen, gleichbleibende Schalter, ein Ort für --json.
+   Nachteil: die Aufrufschnittstelle ändert sich, Makros, Notizen und der Agent nutzen heute die drei Namen.
+c) Ein Befehl, der ohne Auswahl alles drei liefert.
+   Vorteil: nichts zu merken.
+   Nachteil: viel Ausgabe auf einmal, und die Zeitgrenze verteilt sich auf drei Läufe.
+
+Im Plan steht bei Frage 1 ausdrücklich "unsicher"; entschieden werden sollte es, wenn sichtbar ist, wie viel gemeinsam ist.
+Seit Phase 1 ist das sichtbar: gemeinsam sind etwa sechs Helfer, getrennt bleibt der Kern.
+
+Beides zusammen gedacht
+- Wird die Tiefe in roh und logisch getrennt, wächst die Zahl der Schalter, ein gemeinsamer Befehl wäre der Ort dafür.
+- Bleiben die drei Befehle, kostet der zweite Tiefenschalter drei Erklärungen statt einer.
+
+Was ich für die Entscheidung brauche
+- Bei 1: reicht dir logische Tiefe, oder willst du die rohe Zahl selbst in der Hand haben?
+- Bei 2: sollen die drei Namen bleiben, oder ist dir ein Befehl mit Auswahl lieber?
+>> mac hbefehl mit Auswahl, und entscheide frage 1 dann passend

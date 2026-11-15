@@ -42,26 +42,36 @@ const rootLong = `chen reads the accessibility (UIA) tree of Windows windows and
 text. It reads dialogs, toasts, Excel and Word without a keyboard, a click or
 a focus change.
 
+"chen read" prints the tree; --text and --dialogs are the other two views of
+the same window, with the same depth and time flags. "chen" alone lists the
+open windows.
+
 Read only by default: nothing is clicked, typed or focused. --help on a
 subcommand shows its own arguments and examples.`
 
 func newRootCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "chen [WINDOW]",
+		Use:   "chen",
 		Short: "Read and operate Windows windows through UI Automation",
 		Long:  rootLong,
 		Example: `  chen                          list the open windows
   chen read "Notepad"           tree of a window, by title part
   chen read --pick 3 6          tree of window 3, depth 6
-  chen report                   dialogs on screen
+  chen read --text hermes       the text of a terminal
+  chen read --dialogs           dialogs on screen
   chen press "OK" --in "Setup"  press a button
   chen gui probe.js             run a probe window from a script`,
 		SilenceUsage:  true,
 		SilenceErrors: false,
 		RunE: func(c *cobra.Command, args []string) error {
 			if len(args) > 0 {
-				// "chen Notepad" was the shortcut for "chen read Notepad".
-				return runRead(args)
+				// Not reachable: with subcommands cobra refuses an unknown
+				// first word before RunE ("unknown command"). That is the
+				// wanted behaviour, because "chen report" must not silently
+				// become a window lookup for the title "report"
+				// (measured 15.11.2026, so the old "chen TITEL" shortcut was
+				// never in effect, chen-rbz).
+				return fmt.Errorf("unknown command %q, list the windows with \"chen\"", args[0])
 			}
 			listWindows(uiaRoot, uiaWalker)
 			return nil
@@ -105,7 +115,6 @@ func newRootCmd() *cobra.Command {
 	cmd.AddCommand(
 		newWindowsCmd(),
 		newReadCmd(),
-		newTextCmd(),
 		newWatchCmd(),
 		newEventsCmd(),
 		newLatencyCmd(),
@@ -113,7 +122,6 @@ func newRootCmd() *cobra.Command {
 		newFocusedCmd(),
 		newNotificationsCmd(),
 		newFindCmd(),
-		newReportCmd(),
 		newPressCmd(),
 		newToggleCmd(),
 		newSelectCmd(),

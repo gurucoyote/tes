@@ -20,6 +20,18 @@ Urteile und Exitcodes:
 
 ## Was in dieser Sitzung gebaut wurde
 
+Ein Befehl mit drei Modi (Ticket chen-rbz): chen read hat jetzt
+--tree (Vorgabe), --text und --dialogs. chen text und chen report sind weg, ohne
+Alias. Flags, die zu einem anderen Modus gehören, werden mit Rückgabewert 2
+abgelehnt; --dialogs nimmt kein Fenster und kein --pick.
+
+Prüfung: alter Stand aus HEAD gegen den neuen an Tree probe und Focus probe,
+Baum, Text, Dialoge samt --json und --states, alles Zeile für Zeile gleich.
+
+Dazu zwei Entscheidungen, beide im Plan nachgetragen: eine logische Tiefe bleibt
+der einzige Tiefenschalter (kein --raw-depth), und der Einstieg "chen TITEL" war
+nie in Kraft, weil cobra ein unbekanntes erstes Wort ablehnt.
+
 Phase 8, Zeitbudget als Wert (Ticket chen-ebg, Commit 030e70b):
 
   Neue Datei budget.go mit dem Typ budget: Zeitgrenze, Schrittgrenze, nil heißt

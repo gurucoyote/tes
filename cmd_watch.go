@@ -150,7 +150,7 @@ func newFindCmd() *cobra.Command {
 		Short: "Find an element by name in every window",
 		Long: `Look for an element whose name contains NEEDLE. Cell contents do not count:
 Excel does not put cells into the tree as named elements, use "chen excel" for
-those. Text from terminals and rich edit controls comes through "chen text".
+those. Text from terminals and rich edit controls comes through "chen read --text".
 
 Prefix the needle with "id:" to look for the AutomationId instead of the name,
 and match it exactly. That is the same form press takes, and it is the one that

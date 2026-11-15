@@ -5,6 +5,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 
@@ -12,29 +13,78 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Options of the two tree readers. They are package level so runRead can be
-// reached from the root command without arguments gymnastics.
+// Options of the read command. One command, three modes: the tree, the text and
+// the dialogs. They share the window choice, the depth and the time limit, so
+// they share one set of flags (decided 15.11.2026, chen-rbz).
+//
+// The flags are package level so the root command can reach runRead without
+// arguments gymnastics.
 var (
 	readPick    int
 	readDepth   int
 	readSeconds int
+
+	readTree    bool
+	readText    bool
+	readDialogs bool
+
+	// Flags of the dialogs mode only. They live here so --help shows one
+	// command; readMode refuses them in the other two modes.
+	readJSON   bool
+	readPress  string
+	readYes    bool
+	readDryRun bool
+	readStates bool
 )
 
 func newReadCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "read [WINDOW]",
-		Short: "Print the tree of one window",
-		Long: `Print the accessibility tree of one window, by title part or by number from
-"chen windows". WINDOW may be omitted when --pick is given.
+		Short: "Read a window: tree, text or dialogs",
+		Long: `Read a window or the whole screen and print what it offers. One command,
+three modes, one set of window and time flags:
+
+  --tree      the accessibility tree, one element per line (the default)
+  --text      the text through the TextPattern; this is the way to read
+              terminals and rich edit controls, whose text is not in the tree
+              nodes. Lines are padded to the terminal width and do not always
+              end with a newline
+  --dialogs   every open dialog with its texts, fields and buttons, in reading
+              order (top to bottom, then left to right, 8 pixel tolerance)
 
 Depth and seconds are positional after the window: "chen read Notepad 6 25"
-reads six levels deep with a 25 second time limit.`,
+reads six levels deep with a 25 second time limit. WINDOW may be omitted when
+--pick is given.
+
+The dialogs mode looks at every window and takes no window argument. With
+--press it reads and acts in one call: the target is a number from the report or
+a button name. Without --yes only the background path is taken. --states adds
+the state bits of every button, for diagnosing the default button
+(STATE_SYSTEM_DEFAULT is 0x100). Word's classic dialogs (class bosa_sdm_*) are
+child windows of the document window and are collected too; a duplicate label is
+dropped. --json prints the report as one object.`,
 		Example: `  chen read Notepad
+  chen read Notepad --text
   chen read "datei.xlsx - Excel" 10 30
-  chen read --pick 3 --depth 6
-  chen read Notepad --coords --reading-order`,
+  chen read --pick 3 --depth 6 --coords
+  chen read --dialogs
+  chen read --dialogs --json
+  chen read --dialogs --press "Nicht speichern" --yes --dry-run
+  chen read --text hermes 8 40`,
 		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, args []string) error {
+			mode, err := readMode(len(args) > 0)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "chen read: %s\n", err)
+				os.Exit(2)
+			}
+			switch mode {
+			case "text":
+				return runText(args)
+			case "dialogs":
+				runDialogs()
+				return nil
+			}
 			return runRead(args)
 		},
 	}
@@ -42,48 +92,61 @@ reads six levels deep with a 25 second time limit.`,
 	f.IntVar(&readPick, "pick", 0, "window number from the window list")
 	f.IntVarP(&readDepth, "depth", "d", 8, "maximum depth of the tree")
 	f.IntVarP(&readSeconds, "seconds", "s", 20, "time limit for the whole read")
+	f.BoolVar(&readTree, "tree", false, "read the accessibility tree (the default)")
+	f.BoolVar(&readText, "text", false, "read the text through the TextPattern")
+	f.BoolVar(&readDialogs, "dialogs", false, "describe the open dialogs")
+	f.BoolVar(&readJSON, "json", false, "dialogs: print the report as one JSON object")
+	f.StringVar(&readPress, "press", "", "dialogs: press this dialog number or button name")
+	f.BoolVar(&readYes, "yes", false, "dialogs: allow an action that needs the foreground")
+	f.BoolVarP(&readDryRun, "dry-run", "n", false, "dialogs: show what would happen, change nothing")
+	f.BoolVar(&readStates, "states", false, "dialogs: add the state bits of every button")
 	return cmd
 }
 
-func newTextCmd() *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "text [WINDOW]",
-		Short: "Print the text of one window through the TextPattern",
-		Long: `Print the text a window offers through the TextPattern. This is the way to
-read terminals and rich edit controls: their text is not in the tree nodes,
-only in the text pattern. Lines are padded to the terminal width and do not
-always end with a newline.`,
-		Example: `  chen text hermes 8 40
-  chen text --pick 2`,
-		Args: cobra.ArbitraryArgs,
-		RunE: func(c *cobra.Command, args []string) error {
-			title, index, depth, seconds, err := readArgs(args)
-			if err != nil {
-				return err
-			}
-			target, err := resolveWindow(title, index)
-			if err != nil {
-				return err
-			}
-			defer target.Release()
-			if tn, err := cachedNode(target); err == nil {
-				fmt.Printf("window: %s\n\n", tn.line())
-			}
-			b := newBudget(seconds)
-			known, absent, unknown := dumpText(target, uiaWalker, depth, b)
-			fmt.Printf("\ntextPattern: %d nodes with text (known), %d without the pattern (absent), %d query failed (unknown)\n", known, absent, unknown)
-			if b.over() {
-				fmt.Printf("\n%s, tree incomplete\n", b.reason())
-			}
-			fmt.Printf("\n%d nodes, max depth %d\n", known, depth)
-			return nil
-		},
+// readMode says which of the three outputs was asked for and refuses flags that
+// belong to another mode. Two modes at once were never a call anyone meant, and
+// a --json on a tree would be a promise the output cannot keep.
+func readMode(hasWindowArg bool) (string, error) {
+	n := 0
+	for _, on := range []bool{readTree, readText, readDialogs} {
+		if on {
+			n++
+		}
 	}
-	f := cmd.Flags()
-	f.IntVar(&readPick, "pick", 0, "window number from the window list")
-	f.IntVarP(&readDepth, "depth", "d", 8, "maximum depth of the tree")
-	f.IntVarP(&readSeconds, "seconds", "s", 20, "time limit for the whole read")
-	return cmd
+	if n > 1 {
+		return "", errors.New("give one of --tree, --text, --dialogs")
+	}
+	mode := "tree"
+	switch {
+	case readText:
+		mode = "text"
+	case readDialogs:
+		mode = "dialogs"
+	}
+	dialogsOnly := []struct {
+		set  bool
+		name string
+	}{
+		{readJSON, "--json"},
+		{readPress != "", "--press"},
+		{readYes, "--yes"},
+		{readDryRun, "--dry-run"},
+		{readStates, "--states"},
+	}
+	for _, f := range dialogsOnly {
+		if f.set && mode != "dialogs" {
+			return "", fmt.Errorf("%s belongs to --dialogs", f.name)
+		}
+	}
+	if mode == "dialogs" {
+		if hasWindowArg {
+			return "", errors.New("--dialogs reads every window, name no window")
+		}
+		if readPick != 0 {
+			return "", errors.New("--dialogs reads every window, --pick does not apply")
+		}
+	}
+	return mode, nil
 }
 
 // readArgs splits "TITEL [tiefe] [sekunden]" and fills the flag values.
@@ -107,6 +170,42 @@ func readArgs(args []string) (title string, index, depth, seconds int, err error
 		}
 	}
 	return title, readPick, depth, seconds, nil
+}
+
+// runText prints the text of one window through the TextPattern.
+func runText(args []string) error {
+	title, index, depth, seconds, err := readArgs(args)
+	if err != nil {
+		return err
+	}
+	target, err := resolveWindow(title, index)
+	if err != nil {
+		return err
+	}
+	defer target.Release()
+	if tn, err := cachedNode(target); err == nil {
+		fmt.Printf("window: %s\n\n", tn.line())
+	}
+	b := newBudget(seconds)
+	known, absent, unknown := dumpText(target, uiaWalker, depth, b)
+	fmt.Printf("\ntextPattern: %d nodes with text (known), %d without the pattern (absent), %d query failed (unknown)\n", known, absent, unknown)
+	if b.over() {
+		fmt.Printf("\n%s, tree incomplete\n", b.reason())
+	}
+	fmt.Printf("\n%d nodes, max depth %d\n", known, depth)
+	return nil
+}
+
+// runDialogs prints the dialog report, or reads and presses in one call.
+func runDialogs() {
+	if readStates {
+		debugStates = true
+	}
+	if readPress != "" {
+		modeReportPress(uiaRoot, uiaWalker, readPress, readDepth, readSeconds, readYes, readDryRun, readJSON)
+		return
+	}
+	modeReport(uiaRoot, uiaWalker, readDepth, readSeconds, readJSON)
 }
 
 // runRead prints the tree. It is also the path for "chen WINDOW".

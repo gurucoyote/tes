@@ -41,7 +41,7 @@ Ablauf, dreimal reproduziert:
   Edge mit --new-window auf die Testseite geöffnet, danach Chrome nach vorn.
   chen read auf das Edge-Fenster: 182 Knoten, Document [id=RootWebArea] ohne
   Kinder, "Tief-Knopf" nicht vorhanden. Drei Wiederholungen, gleiches Ergebnis.
-  chen text auf dasselbe Fenster: TextPattern des RootWebArea antwortet mit
+  chen read --text auf dasselbe Fenster: TextPattern des RootWebArea antwortet mit
   HRESULT 0x80040201 (UIA_E_ELEMENTNOTAVAILABLE), also "Element nicht
   verfügbar", nicht "kein Text".
 
