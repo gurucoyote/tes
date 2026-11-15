@@ -716,7 +716,7 @@ func waitWindowGone(windowHandle uintptr, windowTitle string, root *wa.IUIAutoma
 		added, _ := difference(titleBefore, title)
 		hint := ""
 		if added != "" {
-			hint = ", new: " + added
+			hint = ", new: " + displayTitles(added)
 		}
 		if gone {
 			return true, "window gone: " + windowTitle + hint

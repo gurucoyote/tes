@@ -214,19 +214,19 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 				// once are a glitch of the scan, not a result: seen 12.11.2026,
 				// when a doomed scan reported every window as gone.
 				if n := len(strings.Split(gone, "|")); n > 1 {
-					last = fmt.Sprintf("%d windows vanished at once, that is no effect of one action: %s", n, gone)
+					last = fmt.Sprintf("%d windows vanished at once, that is no effect of one action: %s", n, displayTitles(gone))
 					if time.Now().After(deadline) {
 						return deliveredUnverified, last
 					}
 					time.Sleep(confirmationStep)
 					continue
 				}
-				return deliveredVerified, "window gone: " + gone
+				return deliveredVerified, "window gone: " + displayTitles(gone)
 			case added != "":
 				if d, ok := appearedDialog(root, walker, elem, added); ok {
 					return deliveredVerified, fmt.Sprintf("dialog opened: %s (%s)", d.Title, d.ClassName)
 				}
-				last = "a window appeared, but no dialog of this program: " + added
+				last = "a window appeared, but no dialog of this program: " + displayTitles(added)
 			default:
 				last = "window set changed without a new or vanished title; not counted"
 			}
@@ -274,7 +274,10 @@ func appearedDialog(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 	return nil, false
 }
 
-// difference names the newly added and the vanished titles.
+// difference names the newly added and the vanished titles, joined with "|"
+// like every other title set in this file. It used to join with ", " while the
+// callers split on "|", so both checks read the whole set as one title and
+// never fired (chen-5am, seen 15.11.2026).
 func difference(before, after string) (added, via string) {
 	previous := map[string]bool{}
 	for _, t := range strings.Split(before, "|") {
@@ -295,5 +298,13 @@ func difference(before, after string) (added, via string) {
 			w = append(w, t)
 		}
 	}
-	return strings.Join(h, ", "), strings.Join(w, ", ")
+	// Sorted, so the same screen gives the same sentence in the same order.
+	sort.Strings(h)
+	sort.Strings(w)
+	return strings.Join(h, "|"), strings.Join(w, "|")
+}
+
+// displayTitles turns a title set back into something to read.
+func displayTitles(set string) string {
+	return strings.ReplaceAll(set, "|", ", ")
 }
