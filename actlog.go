@@ -46,35 +46,45 @@ func closeActLog() {
 	}
 }
 
-// actEntry is one line of the act log.
+// actEntry is one line of the act log. Result and Finding are the words a
+// person reads; Delivered, Verified and RetrySafe are the same statement in a
+// form a script can branch on, so that "worked" is not confused with "do not
+// know" and with "did not happen".
 type actEntry struct {
-	Time    string `json:"time"`
-	Action  string `json:"action"`
-	Target  string `json:"target"`
-	Window  string `json:"window"`
-	PID     int32  `json:"pid"`
-	Path    string `json:"path"`
-	Stage   string `json:"stage"`
-	Result  string `json:"result"`
-	Finding string `json:"finding"`
+	Time      string `json:"time"`
+	Action    string `json:"action"`
+	Target    string `json:"target"`
+	Window    string `json:"window"`
+	PID       int32  `json:"pid"`
+	Path      string `json:"path"`
+	Stage     string `json:"stage"`
+	Result    string `json:"result"`
+	Finding   string `json:"finding"`
+	Delivered bool   `json:"delivered"`
+	Verified  bool   `json:"verified"`
+	RetrySafe bool   `json:"retry_safe"`
 }
 
 // actLogLine appends one JSON line. A write error is reported once and then
 // swallowed: an action must not fail because the protocol could not be written.
-func actLogLine(action, target, window string, pid int32, path, stage, result, finding string) {
+func actLogLine(action, target, window string, pid int32, path, stage string,
+	v verdict, result, finding string) {
 	if actLogHandle == nil {
 		return
 	}
 	line, err := json.Marshal(actEntry{
-		Time:    time.Now().Format(time.RFC3339),
-		Action:  action,
-		Target:  target,
-		Window:  window,
-		PID:     pid,
-		Path:    path,
-		Stage:   stage,
-		Result:  result,
-		Finding: finding,
+		Time:      time.Now().Format(time.RFC3339),
+		Action:    action,
+		Target:    target,
+		Window:    window,
+		PID:       pid,
+		Path:      path,
+		Stage:     stage,
+		Result:    result,
+		Finding:   finding,
+		Delivered: v.delivered(),
+		Verified:  v == deliveredVerified,
+		RetrySafe: v.retrySafe(),
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "act log: %v\n", err)

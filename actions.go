@@ -315,10 +315,11 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 // action ran on which element and window, under which policy stage, and
 // whether anything showed for it. Lines start with "act:" so a reader can tell
 // them apart from observations.
-func logAction(action, target, window string, pid int32, path, stage, result, finding string) {
+func logAction(action, target, window string, pid int32, path, stage string,
+	v verdict, result, finding string) {
 	fmt.Printf("act: %s %q window=%q pid=%d stage=%s result=%s path=%q finding=%q\n",
 		action, target, window, pid, stage, result, path, finding)
-	actLogLine(action, target, window, pid, path, stage, result, finding)
+	actLogLine(action, target, window, pid, path, stage, v, result, finding)
 }
 
 // handleAction is the common flow for all element actions.
@@ -332,7 +333,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	f := findElementByNameFull(root, walker, name, maxDepth, onlyIn, kind)
 	if f.ambiguous() {
 		fmt.Print(f.ambiguity(word, name))
-		logAction(word, name, f.window, f.pid, "", "-", "refused",
+		logAction(word, name, f.window, f.pid, "", "-", notDelivered, "refused",
 			fmt.Sprintf("ambiguous: %d hits", len(f.hits)))
 		f.discard()
 		os.Exit(3)
@@ -355,14 +356,14 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	allowed, stage, reason := permission(patternID, nd.name, onlyIn, targetInDialog(root, walker, path), inFront, yes)
 	if !allowed {
 		fmt.Println(reason)
-		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "refused", reason)
+		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), notDelivered, "refused", reason)
 		elem.Release()
 		os.Exit(3)
 	}
 	fmt.Printf("policy: stage %s\n", stage)
 	if dryRun {
 		fmt.Println("dry run: nothing done.")
-		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "dry-run", "")
+		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), notDelivered, "dry-run", "")
 		return
 	}
 	fgBefore := foregroundWindow()
@@ -409,7 +410,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 			if fresh := newTitlesWin32(titlesBefore32, topLevelTitlesOfProcess(pid32)); len(fresh) > 0 {
 				fmt.Printf("raised: %v\n", raisedByLegacy)
 				fmt.Printf("check: confirmed - dialog opened: %s\n", strings.Join(fresh, ", "))
-				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "confirmed", "dialog opened via legacy layer: "+strings.Join(fresh, ", "))
+				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), deliveredVerified, "confirmed", "dialog opened via legacy layer: "+strings.Join(fresh, ", "))
 				finish(deliveredVerified)
 			}
 			// The call is still running in the target program, so something
@@ -417,7 +418,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 			// stays unread, because the modal dialog has not closed yet.
 			fmt.Printf("raised: %v\n", raisedByLegacy)
 			fmt.Println("check: unverifiable - the legacy call did not return within 1500 ms, a modal dialog is holding it. The call was not waited for.")
-			logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "unverifiable", "legacy call still running after 1500 ms")
+			logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), deliveredUnverified, "unverifiable", "legacy call still running after 1500 ms")
 			finish(deliveredUnverified)
 		}
 		if err == nil {
@@ -431,13 +432,13 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 			if v == deliveredVerified {
 				fmt.Printf("raised: %v\n", raisedByLegacy || fgBefore != foregroundWindow())
 				fmt.Println("check: confirmed -", finding, "(legacy layer)")
-				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "confirmed", "via legacy layer: "+finding)
+				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), deliveredVerified, "confirmed", "via legacy layer: "+finding)
 				finish(deliveredVerified)
 			}
 			if stateBefore >= 0 {
 				if !yes {
 					fmt.Println("no effect in the background window; repeat with --yes to raise the window and use the pattern.")
-					logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "not confirmed", "no effect in the background window (legacy layer)")
+					logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), deliveredUnverified, "not confirmed", "no effect in the background window (legacy layer)")
 					// Delivered, not refused: the legacy call returned, the
 					// program took it, and only the effect stayed unseen. A
 					// later stage failing must not overwrite that.
@@ -448,12 +449,12 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 				fmt.Printf("raised: %v\n", raisedByLegacy || fgBefore != foregroundWindow())
 				fmt.Println("check: unverifiable -", finding, "(legacy layer, no readable state).")
 				fmt.Println("The old layer ran, but this element has no state to read back, so the effect cannot be confirmed. Read the window to see the result.")
-				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "unverifiable", "via legacy layer: "+finding)
+				logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), deliveredUnverified, "unverifiable", "via legacy layer: "+finding)
 				finish(deliveredUnverified)
 			}
 		} else if !yes {
 			fmt.Println("error: legacy layer failed:", err, "- repeat with --yes to raise the window.")
-			logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "error", "legacy layer: "+err.Error())
+			logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), notDelivered, "error", "legacy layer: "+err.Error())
 			os.Exit(1)
 		} else {
 			fmt.Println("legacy layer failed, raising the window:", err)
@@ -464,7 +465,11 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	raisedByPattern, err := focusGuard(func() error { _, e := patternMethod(elem, patternID, method); return e })
 	if err != nil {
 		fmt.Println("error:", err)
-		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "error", err.Error())
+		logVerdict := notDelivered
+		if deliveredSoFar {
+			logVerdict = deliveredUnverified
+		}
+		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), logVerdict, "error", err.Error())
 		if deliveredSoFar {
 			// The earlier stage already delivered; this later one failed.
 			// That is delivered and unverified, not a failure to deliver.
@@ -481,11 +486,11 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	}
 	if v == deliveredVerified {
 		fmt.Println("check: confirmed -", finding)
-		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "confirmed", finding)
+		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), deliveredVerified, "confirmed", finding)
 		finish(deliveredVerified)
 	}
 	fmt.Println("check: not confirmed -", finding)
-	logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), "not confirmed", finding)
+	logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), deliveredUnverified, "not confirmed", finding)
 	// The call went through, only the effect is unproven. That is a verdict of
 	// its own, and it has its own exit code.
 	finish(deliveredUnverified)
@@ -546,7 +551,7 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	fmt.Printf("window: %s\n", header)
 	if dryRun {
 		fmt.Println("dry run: nothing closed.")
-		logAction("close", header, header, 0, "", "-", "dry-run", "")
+		logAction("close", header, header, 0, "", "-", notDelivered, "dry-run", "")
 		return
 	}
 	fgBefore := foregroundWindow()
@@ -569,11 +574,11 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	confirmed, finding := waitWindowGone(windowHandle, windowTitle, root, walker, titleBefore)
 	if confirmed {
 		fmt.Println("check: confirmed -", finding)
-		logAction("close", header, header, windowPID, "", "-", "confirmed", finding)
+		logAction("close", header, header, windowPID, "", "-", deliveredVerified, "confirmed", finding)
 		return
 	}
 	fmt.Println("check: not confirmed -", finding)
-	logAction("close", header, header, windowPID, "", "-", "not confirmed", finding)
+	logAction("close", header, header, windowPID, "", "-", deliveredUnverified, "not confirmed", finding)
 }
 
 // modeCheck says beforehand what the policy would say about an action -
