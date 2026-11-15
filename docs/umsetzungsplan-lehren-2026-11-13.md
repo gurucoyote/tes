@@ -468,6 +468,48 @@ Gate:
   --patterns auf einem Knopf ohne Invoke: sofort endgültig, keine Wartezeit.
   legacyAction ohne Rückkehr: eigener Fall, kein Fehler.
 
+Gebaut am 15.11.2026 (Epic chen-c86, Aufgaben chen-l34, chen-p3x, chen-rjo).
+
+Bauform, wie gebaut:
+
+  readoutcome.go: vier Ausgaenge (absent, retry, gone, terminal) und ein
+  fuenfter, der kein Fehler ist: no return - der Aufruf laeuft noch, ein modaler
+  Dialog haelt ihn, und warten waere falsch. Dazu classifyHRESULT mit den
+  HRESULTs, die dieses Programm wirklich sieht (0x80040204 und 0x80004002
+  abwesend, 0x80040200, 0x80040202, 0x8001010A, 0x80010001 und 0x80131505
+  wiederholbar, 0x80040201 weg, alles andere endgueltig) und classifyReadError
+  fuer Bibliotheksfehler, die ihr HRESULT nur im Text tragen.
+
+  outcomeError traegt das Urteil mit dem Fehler, outcomeOf liest es. Damit
+  haengt kein Aufrufer mehr davon ab, Fehlertext zu deuten.
+
+  Angewendet: patternMethod und patternMethodArg geben nur noch eingeordnete
+  Fehler zurueck; handleAction druckt zum Fehler eine Zeile "outcome: ..." mit
+  der Begruendung; modePatterns nennt fehlende Muster "absent" und schliesst mit
+  "N patterns absent: final, no repeat"; cachedNode verpackt seinen Fehler;
+  walkTree zaehlt nicht lesbare Elemente und ueberspringt verschwundene statt
+  sie zu besuchen; printTree haengt an <unreadable> die Begruendung an und
+  meldet "complete, but N elements could not be read"; die Legacy-Stufe druckt
+  beim Nichtzurueckkehren "outcome: no return - the call is held by a modal
+  dialog and was not waited for: not a failure".
+
+Gemessen am 15.11.2026 an Button probe:
+
+  patterns TestCheck          available/absent je Muster, Schlusszeile
+                              "26 patterns absent: final, no repeat", 815 ms
+  press Count (ohne --yes)    Exit 4, unveraendert "unverifiable"
+  press Dialog (ohne --yes)   Exit 0, "dialog opened: Dialog probe"
+  press Done nach dem Dialog  Exit 4 mit der neuen Zeile "outcome: no return"
+
+  Der letzte Lauf ist genau der Fall aus dem Plan: die Legacy-Stufe kommt nicht
+  zurueck, weil ein modaler Dialog den Thread haelt. Er ist jetzt ein eigener
+  Fall, kein Fehler, und die Ausgabe sagt das.
+
+Grenze: das Fenster blieb danach haengen (der modale Dialog sitzt fest und der
+Baum ist nicht mehr lesbar). Es laesst sich nicht mehr regulaer schliessen;
+Aufraeumen braucht die Freigabe zum Beenden per PID. Das ist eine Folge der
+Probe, nicht der Einordnung.
+
 ## Phase 7 — Stufenfolge statt Verzweigung
 
 Ziel: Die act-Zeile sagt, welche Stufe wirkte und welche übergangen wurde.
