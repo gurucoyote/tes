@@ -58,13 +58,13 @@ func patternMethod(e *wa.IUIAutomationElement, patternID int32, method int) (uin
 		if hr == 0 {
 			return 0, fmt.Errorf("pattern %d absent (S_OK without pointer)", patternID)
 		}
-		return hr, fmt.Errorf("pattern %d not available (HRESULT 0x%08x)", patternID, uint32(hr))
+		return hr, hresultError(hr, fmt.Sprintf("pattern %d not available (HRESULT 0x%08x)", patternID, uint32(hr)))
 	}
 	vtbl := *(*uintptr)(unsafe.Pointer(p))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+method)*unsafe.Sizeof(uintptr(0))))
 	hr, _, _ = syscall.Syscall(fn, 1, uintptr(unsafe.Pointer(p)), 0, 0)
 	if hr != 0 {
-		return hr, fmt.Errorf("call failed (HRESULT 0x%08x)", uint32(hr))
+		return hr, hresultError(hr, fmt.Sprintf("call failed (HRESULT 0x%08x)", uint32(hr)))
 	}
 	return 0, nil
 }
@@ -182,13 +182,13 @@ func patternMethodArg(e *wa.IUIAutomationElement, patternID int32, method int, a
 		if hr == 0 {
 			return 0, fmt.Errorf("pattern %d absent (S_OK without pointer)", patternID)
 		}
-		return hr, fmt.Errorf("pattern %d not available (HRESULT 0x%08x)", patternID, uint32(hr))
+		return hr, hresultError(hr, fmt.Sprintf("pattern %d not available (HRESULT 0x%08x)", patternID, uint32(hr)))
 	}
 	vtbl := *(*uintptr)(unsafe.Pointer(p))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+method)*unsafe.Sizeof(uintptr(0))))
 	hr, _, _ = syscall.Syscall(fn, 2, uintptr(unsafe.Pointer(p)), arg, 0)
 	if hr != 0 {
-		return hr, fmt.Errorf("call failed (HRESULT 0x%08x)", uint32(hr))
+		return hr, hresultError(hr, fmt.Sprintf("call failed (HRESULT 0x%08x)", uint32(hr)))
 	}
 	return 0, nil
 }
@@ -467,7 +467,11 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	}
 	raisedByPattern, err := focusGuard(func() error { _, e := patternMethod(elem, patternID, method); return e })
 	if err != nil {
+		// The outcome says whether repeating could ever help; "absent" never
+		// can, and a caller that does not know that waits for nothing
+		// (Phase 6, chen-p3x).
 		fmt.Println("error:", err)
+		fmt.Println("outcome:", outcomeOf(err), "-", outcomeOf(err).explain())
 		logVerdict := notDelivered
 		if deliveredSoFar {
 			logVerdict = deliveredUnverified
@@ -674,11 +678,21 @@ func modePatterns(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	nd, _ := cachedNode(elem)
 	fmt.Printf("element: %s %q\n  at: %s\n", nd.kind, nd.name, f.path)
 	fmt.Println("patterns:")
+	absent := 0
 	for _, m := range patternTable {
 		p, _ := currentPattern(elem, wa.PATTERNID(m.ID))
 		if p != nil {
 			fmt.Printf("  available: %s  (%d)\n", m.Name, m.ID)
+			continue
 		}
+		// A pattern the element does not offer is not a failure to repeat:
+		// it is final. Named once per pattern, so a reader knows which one
+		// before asking again (Phase 6, chen-p3x).
+		absent++
+		fmt.Printf("  absent: %s  (%d)\n", m.Name, m.ID)
+	}
+	if absent > 0 {
+		fmt.Printf("  %d patterns absent: final, no repeat\n", absent)
 	}
 }
 
