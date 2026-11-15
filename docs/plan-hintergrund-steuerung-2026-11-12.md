@@ -154,7 +154,7 @@ Kombination aus Anwendung und Aktion messen: Handle vorher/nachher, Wirkung,
 Dauer.
 
 - Anwendungen: Notepad, Word (Dokument), Excel (Mappe), WinForms-Probe
-  (hakenprobe), Word-Dialog (bosa_sdm), Excel-Dialog, Chrome (eigenes Profil,
+  (buttonprobe), Word-Dialog (bosa_sdm), Excel-Dialog, Chrome (eigenes Profil,
   von chen gestartet), Firefox (nur Lesen).
 - Aktionen: Toggle, Invoke/press, SelectionItem, ExpandCollapse,
   LegacyIAccessible.DoDefaultAction, ValuePattern.SetValue auf einer Zelle,

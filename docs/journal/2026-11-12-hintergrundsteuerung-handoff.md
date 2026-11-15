@@ -29,7 +29,7 @@ Antwortzeile je Auftrag. Der Aktor (actor.go) hat einen eigenen STA-Thread mit
 eigener UIA-Instanz, führt Aufträge seriell aus, sperrt je Fenster
 (windowLocks) und antwortet mit verdict, raised und ms.
 
-    printf '%s\n' '{"num":1,"action":"toggle","element":"Testhaken","window":"Hakenprobe","yes":true}' | ./chen32.exe act
+    printf '%s\n' '{"num":1,"action":"toggle","element":"Testhaken","window":"Buttonprobe","yes":true}' | ./chen32.exe act
 
 Gemessen 12.11.2026 (docs/messmatrix-2026-11-12.md)
 - WinForms toggle im Hintergrund: legacy, raised 0, confirmed, 1354 ms.
@@ -64,7 +64,7 @@ Fallen, die Zeit gekostet haben
   `--priority <0-4>` schreiben.
 - chen32.exe ist in .gitignore; `git add` darauf bricht den ganzen Commit ab.
   Nur die Quelldateien stagen.
-- Die Hakenprobe muss zwischen zwei Läufen geschlossen werden, sonst zählt sie
+- Die Buttonprobe muss zwischen zwei Läufen geschlossen werden, sonst zählt sie
   weiter und die Messung lügt.
 - withFocusGuard wartet bis zu 800 ms, auch wenn nichts hochgeht. Jede
   Hintergrundaktion kostet deshalb mindestens eine Sekunde. Kandidat für eine
@@ -83,7 +83,7 @@ watch --help, gui --help. chen hat keine Unit-Tests; geprüft wird an Proben.
 - `backgroundRelease` (policy.go) nennt die Muster, die im Hintergrund ohne
   `--yes` handeln dürfen, mit Messbeleg: toggle, close, Legacy-Schicht. Alle
   anderen brauchen `--yes` für den Musterweg.
-- Fokuswächter: 400 ms Deckel, 50 ms Takt. Aktion an der Hakenprobe jetzt
+- Fokuswächter: 400 ms Deckel, 50 ms Takt. Aktion an der Buttonprobe jetzt
   966 ms (toggle) und 2272 ms (press) statt 1354 und 2674.
 - `raised` steht in der act-Zeile des Aktors und als eigene Zeile in der CLI.
 - Commit cf3c471, Ticket chen-b3p zu. Offen: chen-fif, dann chen-bsm (COM) und
@@ -171,7 +171,7 @@ dialog Pruefdialog11", nach dem Schliessen "21:46:02 vanished Pruefdialog11".
 
 Damit sind aus dem Plan alle Phasen ausser chen-uqz (leere Fenstererfassung,
 Sofortbremse drin) erledigt; das Epic chen-mrp kann geschlossen werden, sobald
-Martin es will. Aufgeraeumt: Hakenprobe mit Martins ok hart beendet (PID 5072),
+Martin es will. Aufgeraeumt: Buttonprobe mit Martins ok hart beendet (PID 5072),
 kein chen-Prozess, kein Probe-Fenster mehr offen. Ein Notepad mit
 "*Hintergrundtest" liegt noch offen (ungespeicherter Text aus einem frueheren
 Lauf) - nicht angefasst.

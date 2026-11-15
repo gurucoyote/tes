@@ -1,6 +1,6 @@
 # Aufzeichnung Stufe C: eigene Klicks und Tasten
 
-Stand 13.11.2026, gemessen an der Hakenprobe.
+Stand 13.11.2026, gemessen an der Buttonprobe.
 
 ## Wozu
 
@@ -12,7 +12,7 @@ Zeilenformat wie das Aktionsprotokoll (Stufe B). Aus dieser Datei baut
 
 ## Der Befehl
 
-    chen record --allow Hakenprobe --for 30s --out C:\temp\vorfuehrung.jsonl
+    chen record --allow Buttonprobe --for 30s --out C:\temp\vorfuehrung.jsonl
 
 - `--allow TEXT` ist Pflicht und wiederholbar. Nur Fenster, deren Titel oder
   Programmname TEXT enthaelt, werden aufgezeichnet. Ohne Liste wird nichts
@@ -24,7 +24,7 @@ Zeilenformat wie das Aktionsprotokoll (Stufe B). Aus dieser Datei baut
 ## Was aufgezeichnet wird
 
 - Mausklicks: Ort, Fenster, Prozess, und nach dem Lauf das Element mit Name,
-  Rolle und Pfad (`Pane Desktop 1 > Window Hakenprobe > Button Zaehlen`).
+  Rolle und Pfad (`Pane Desktop 1 > Window Buttonprobe > Button Zaehlen`).
 - Tasten, aber nur als Aktion: Enter und Leertaste als `press`, Tab und die
   Pfeile als `navigate`, Escape als `close`. Ein Modifier allein steht als
   `key` mit Ergebnis `unusable` da, damit ihn kein Generator fuer einen Schritt
@@ -47,8 +47,8 @@ Zeilenformat wie das Aktionsprotokoll (Stufe B). Aus dieser Datei baut
 Zeilengleich mit Stufe B, dazu Zusatzfelder:
 
     {"time":"2026-11-12T23:55:57+01:00","action":"click","target":"Zählen",
-     "window":"Hakenprobe","pid":17220,
-     "path":"Pane Desktop 1 > Window Hakenprobe > Button Zählen",
+     "window":"Buttonprobe","pid":17220,
+     "path":"Pane Desktop 1 > Window Buttonprobe > Button Zählen",
      "stage":"recorded","result":"confirmed","finding":"","source":"human",
      "role":"Button","x":822,"y":576,"ms":6941}
 
@@ -72,7 +72,7 @@ kopiert. Loeschen ist Handarbeit.
 
 ## Beleg (13.11.2026)
 
-Aufzeichnung mit einem Klick auf den Knopf "Zaehlen" der Hakenprobe, daraus
+Aufzeichnung mit einem Klick auf den Knopf "Zaehlen" der Buttonprobe, daraus
 `chen macro-from-log ... --out makro.js` mit dem Ergebnis
 "1 steps with assertions, 1 skipped", Makro mit `chen macro` laufen lassen:
 die Zusicherung fand das Fenster, `dialogPress` drueckte ueber die Legacy-Schicht,
@@ -85,7 +85,7 @@ Das Makro meldete nach dem Druecken "no effect in the background window ... pass
 vergleicht und ein Klick in einem gewoehnlichen Fenster die nicht aendert.
 Behoben am 13.11.2026 (chen-5ik): `dialogPress` kennt ein drittes Argument
 `{quiet: true}`, der Generator schreibt es fuer Klick-Schritte. Gemessen an der
-Hakenprobe: kein Fehler mehr, Zaehler 0 auf 1.
+Buttonprobe: kein Fehler mehr, Zaehler 0 auf 1.
 
 Eine Kante bleibt: die Pruefung entfaellt damit fuer Klicks, statt dass sie
 etwas Besseres misst. Ob ein Klick gewirkt hat, sagt das Makro fuer Klick-Schritte

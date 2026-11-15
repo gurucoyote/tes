@@ -11,16 +11,16 @@ diesem Verzeichnis, nicht mit einem Nachbau.
   Ziel gelesen (`chen read`), um die Wirkung unabhaengig von chens eigener
   Meldung zu pruefen.
 - Aktionen mit `--yes`, weil die Politik sie sonst verweigert.
-- Aufgeraeumt: Hakenprobe und Notepad geschlossen, kein Prozess offen.
+- Aufgeraeumt: Buttonprobe und Notepad geschlossen, kein Prozess offen.
 
 ## Ergebnis, gemessen
 
 | Anwendung | Element | Aktion | Weg | raised | Wirkung | chens Urteil | richtig? |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Hakenprobe (WinForms) | Testhaken | toggle | Legacy-Schicht | 0 | ja, off->on und on->off | confirmed | ja |
-| Hakenprobe | Knopf "Zaehlen" | press | Legacy-Schicht | 0 | ja, Zaehler 0->1 | not confirmed | NEIN |
-| Hakenprobe | Knopf "Loeschen" | default | Legacy-Schicht | 0 | ja, Zaehler 1->0 | not confirmed | NEIN |
-| Hakenprobe | Fenster | close | WindowPattern.Close | 0 | ja, Fenster weg | confirmed | ja |
+| Buttonprobe (WinForms) | Testhaken | toggle | Legacy-Schicht | 0 | ja, off->on und on->off | confirmed | ja |
+| Buttonprobe | Knopf "Zaehlen" | press | Legacy-Schicht | 0 | ja, Zaehler 0->1 | not confirmed | NEIN |
+| Buttonprobe | Knopf "Loeschen" | default | Legacy-Schicht | 0 | ja, Zaehler 1->0 | not confirmed | NEIN |
+| Buttonprobe | Fenster | close | WindowPattern.Close | 0 | ja, Fenster weg | confirmed | ja |
 | Notepad (Win11) | Document "Text-Editor" | type (ValuePattern) | Wert setzen | 0 | ja, 15 Zeichen, Titel bekommt "*" | confirmed | ja |
 | Notepad | Fenster | close | WindowPattern.Close | 0 | ja, Fenster weg | confirmed | ja |
 | Word 2016 | Edit "1-Seiteninhalt" (Body) | type | keiner, kein ValuePattern | - | verweigert | refused (by design) | ja, so gewollt |
@@ -76,9 +76,9 @@ vergleicht die Fenstermenge und kann einen Knopf nicht lesen; der Zaehler der
 Probe ging trotzdem von 0 auf 1 und von 1 auf 0. Wer sich auf das Urteil
 verlaesst, haelt eine gelungene Aktion fuer gescheitert. Repro:
 
-    powershell -File scripts/windows-proben/hakenprobe.ps1   # im Hintergrund
-    ./chen32.exe press "Zählen" --in Hakenprobe --yes
-    ./chen32.exe read Hakenprobe --depth 2      # Zaehler steht auf 1
+    powershell -File scripts/windows-probes/buttonprobe.ps1   # im Hintergrund
+    ./chen32.exe press "Zählen" --in Buttonprobe --yes
+    ./chen32.exe read Buttonprobe --depth 2      # Zaehler steht auf 1
 
 Das ist ein eigener Fehler, nicht Teil der Messmatrix.
 
@@ -180,8 +180,8 @@ Messung".
 
 | Probe | Urteil |
 | --- | --- |
-| press "Fertig" auf der Hakenprobe | confirmed "window gone: Hakenprobe" |
-| press "Dialog" auf der Hakenprobe | confirmed "dialog opened via legacy layer: Dialogprobe", 2970 ms |
+| press "Fertig" auf der Buttonprobe | confirmed "window gone: Buttonprobe" |
+| press "Dialog" auf der Buttonprobe | confirmed "dialog opened via legacy layer: Dialogprobe", 2970 ms |
 | Mehrfach-Verschwinden | trat nicht mehr auf |
 
 Grenze: der urspruengliche Aussetzer liess sich nicht auf Zuruf nachstellen; er

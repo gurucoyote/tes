@@ -626,7 +626,7 @@ für die es noch keine Makrofunktion gibt.
 `chen act` nimmt Aufträge als JSON-Zeilen von stdin, eine Antwortzeile je
 Auftrag:
 
-    printf '%s\n' '{"num":1,"action":"toggle","element":"Testhaken","window":"Hakenprobe"}' | ./chen32.exe act
+    printf '%s\n' '{"num":1,"action":"toggle","element":"Testhaken","window":"Buttonprobe"}' | ./chen32.exe act
 
 Ein Auftrag kennt nur diese Schlüssel: num, action, element, window, value, yes,
 depth. Im GUI-Skript kommt `then` dazu (eine Funktion, die die Antwort
@@ -664,7 +664,7 @@ in docs/aufzeichnung-stufe-c.md.
 
 ## Tippen: --type (strengste Stufe)
 
-    ./chen32.exe type "Meier" --field "Name" --in "Tabellenprobe" --yes
+    ./chen32.exe type "Meier" --field "Name" --in "Tableprobe" --yes
     ./chen32.exe type "Meier" --field "Name" --in Word --dry-run   # nur prüfen
     ./chen32.exe type "Meier" --field "id:Body" --in Word --yes    # Feld über AutomationId
 
@@ -685,7 +685,7 @@ Ist der Name der einer Beschriftung, nimmt chen das Feld rechts daneben, wenn
 genau eines in Frage kommt; bei mehreren Kandidaten wird verweigert. Ein Name
 mit id: davor trifft die AutomationId statt des Namens.
 
-Aus einem Makro: typeInto({field: "Name", text: "Meier", in: "Tabellenprobe",
+Aus einem Makro: typeInto({field: "Name", text: "Meier", in: "Tableprobe",
 yes: true}) liefert {field, window, chars, confirmed, finding}; eine Verweigerung
 bricht das Makro mit einem Fehler ab.
 
@@ -741,11 +741,11 @@ Der Baumausdruck folgt standardmäßig weiter der Anbieterreihenfolge; mit
 
     ./chen32.exe text --pick 10 --reading-order
 
-Gemessen am 10.11.2026 mit scripts/windows-proben/spaltenprobe.ps1 (zwei
+Gemessen am 10.11.2026 mit scripts/windows-probes/columnprobe.ps1 (zwei
 versetzte Spalten, rechte zuerst angelegt): Der Anbieter lieferte rechts vor
 links, eine reine Sortierung nach oben/unten verschränkte beide Spalten
 Zeile für Zeile. Mit der Regel kommt links eins bis vier, dann rechts eins bis
-vier, dann die Fußzeile. Bei tabellenprobe.ps1 (gleiche Zeilen) bleibt es
+vier, dann die Fußzeile. Bei tableprobe.ps1 (gleiche Zeilen) bleibt es
 zeilenweise: Beschriftung, Feld, nächste Zeile.
 
 ## Prüfbild eines Fensters: --shot

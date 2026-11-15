@@ -224,10 +224,10 @@ Erledigt: --patterns nennt die Muster eines Elements, --default ruft die
   Code und Ausgabe dieser Stufe sind englisch (policy.go), die älteren Texte
   folgen mit chen-9vd.
 
-  Belegt am 09.11.2026 an der Hakenprobe und an zwei Dialogen:
+  Belegt am 09.11.2026 an der Buttonprobe und an zwei Dialogen:
     --toggle Testhaken            frei, bestätigt aus -> an
     --press Zählen               abgelehnt, stage bound, exit 3
-    --press Zählen --in Hakenprobe   erlaubt, unbestätigt (Wirkung innen)
+    --press Zählen --in Buttonprobe   erlaubt, unbestätigt (Wirkung innen)
     --press Löschen --in ...     abgelehnt, stage locked
     --press Löschen --in ... --yes   erlaubt
     --press OK (Dialog, ohne --in)    abgelehnt, weil nicht vorn (disruptive)
@@ -239,7 +239,7 @@ Erledigt: --patterns nennt die Muster eines Elements, --default ruft die
   Fensterhandles: bei Windows Terminal tragen Element und sichtbares Fenster
   verschiedene Handles (belegt 09.11.2026).
 
-  Die Probenskripte in scripts/windows-proben schreiben deutsche Knopfnamen
+  Die Probenskripte in scripts/windows-probes schreiben deutsche Knopfnamen
   mit echten Umlauten und brauchen dafür ein UTF-8-BOM, sonst liest
   PowerShell 5 das Skript als ANSI und der Name kommt verstümmelt im Baum an.
   Rückmeldung: nach dem Drücken prüfen, ob die erwartete Änderung eingetreten
@@ -251,7 +251,7 @@ Testfälle
      "Nein" auf "Möchten Sie eine neue Instanz von Excel starten?" wurde
      gedrueckt, Fokus kam zurueck (0xa0b68 vorher wie nachher)
   3. Fall GuardX nachstellen: Fenster ohne Schaltfläche über WindowPattern.Close
-     - bestanden am 09.11.2026 mit scripts/windows-proben/randlos.ps1: ein
+     - bestanden am 09.11.2026 mit scripts/windows-probes/borderless.ps1: ein
      WinForms-Fenster ohne Rand, ohne Titelleiste und ohne Knopf im Baum.
      chen --close "Probe ohne Rand" schloss es ueber WindowPattern.Close,
      Kontrolle: bestätigt - Fenster weg: Probe ohne Rand.
@@ -307,9 +307,9 @@ wäre "sichtbar und nicht minimiert", nicht "im Vordergrund".
 Vorschlag, Messung zuerst:
 
   1. Messen an den eigenen Proben, Terminal bleibt vorn:
-       hakenprobe.ps1 starten, dann aus dem Terminal
-       --toggle Testhaken, --press Zählen, --press Fertig, --close Hakenprobe
-       randlos.ps1 für WindowPattern.Close auf ein Fenster ohne Knopf
+       buttonprobe.ps1 starten, dann aus dem Terminal
+       --toggle Testhaken, --press Zählen, --press Fertig, --close Buttonprobe
+       borderless.ps1 für WindowPattern.Close auf ein Fenster ohne Knopf
      chen gibt bei jeder Aktion "done. foreground was 0x..., now 0x..." aus;
      gleiche Handles heißen: nicht nach vorn geholt. Dazu die
      Bestätigungszeile, die zeigt, ob die Wirkung eingetreten ist.
@@ -331,8 +331,8 @@ protokollieren. Dann entscheidet die Messung im Betrieb statt einer Stufe vorab.
 
 Aufbau: Probefenster im Hintergrund, das Terminal blieb vorn; chen nennt bei
 jeder Aktion "foreground was ..., now ...", gleiche Handles heißen "nicht
-geholt". Neue Proben: baumprobe.ps1 (Liste und Baum), menueprobe.ps1
-(Menüleiste), auswahlprobe.ps1 (Auswahlfeld und Liste); hakenprobe.ps1 hat
+geholt". Neue Proben: treeprobe.ps1 (Liste und Baum), menuprobe.ps1
+(Menüleiste), choiceprobe.ps1 (Auswahlfeld und Liste); buttonprobe.ps1 hat
 jetzt ein Label mit dem Hakenzustand.
 
   Aktion                Muster              Vordergrund     Wirkung
@@ -545,7 +545,7 @@ Entschieden am 10.11.2026 (Martins Auftrag: "nimm deine Empfehlungen")
 ## Aufzeichnung Stufe C: Stand nach dem Eingabehaken (12.11.2026)
 
 `chen record --allow TEXT --for 30s --out datei.jsonl` (Commit 96087ae) zeichnet
-Klicks und Aktions-Tasten auf. Gemessen an der Hakenprobe: Tasten kommen als
+Klicks und Aktions-Tasten auf. Gemessen an der Buttonprobe: Tasten kommen als
 Aktion mit Element und Fenster an, getippter Text nicht, nicht erlaubte Fenster
 werden verworfen (der Terminal blieb aussen vor). Der Mausweg ist seit 23:13 ebenfalls belegt: ein
 Klick auf den Knopf Zaehlen steht mit Element und Fenster im Protokoll, und der
@@ -558,7 +558,7 @@ chen-05w. Seit 23:57 schreibt die Aufzeichnung dasselbe Zeilenformat wie Stufe B
 RFC3339, Aktion, Ziel, Fenster, Prozess, Pfad, Stufe, Ergebnis, Befund) plus
 source, key, role, x, y, ms; Enter und Leertaste werden press, Tab und Pfeile
 navigate. Der Generator baut daraus ein lauffaehiges Makro: gemessen, Zaehler der
-Hakenprobe 2 -> 3 (chen-7ek). Offen bleibt, dass die Wirkungspruefung des
+Buttonprobe 2 -> 3 (chen-7ek). Offen bleibt, dass die Wirkungspruefung des
 Generators fuer Klicks die Fenstermenge vergleicht - das meldet einen falschen
 Verdacht, gedrueckt wird trotzdem.
 
@@ -1164,7 +1164,7 @@ Der Bericht war am Vormittag 2,4 bis 3,2 s lang - nicht wegen des Pfads,
 sondern weil Dialoge offen waren (Outlook-Erinnerung). Ohne Dialoge: 450 ms.
 Merke: die Report-Zeit misst die offenen Dialoge, nicht chen.
 
-Skripte: scripts/windows-proben/compare-paths.ps1 (Start und Baum) und
+Skripte: scripts/windows-probes/compare-paths.ps1 (Start und Baum) und
 compare-report.ps1 (Bericht, streng abwechselnd). Beide legen die Kopie in
 %TEMP% und loeschen sie wieder; es bleibt nichts auf C: liegen.
 
@@ -1209,7 +1209,7 @@ verwenden". Also steht in README und Skill jetzt
 `go build -ldflags "-s -w" -o chen32.exe .`; der ungestrippte Bau bleibt die
 Ausnahme fuer eine Fehlersuche.
 
-Skript fuer die Messung: scripts/windows-proben/measure-start.ps1 PFAD LAEUFE
+Skript fuer die Messung: scripts/windows-probes/measure-start.ps1 PFAD LAEUFE
 [args...] (Start ueber PowerShell mit -ExecutionPolicy Bypass, sonst verweigert
 Windows die Skriptdatei).
 

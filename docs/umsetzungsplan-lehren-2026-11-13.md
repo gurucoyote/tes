@@ -55,14 +55,14 @@ fertigen Bibliothek der billigere Weg. Siehe docs/remote-desktop-protokoll-2026-
 Vor Phase 2, weil sonst die Gates nicht messbar sind:
 
 - Neue Probe mit zwei gleichnamigen Knöpfen im selben Fenster, verschiedene
-  Tiefen: scripts/windows-proben/zwillingsprobe.ps1.
+  Tiefen: scripts/windows-probes/twinprobe.ps1.
 - Eine Probe, deren Knopfname sich ändert, während die Kennung bleibt. Vorbild
   ist Words Dokumentkörper: Name "1-Seiteninhalt" mit wechselnder Seitenzahl,
   Kennung Body. Für die Probe genügt ein Eigenfenster mit zwei Zuständen.
 
-Vorhanden und im Plan verwendet: hakenprobe, baumprobe, menueprobe,
-auswahlprobe, klickprobe, passwortprobe, spaltenprobe, tabellenprobe,
-seiteneinrichten, vorgabeprobe, randlos, dialog, eigenprobe, win32-split,
+Vorhanden und im Plan verwendet: buttonprobe, treeprobe, menuprobe,
+choiceprobe, clickprobe, passwordprobe, columnprobe, tableprobe,
+pagesetup, defaultprobe, randlos, dialog, selfprobe, win32-split,
 np-flow, measure-start.
 
 ## Phase 1 — Ein Baumlauf statt vier, Zustand statt Globals
@@ -106,17 +106,17 @@ Bauform:
   eine unveränderliche COM-Ressource, die einmal beim Start gebaut wird, kein
   Zustand. Ihn durch dreißig Aufrufstellen zu reichen wäre Aufwand ohne Gewinn.
 
-  Stand der Prüfung: 14 Aufnahmen von Hakenprobe und Zwillinge Zeile für Zeile
+  Stand der Prüfung: 14 Aufnahmen von Buttonprobe und Twins Zeile für Zeile
   gleich, dazu 29 Aufnahmen an sieben Probe-Fenstern (Auswahl, Baum, Menü,
-  Vorgabe, Fokus, Zwillinge, Haken) gegen ein aus HEAD gebautes Binary,
+  Vorgabe, Fokus, Twins, Haken) gegen ein aus HEAD gebautes Binary,
   inklusive Knotenzahlen. Ticket chen-4xh.
 
   Diese Phase ändert kein Verhalten. Das ist ihr einziger Zweck, und die
   Prüfung ist entsprechend streng.
 
 Gate:
-  baumprobe, menueprobe, auswahlprobe, spaltenprobe, tabellenprobe,
-  seiteneinrichten und dialog: Ausgabe vorher und nachher Zeile für Zeile
+  treeprobe, menuprobe, choiceprobe, columnprobe, tableprobe,
+  pagesetup und dialog: Ausgabe vorher und nachher Zeile für Zeile
   verglichen, Abweichung ist ein Fehler.
   Word-Dokument nur mit Zustimmung: id:Body wird über den neuen Lauf gefunden.
   Zeilenzahl der betroffenen Dateien sinkt messbar, sonst ist nichts gewonnen.
@@ -164,9 +164,9 @@ Kosten, und warum sie hier nicht bremsen:
   Vorgangs), nicht die Regel.
 
 Gate:
-  zwillingsprobe: press auf den doppelten Namen verweigert, beide Pfade,
+  twinprobe: press auf den doppelten Namen verweigert, beide Pfade,
   Zähler der Probe unverändert.
-  hakenprobe: toggle wie bisher bestätigt.
+  buttonprobe: toggle wie bisher bestätigt.
   Word nur mit Zustimmung: id:Body gefunden, obwohl der Name mit der Seitenzahl
   wechselt.
   Fensterliste und Bericht: Zahl aus der Messung im Plan nachgetragen.
@@ -185,11 +185,11 @@ Stand 14.11.2026: gebaut und geprüft.
 
   Die Verweigerung lautet, mit beiden Pfaden:
     refused: press "OK" is ambiguous, 2 hits, nothing done.
-      at: [10] Window  Zwillinge  ... /Group/Button
-      at: [10] Window  Zwillinge  ... /Button
+      at: [10] Window  Twins  ... /Group/Button
+      at: [10] Window  Twins  ... /Button
   Rückgabewert 3, act-Zeile result=refused finding="ambiguous: 2 hits".
 
-  Gate erfüllt: Zwillinge verweigert, Zähler A=0 B=0 C=0 unverändert;
+  Gate erfüllt: Twins verweigert, Zähler A=0 B=0 C=0 unverändert;
   Eindeutig, Zählen und toggle gehen durch; id:Body greift weiter.
 
   Ein Fehler beim ersten Wurf, gefunden durch die Messung und behoben: nach dem
@@ -270,10 +270,10 @@ Bauform:
 
 Gate:
   MessageBox (dialog.ps1): press OK, Fenster weg, 0 und deliveredVerified.
-  Hakenprobe und Knopf mit Wirkung nur im Fenster: 4 und deliveredUnverified
+  Buttonprobe und Knopf mit Wirkung nur im Fenster: 4 und deliveredUnverified
   mit Grund, nicht 1 und nicht notDelivered.
   Verweigerung ohne --yes: 3 und notDelivered.
-  passwortprobe: Verweigerung vorher, unverändert.
+  passwordprobe: Verweigerung vorher, unverändert.
   Die drei Fälle im JSONL gegengelesen.
 
 Gebaut am 15.11.2026 (Epic chen-j1c, Aufgaben chen-6j4, chen-141, chen-5xy,
@@ -306,12 +306,12 @@ Abweichungen vom Entwurf, alle beim Bauen entschieden:
 Gate, je Fall ein Lauf, Ausgabe und Exitcode aus demselben Aufruf, JSONL
 daneben weggelesen:
   dialog.ps1, press OK --yes          exit 0, delivered=true  verified=true  retry_safe=false
-  Hakenprobe, press Loeschen          exit 3, delivered=false verified=false retry_safe=true
-  Hakenprobe, press Dialog im Hinter-
+  Buttonprobe, press Loeschen          exit 3, delivered=false verified=false retry_safe=true
+  Buttonprobe, press Dialog im Hinter-
     grund (Legacy haengt im Dialog)   exit 4, delivered=true  verified=false retry_safe=true
-  Hakenprobe, press Dialog im Vorder-
+  Buttonprobe, press Dialog im Vorder-
     grund (Muster-Aufruf scheitert)   exit 1, delivered=false verified=false retry_safe=true
-  passwortprobe, type mit --yes       exit 3, Verweigerungstext unveraendert
+  passwordprobe, type mit --yes       exit 3, Verweigerungstext unveraendert
 
 Nicht in dieser Phase, eigenes Ticket: ein Name, der gar nicht gefunden wird,
 endet weiter mit 0 (chen-hdh). Das widerspricht der Tabelle oben.
@@ -337,8 +337,8 @@ Bauform:
       dasselbe, und das ist eine Lüge bei knappem Budget.
 
 Gate:
-  baumprobe mit --seconds 1: Grund und Zweig genannt.
-  baumprobe mit --seconds 20: complete ja.
+  treeprobe mit --seconds 1: Grund und Zweig genannt.
+  treeprobe mit --seconds 20: complete ja.
   find mit absichtlich kleinem Budget: "unvollständig", nicht "nicht gefunden".
 
 Gebaut am 15.11.2026 (Epic chen-3ne, Aufgaben chen-qq5, chen-aik, chen-res,
@@ -373,11 +373,11 @@ Abweichungen und Entscheidungen beim Bauen:
   Aufrufer (confirmAction, events, makro, policy) ignorieren den zweiten Wert.
 
 Gemessen, je Fall ein Lauf:
-  read Baumprobe -d 1 -s 20      "incomplete: depth limit 1 reached, stopped at /List"
-  read Baumprobe -d 20 -s 0      "incomplete: time limit 0s reached, stopped at the root"
-  read Baumprobe -d 20 -s 20     keine Abbruchzeile, 13 Knoten
-  find Nirgends --in Baumprobe -s 0   "found so far, but the walk was incomplete"
-  find Nirgends --in Baumprobe -s 20  "no element ... in windows containing ..."
+  read Treeprobe -d 1 -s 20      "incomplete: depth limit 1 reached, stopped at /List"
+  read Treeprobe -d 20 -s 0      "incomplete: time limit 0s reached, stopped at the root"
+  read Treeprobe -d 20 -s 20     keine Abbruchzeile, 13 Knoten
+  find Nirgends --in Treeprobe -s 0   "found so far, but the walk was incomplete"
+  find Nirgends --in Treeprobe -s 20  "no element ... in windows containing ..."
   report --json -s 20            complete true, elements 3, ein Dialog
   report --json -s 0             complete false, truncated true, truncation_reason "time limit 0s reached"
   report -s 0 (Text)             "no dialog seen yet, but the scan was incomplete: ..."
@@ -413,7 +413,7 @@ Gebaut am 15.11.2026 (Epic chen-b9b, Aufgaben chen-y58, chen-peo, chen-q2v).
 
 Bauform, wie gebaut:
 
-  webhuellen.go: classIsChromium kennt Chrome_WidgetWin_* und
+  webshells.go: classIsChromium kennt Chrome_WidgetWin_* und
   Chrome_RenderWidgetHostHWND; isEmptyWebShell ist wahr bei Group, Custom oder
   Pane ohne Namen und ohne autoID. Die Abstammung wird einmal am Wurzelknoten
   gelesen (die Fensterklasse des Ziels), nicht pro Knoten.
@@ -435,7 +435,7 @@ Gemessen am 15.11.2026, je Fenster ein Lauf, -s 30:
                                                "incomplete: depth limit 20",
                                                nachher 186 Knoten und komplett
   Notepad "todos M.txt", -d 8                  vorher 68, nachher 68
-  WinForms Baumprobe, -d 8                     vorher 13, nachher 13
+  WinForms Treeprobe, -d 8                     vorher 13, nachher 13
 
   Der Dokumentkoerper ist bei -d 8 jetzt sichtbar: Zeile 144 der Ausgabe ist
   Document "(20+) Messenger | Facebook" [id=RootWebArea]. Vorher endete der
@@ -542,7 +542,7 @@ greift. Deshalb die Gegenprobe in einer nativen Anwendung als Pflichtgate.
 Noch nicht angelegt. Reihenfolge ist die Reihenfolge der Phasen.
 
   Phase 1  Ein Baumlauf statt vier, session-struct statt Globals
-  Phase 1  zwillingsprobe.ps1 und Probe mit wechselndem Namen (Vorbedingung)
+  Phase 1  twinprobe.ps1 und Probe mit wechselndem Namen (Vorbedingung)
   Phase 2  Prädikat mit Zählung, Mehrdeutigkeit verweigern
   Phase 3  Urteil als Typ, Hochstufung, Rückgabewert 4
   Phase 4  Teilbeobachtung in Text und JSON
