@@ -35,7 +35,10 @@ A workbook that Excel opened through \\wsl.localhost\... sits in protected
 view. chen then reports "application reached via grid window EXCEL7" and
 reads no cells; press "Bearbeitung aktivieren" once to leave protected view.
 
-With more than one workbook open, name the one you mean: --workbook TEXT.`,
+With more than one workbook open, name the one you mean: --workbook TEXT.
+Without it, --sheets, --names and --range answer for the workbook that Excel has
+in front; a cell without a range comes from that window's active cell too, so it
+is not meaningful while Excel sits behind another window.`,
 		Example: `  chen excel
   chen excel --sheets
   chen excel --range A1:D20 --workbook Timeline
