@@ -120,7 +120,7 @@ is only a hint, not a confirmation.`,
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&actIn, "in", "", "not used here, kept for symmetry")
+	// close has no --in: the window comes from the argument or --pick.
 	f.BoolVar(&actYes, "yes", false, "allow an action that needs the foreground")
 	f.BoolVarP(&actDryRun, "dry-run", "n", false, "show what would happen, change nothing")
 	f.IntVar(&pick, "pick", 0, "window number from the window list")

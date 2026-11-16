@@ -244,9 +244,21 @@ func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun
 	rootNode, _ := cachedNode(target)
 	web := classIsChromium(rootNode.class)
 	rawCap := maxDepth + 16
+	// stopped aborts the whole walk (budget, sibling limit). A depth limit is
+	// NOT a stop: it ends its own branch only, so a shallow Ribbon or title
+	// bar no longer hides the document body behind it (chen-69d, review A1).
+	stopped := false
+	releaseFrom := func(children []*wa.IUIAutomationElement, from int) {
+		if from < 0 {
+			from = 0
+		}
+		for _, ch := range children[from:] {
+			ch.Release()
+		}
+	}
 	var walk func(e *wa.IUIAutomationElement, depth int, rawDepth int, via string)
 	walk = func(e *wa.IUIAutomationElement, depth, rawDepth int, via string) {
-		if !run.complete {
+		if stopped {
 			return
 		}
 		if depth > maxDepth || rawDepth > rawCap {
@@ -278,12 +290,16 @@ func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun
 			child := children[sib]
 			if b.over() {
 				cut(b.reason(), via)
+				stopped = true
 				child.Release()
+				releaseFrom(children, sib+1)
 				return
 			}
 			if sib > 5000 {
 				cut("sibling limit 5000 reached", via)
+				stopped = true
 				child.Release()
+				releaseFrom(children, sib+1)
 				return
 			}
 			if nd, err := cachedNode(child); err == nil {

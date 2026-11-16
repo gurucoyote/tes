@@ -14,7 +14,6 @@ package main
 
 import (
 	"syscall"
-	"unsafe"
 )
 
 var (
@@ -23,6 +22,27 @@ var (
 	procGetWindowLongWEx = user32.NewProc("GetWindowLongW")
 )
 
+var (
+	enumTitlesPID    uint32
+	enumTitlesResult []string
+)
+
+// The callback is made once per program run: syscall.NewCallback draws from a
+// small pool, and allocating one per call leaks it (chen-69d, review A5). Same
+// pattern as observer.go.
+var enumTitlesCallback = syscall.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {
+	if windowPID(hwnd) != enumTitlesPID {
+		return 1
+	}
+	if visible, _, _ := procIsWindowVisible.Call(hwnd); visible == 0 {
+		return 1
+	}
+	if t := windowText(hwnd); t != "" {
+		enumTitlesResult = append(enumTitlesResult, t)
+	}
+	return 1
+})
+
 // topLevelTitlesOfProcess lists the visible top-level window titles of one
 // process, using user32 only. An empty title is skipped: tooltips and shadow
 // windows carry none, and they are exactly what must not count.
@@ -30,20 +50,11 @@ func topLevelTitlesOfProcess(pid uint32) []string {
 	if pid == 0 {
 		return nil
 	}
-	titles := []string{}
-	callback := syscall.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {
-		if windowPID(hwnd) != pid {
-			return 1
-		}
-		if visible, _, _ := procIsWindowVisible.Call(hwnd); visible == 0 {
-			return 1
-		}
-		if t := windowText(hwnd); t != "" {
-			titles = append(titles, t)
-		}
-		return 1
-	})
-	procEnumWindows.Call(callback, uintptr(unsafe.Pointer(nil)))
+	enumTitlesPID = pid
+	enumTitlesResult = nil
+	procEnumWindows.Call(enumTitlesCallback, 0)
+	titles := enumTitlesResult
+	enumTitlesResult = nil
 	return titles
 }
 

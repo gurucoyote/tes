@@ -49,22 +49,31 @@ func nativeDispatch(hwnd uintptr) (*ole.IDispatch, uintptr) {
 	return (*ole.IDispatch)(punk), 0
 }
 
+var (
+	enumChildClass string
+	enumChildMatch uintptr
+)
+
+// One callback per program run, shared state instead of a closure: a
+// syscall.NewCallback per call leaks the small callback pool (chen-69d, A5).
+var enumChildCallback = syscall.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {
+	var buf [256]uint16
+	n, _, _ := procGetClassNameW.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), 256)
+	if n > 0 && strings.EqualFold(syscall.UTF16ToString(buf[:n]), enumChildClass) {
+		enumChildMatch = hwnd
+		return 0
+	}
+	return 1
+})
+
 // childWindowOfClass searches for the first child window of this class. Excel
 // does not hand out the native object model at the main window, but at the
 // grid window.
 func childWindowOfClass(parent uintptr, class string) uintptr {
-	var matches uintptr
-	cb := syscall.NewCallback(func(hwnd uintptr, lparam uintptr) uintptr {
-		var buf [256]uint16
-		n, _, _ := procGetClassNameW.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), 256)
-		if n > 0 && strings.EqualFold(syscall.UTF16ToString(buf[:n]), class) {
-			matches = hwnd
-			return 0
-		}
-		return 1
-	})
-	procEnumChildWindows.Call(parent, cb, 0)
-	return matches
+	enumChildClass = class
+	enumChildMatch = 0
+	procEnumChildWindows.Call(parent, enumChildCallback, 0)
+	return enumChildMatch
 }
 
 // appDispatch fetches the running application in two ways: first through the

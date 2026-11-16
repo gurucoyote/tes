@@ -508,6 +508,20 @@ func runBrowser() error {
 	return nil
 }
 
+var rendererFocusFound win.HWND
+
+// One callback per program run with shared state: syscall.NewCallback draws
+// from a small pool and a per-call allocation leaks it (chen-69d, A5).
+var findRendererCallback = syscall.NewCallback(func(h win.HWND, _ uintptr) uintptr {
+	buf := make([]uint16, 256)
+	win.GetClassName(h, &buf[0], len(buf))
+	if win.UTF16PtrToString(&buf[0]) == "Chrome_RenderWidgetHostHWND" {
+		rendererFocusFound = h
+		return 0 // stop the enumeration
+	}
+	return 1
+})
+
 // focusRenderer puts the keyboard focus into the page itself. NVDA decides to
 // offer browse mode from the focused element; while the focus stays on the bar
 // the page is only reachable through object navigation (reported 12.11.2026).
@@ -516,16 +530,9 @@ func focusRenderer(browser win.HWND) bool {
 		return false
 	}
 	var found win.HWND
-	cb := syscall.NewCallback(func(h win.HWND, lparam uintptr) uintptr {
-		buf := make([]uint16, 256)
-		win.GetClassName(h, &buf[0], len(buf))
-		if win.UTF16PtrToString(&buf[0]) == "Chrome_RenderWidgetHostHWND" {
-			found = h
-			return 0 // stop the enumeration
-		}
-		return 1
-	})
-	win.EnumChildWindows(browser, cb, 0)
+	rendererFocusFound = 0
+	win.EnumChildWindows(browser, findRendererCallback, 0)
+	found = rendererFocusFound
 	if found == 0 {
 		return false
 	}

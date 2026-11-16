@@ -106,7 +106,7 @@ func newRootCmd() *cobra.Command {
 	}
 
 	pf := cmd.PersistentFlags()
-	pf.StringVar(&filterText, "filter", "", "only print lines that contain TEXT")
+	pf.StringVar(&filterText, "filter", "", "events only: print only lines that contain TEXT")
 	pf.BoolVar(&coordsMode, "coords", false, "append [left,top WxH] to every line")
 	pf.BoolVar(&readingOrder, "reading-order", false, "sort siblings in reading order")
 	pf.StringVar(&actLogPath, "act-log", "", "write one JSON line per action to FILE")

@@ -294,6 +294,19 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 			out.Verdict, out.Finding = "unverifiable", "legacy call did not return within 1500 ms, a modal dialog is holding it"
 			return
 		}
+		if err != nil {
+			// The legacy layer did not run (element offers no
+			// LegacyIAccessible). Falling through to the pattern path here
+			// raised the window without --yes (chen-69d, review F1): the
+			// background attempt ends unverifiable instead, and --yes is what
+			// authorises the raise.
+			out.Raised = restored || fgBefore != foregroundWindow()
+			if !r.Yes {
+				out.Verdict = "unverifiable"
+				out.Finding = "legacy layer not available (" + err.Error() + ") and the pattern path raises the window; repeat with --yes if that is acceptable"
+				return
+			}
+		}
 		if err == nil {
 			v, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
 			if v != deliveredVerified {
@@ -352,6 +365,12 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 // measured never to raise it (2026-11-10).
 func (a *actor) doClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	r actRequest, out actReply) actReply {
+	// An empty name used to match the first window on the desktop, because
+	// strings.Contains(name, "") is always true (chen-69d, review A2).
+	if strings.TrimSpace(r.Window) == "" {
+		out.Verdict, out.Finding = "refused", "close needs a window name; an empty name does not mean \"the first window\""
+		return out
+	}
 	var target *wa.IUIAutomationElement
 	var windowTitle string
 	var windowPID int32

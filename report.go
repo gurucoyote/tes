@@ -122,7 +122,7 @@ func patternName(e *wa.IUIAutomationElement) string {
 		name string
 	}{
 		{10000, "press"},
-		{10015, "umschalten"},
+		{10015, "toggle"},
 		{10010, "select"},
 		{10005, "expand"},
 		{10018, "legacy layer"},

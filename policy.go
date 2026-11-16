@@ -174,6 +174,13 @@ func permission(patternID int32, name, targetWindow string, inDialog bool, inFro
 			return false, stageLocked, fmt.Sprintf(
 				"refused: %q is a consequential action (stage locked) and its window is not in front. Repeat with --yes if you really mean it.", name)
 		}
+		// A background action without a binding is refused: nothing says which
+		// window was meant, so the legacy layer may hit the wrong one and the
+		// pattern fallback raises whatever it finds (chen-69d, review A3).
+		if targetWindow == "" && !inDialog {
+			return false, stageBound, fmt.Sprintf(
+				"refused: %q targets a window that is not in front without a binding (stage bound). Name the window with --in \"title\", use --pick N, or use --dry-run to look first.", name)
+		}
 		return true, stageBackground, ""
 	}
 	stage := stageForPattern(patternID)
