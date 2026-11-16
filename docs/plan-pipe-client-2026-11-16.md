@@ -73,8 +73,9 @@ D) Node-Helfer als Vermittler (Rückfall, nicht Ziel)
 
 ## 4. Entscheidungstore, in dieser Reihenfolge
 
-Ergebnis vom 16.11.2026, 20:55: Tor 1 gescheitert, Tor 2 gescheitert,
-beide Befunde unten bei den Toren. Damit ist Tor 3 der naechste Schritt.
+Ergebnis vom 16.11.2026, 21:15: Tor 1 und Tor 2 gescheitert, Tor 3 gelungen.
+Der CRT-Block laesst sich aus Go bauen, eine echte Engine antwortet darueber.
+Prototyp: experiments/pipefd/main.go.
 
 T1 (5 Minuten, GESCHEITERT 20:55): Firefox mit
   `-juggler=127.0.0.1:9277` startet (sieben Prozesse), aber kein Port
@@ -164,3 +165,39 @@ Screenreader-Nutzer wertlos, egal wie gut die Pipe läuft.
 - Kein Umbau an der Einbettung, am Fokus oder an der Hülle.
 - Kein Ersatz von CDP für Chromium.
 - Keine Änderung an Playwright oder an den Browser-Builds.
+
+## 10. Tor 3: Prototyp und Messung (16.11.2026, 21:00 bis 21:15)
+
+Prototyp experiments/pipefd/main.go, eigenes Modul, baut als
+GOOS=windows GOARCH=amd64. Er tut drei Dinge:
+- baut aus NUL-Handles fuer fd 0 bis 2 und zwei Pipes fuer fd 3 und 4 den Block:
+  4 Byte Anzahl, je 1 Byte Flags (FOPEN|FDEV fuer 0 bis 2, FOPEN|FPIPE ab 3),
+  dann je ein HANDLE
+- startet per CreateProcessW mit eigenem STARTUPINFOW, weil x/sys die Felder
+  cbReserved2 und lpReserved2 nicht kennt und die Struktur deshalb ausgeschrieben
+  ist
+- schickt JSON und protokolliert, was zurueckkommt
+
+Messung 1, eigenes Kind: cbReserved2=49, count=5, fd3=0x174, fd4=0x180, der
+Rahmen kam unveraendert an, die Antwort ebenso, ELTERN_OK.
+
+Messung 2, WebKit: Playwright.exe --inspector-pipe --headless. Der Prozess
+bleibt stehen (kein Exit 9 wie ohne Block) und antwortet. Zuerst mit
+Laengenpraefix falsch (-32700 "Message must be in JSON format"), dann richtig:
+WebKit will JSON mit einem Nullbyte am Ende, keine Laengenpraefix.
+
+Der Protokollkopf ist dabei nicht CDP, sondern die Domain Playwright:
+- Playwright.enable -> result {}
+- Playwright.createContext -> browserContextId 8000000000000002
+- Page, Target, Runtime, DOM, Network gibt es an diesem Endpunkt nicht,
+  jeweils -32601 "domain was not found"
+Diese Domainnamen stehen auch in wkBrowser.js der Client-Seite.
+
+Messung 3, Firefox: der Prozess bleibt stehen, es kommen aber keine Bytes.
+Vermutung: firefox.exe loest sich ab und der abgeloeste Prozess hat die CRT-fds
+nicht mehr. Offener Punkt; WebKit genuegt fuer den Beweis, dass der Weg traegt.
+
+Folge fuer den Plan: der Transport ist je Engine verschieden.
+- WebKit: JSON plus Nullbyte, Domain Playwright fuer Browser und Kontext,
+  danach Seitenbefehle ueber den Seiten-Proxy.
+- Firefox: erst das Abloesen klaeren, dann Rahmen und Domainnamen.
