@@ -73,12 +73,21 @@ D) Node-Helfer als Vermittler (Rückfall, nicht Ziel)
 
 ## 4. Entscheidungstore, in dieser Reihenfolge
 
-T1 (5 Minuten): TCP-Versuch bei Firefox
+Ergebnis vom 16.11.2026, 20:55: Tor 1 gescheitert, Tor 2 gescheitert,
+beide Befunde unten bei den Toren. Damit ist Tor 3 der naechste Schritt.
+
+T1 (5 Minuten, GESCHEITERT 20:55): Firefox mit
+  `-juggler=127.0.0.1:9277` startet (sieben Prozesse), aber kein Port
+  lauscht. Kein TCP-Weg.
   firefox.exe -headless -no-remote -profile <tmp> -juggler=127.0.0.1:9277 about:blank
   Prüfen: lauscht Port 9277?
   Weiter, wenn ja. Bei nein: T2.
 
-T2 (eine Stunde): stdin/stdout-Versuch
+T2 (eine Stunde, GESCHEITERT 20:58): beide Engines lehnen stdin und
+  stdout ab. Firefox mit -juggler-pipe und WebKit mit --inspector-pipe
+  (je --headless): der Launcher endet sofort mit Code 9, das Schreiben
+  bricht mit Broken pipe, null Bytes zurueck. Ohne den geerbten
+  Dateideskriptor 3 startet keine der beiden Engines.
   firefox.exe -headless -no-remote -profile <tmp> -juggler-pipe, stdin offen
   halten, ein JSON `{"id":1,"method":"Browser.enable","params":{}}` mit
   4-Byte-Länge senden.
