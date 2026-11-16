@@ -27,14 +27,24 @@ import (
 // UIA_ValuePatternId methods after IUnknown: SetValue 0, get_CurrentValue 1,
 // get_CurrentIsReadOnly 2 (mingw-w64 uiautomationclient.h).
 
-// valuePatternOf returns the ValuePattern pointer, or nil when the element does
-// not offer it.
-func valuePatternOf(e *wa.IUIAutomationElement) uintptr {
+// valuePatternOf returns the ValuePattern pointer and the function that gives
+// the COM reference back. It used to return the bare address, and no caller
+// released it: one leaked reference per call, and editableFieldBeside calls it
+// once per candidate field (chen-69d).
+func valuePatternOf(e *wa.IUIAutomationElement) (uintptr, func()) {
 	p, _ := currentPattern(e, wa.PATTERNID(wa.UIA_ValuePatternId))
 	if p == nil {
-		return 0
+		return 0, func() {}
 	}
-	return uintptr(unsafe.Pointer(p))
+	return uintptr(unsafe.Pointer(p)), func() { p.Release() }
+}
+
+// hasValuePattern answers whether the element offers ValuePattern, and holds
+// no reference afterwards.
+func hasValuePattern(e *wa.IUIAutomationElement) bool {
+	p, release := valuePatternOf(e)
+	release()
+	return p != 0
 }
 
 func valueCall(p uintptr, method int, arg uintptr) (uintptr, error) {
@@ -128,7 +138,7 @@ func editableFieldBeside(label *wa.IUIAutomationElement, walker *wa.IUIAutomatio
 			overlaps := rerr == nil &&
 				cr.Top < lr.Bottom && cr.Bottom > lr.Top &&
 				cr.Left > lr.Left && cr.Left-lr.Right < 200
-			if nd.kind == "Edit" && overlaps && valuePatternOf(c) != 0 {
+			if nd.kind == "Edit" && overlaps && hasValuePattern(c) {
 				if found != nil {
 					ambiguous = true
 				} else {
@@ -217,7 +227,7 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		return typeResult{Verdict: notDelivered}, fmt.Errorf("%s", msg)
 	}
 	elem, header, similar, windowTitle := f.elem, f.path, f.similar, f.window
-	if elem != nil && valuePatternOf(elem) == 0 {
+	if elem != nil && !hasValuePattern(elem) {
 		if field, why := editableFieldBeside(elem, walker); field != nil {
 			elem.Release()
 			elem = field
@@ -242,7 +252,8 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	}
 
 	chars := len([]rune(text))
-	pattern := valuePatternOf(elem)
+	pattern, releasePattern := valuePatternOf(elem)
+	defer releasePattern()
 	hasValue := pattern != 0
 	readOnly := hasValue && valueIsReadOnly(pattern)
 	password := isPasswordField(elem)
