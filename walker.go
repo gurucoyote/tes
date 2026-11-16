@@ -67,14 +67,17 @@ func walkTree(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, b *budget, visit walkVisitor) walkStats {
 	var st walkStats
 	rootNode, _ := cachedNode(root)
+	// web is inherited down the tree: an embedded Chromium child lives under a
+	// walk main window, so the class test at the root alone misses it and the
+	// web shell rule stayed off in --embed mode (chen-7jj, 16.11.2026).
 	web := classIsChromium(rootNode.class)
 	// Two depths: the logical one is what a reader counts and what --depth
 	// means; the raw one only keeps a wrapper chain from running forever.
 	// Empty web shells keep the logical depth and are not counted, which is
 	// what makes a page reachable at the same -d (Phase 5).
 	rawCap := maxDepth + 16
-	var walk func(x *wa.IUIAutomationElement, depth int, rawDepth int, via string) bool
-	walk = func(x *wa.IUIAutomationElement, depth, rawDepth int, via string) bool {
+	var walk func(x *wa.IUIAutomationElement, depth int, rawDepth int, via string, web bool) bool
+	walk = func(x *wa.IUIAutomationElement, depth, rawDepth int, via string, web bool) bool {
 		if depth > maxDepth || rawDepth > rawCap {
 			return true
 		}
@@ -116,7 +119,7 @@ func walkTree(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 				child.Release()
 				return false
 			}
-			if !walk(child, logical, rawDepth+1, current) {
+			if !walk(child, logical, rawDepth+1, current, web || classIsChromium(nd.class)) {
 				child.Release()
 				return false
 			}
@@ -128,6 +131,6 @@ func walkTree(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 			child = next
 		}
 	}
-	walk(root, 1, 1, "")
+	walk(root, 1, 1, "", web)
 	return st
 }

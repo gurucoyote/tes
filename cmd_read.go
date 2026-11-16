@@ -242,6 +242,9 @@ func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun
 		}
 	}
 	rootNode, _ := cachedNode(target)
+	// web is inherited down the tree: an embedded Chromium child sits under a
+	// walk main window, so a test at the root alone kept the web shell rule off
+	// in --embed mode (chen-7jj, 16.11.2026).
 	web := classIsChromium(rootNode.class)
 	rawCap := maxDepth + 16
 	// stopped aborts the whole walk (budget, sibling limit). A depth limit is
@@ -256,8 +259,8 @@ func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun
 			ch.Release()
 		}
 	}
-	var walk func(e *wa.IUIAutomationElement, depth int, rawDepth int, via string)
-	walk = func(e *wa.IUIAutomationElement, depth, rawDepth int, via string) {
+	var walk func(e *wa.IUIAutomationElement, depth int, rawDepth int, via string, web bool)
+	walk = func(e *wa.IUIAutomationElement, depth, rawDepth int, via string, web bool) {
 		if stopped {
 			return
 		}
@@ -324,7 +327,7 @@ func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun
 				if hint := pageNotExposed(child, nd, web); hint != "" {
 					fmt.Printf("%s<%s>\n", strings.Repeat("  ", logical+1), hint)
 				}
-				walk(child, logical, rawDepth+1, via+"/"+nd.kind)
+				walk(child, logical, rawDepth+1, via+"/"+nd.kind, web || classIsChromium(nd.class))
 			} else {
 				run.unreadable++
 				fmt.Printf("%s<unreadable: %v> [%s]\n", strings.Repeat("  ", depth), err, classifyReadError(err).explain())
@@ -334,7 +337,7 @@ func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun
 			ch.Release()
 		}
 	}
-	walk(target, 1, 1, "")
+	walk(target, 1, 1, "", web)
 	if line := run.summary(); line != "" {
 		fmt.Println("\n" + line)
 	}
