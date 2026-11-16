@@ -27,8 +27,26 @@ var (
 	procCloseHandle                = kernel32.NewProc("CloseHandle")
 )
 
+// processNameCache holds one answer per PID. A window list asks for the same
+// PID once per window, and every miss opens the process and queries its image
+// name - on a desktop with many terminals that was the same process opened
+// twenty times in one scan (chen-edx, review G5).
+var processNameCache = map[int32]string{}
+
 // processName returns the file name of the process for a PID.
 func processName(pid int32) string {
+	if pid == 0 {
+		return "?"
+	}
+	if cached, ok := processNameCache[pid]; ok {
+		return cached
+	}
+	name := processNameUncached(pid)
+	processNameCache[pid] = name
+	return name
+}
+
+func processNameUncached(pid int32) string {
 	const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 	h, _, _ := procOpenProcess.Call(PROCESS_QUERY_LIMITED_INFORMATION, 0, uintptr(pid))
 	if h == 0 {

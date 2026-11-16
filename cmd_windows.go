@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	wa "github.com/hnakamur/w32uiautomation"
@@ -64,9 +65,22 @@ func errNeedTarget() error {
 	return fmt.Errorf("name a window or give --pick")
 }
 
+// nodePID reads the process id of an element without keeping a reference.
+func nodePID(e *wa.IUIAutomationElement) int32 {
+	nd, err := cachedNode(e)
+	if err != nil {
+		return 0
+	}
+	return nd.pid
+}
+
 // resolveWindow finds exactly one window: by number from the list, or by a
 // part of its title or class name. Numbers are short lived - the list order
 // changes with every focus change - so a title is the safer handle.
+//
+// A title that matches several windows is refused with the candidate list and
+// exit 3: taking the first match closed the wrong window and read the wrong
+// tree on a desktop with two identically named windows (chen-edx, review A2).
 func resolveWindow(title string, index int) (*wa.IUIAutomationElement, error) {
 	if index > 0 {
 		e := findWindowByIndex(uiaRoot, uiaWalker, index)
@@ -75,19 +89,33 @@ func resolveWindow(title string, index int) (*wa.IUIAutomationElement, error) {
 		}
 		return e, nil
 	}
+	needle := strings.ToLower(title)
+	var hits []*wa.IUIAutomationElement
+	var lines []string
 	for e, err := uiaWalker.GetFirstChildElement(uiaRoot); err == nil && e != nil; {
-		var hit *wa.IUIAutomationElement
 		name, _ := e.Get_CurrentName()
 		class, _ := e.Get_CurrentCurrentClassName()
-		needle := strings.ToLower(title)
 		if strings.Contains(strings.ToLower(name), needle) || strings.Contains(strings.ToLower(class), needle) {
 			e.AddRef()
-			hit = e
-		}
-		if hit != nil {
-			return hit, nil
+			hits = append(hits, e)
+			lines = append(lines, fmt.Sprintf("%q  {%s}  %s", name, class, processName(nodePID(e))))
 		}
 		e = nextSibling(uiaWalker, e)
 	}
-	return nil, fmt.Errorf("no window %q found", title)
+	switch len(hits) {
+	case 0:
+		return nil, fmt.Errorf("no window %q found", title)
+	case 1:
+		return hits[0], nil
+	}
+	for _, h := range hits {
+		h.Release()
+	}
+	fmt.Printf("refused: %q matches %d windows, that is not one target (chen-edx)\n", title, len(hits))
+	for i, line := range lines {
+		fmt.Printf("  %d  %s\n", i+1, line)
+	}
+	fmt.Println("use chen --pick N, or name a longer part of the title")
+	os.Exit(3)
+	return nil, nil
 }

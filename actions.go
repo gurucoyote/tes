@@ -565,29 +565,41 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	var header string
 	var windowTitle string
 	var windowPID int32
+	// Every match is collected first: with two windows sharing a title part the
+	// old loop closed the first one that came by (chen-edx, review A2).
+	needle := strings.ToLower(title)
+	var hits []winRef
 	scanWindows(root, walker, func(w winRef) bool {
-		if target != nil {
-			return true
-		}
 		hit := false
 		if index > 0 {
 			hit = w.index == index
 		} else if title != "" {
-			hit = strings.Contains(strings.ToLower(w.node.name), strings.ToLower(title))
+			hit = strings.Contains(strings.ToLower(w.node.name), needle)
 		}
 		if hit {
 			w.elem.AddRef()
-			target = w.elem
-			header = w.header()
-			windowTitle, windowPID = w.node.name, w.node.pid
-			return false
+			hits = append(hits, w)
 		}
 		return true
 	})
-	if target == nil {
+	if len(hits) > 1 {
+		for _, w := range hits {
+			w.elem.Release()
+		}
+		fmt.Printf("refused: %q matches %d windows, none was closed:\n", title, len(hits))
+		for _, w := range hits {
+			fmt.Printf("  %d  %s\n", w.index, w.header())
+		}
+		fmt.Println("name a longer part of the title or use --pick N")
+		os.Exit(3)
+	}
+	if len(hits) == 0 {
 		fmt.Println("no matching window found.")
 		return
 	}
+	target = hits[0].elem
+	header = hits[0].header()
+	windowTitle, windowPID = hits[0].node.name, hits[0].node.pid
 	fmt.Printf("window: %s\n", header)
 	if dryRun {
 		fmt.Println("dry run: nothing closed.")

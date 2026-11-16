@@ -377,18 +377,38 @@ func (a *actor) doClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	var target *wa.IUIAutomationElement
 	var windowTitle string
 	var windowPID int32
+	needle := strings.ToLower(r.Window)
+	var hits []*wa.IUIAutomationElement
+	var titles []string
+	var pids []int32
 	scanWindows(root, walker, func(w winRef) bool {
-		if target != nil {
-			return true
-		}
-		if strings.Contains(strings.ToLower(w.node.name), strings.ToLower(r.Window)) {
+		if strings.Contains(strings.ToLower(w.node.name), needle) {
 			w.elem.AddRef()
-			target = w.elem
-			windowTitle, windowPID = w.node.name, w.node.pid
-			return false
+			hits = append(hits, w.elem)
+			titles = append(titles, w.node.name)
+			pids = append(pids, w.node.pid)
 		}
 		return true
 	})
+	// More than one window is not a target. Closing the first match closed the
+	// wrong window as soon as two windows shared a title part (chen-edx, A2).
+	if len(hits) > 1 {
+		for _, h := range hits {
+			h.Release()
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "refused: %q matches %d windows, none was closed:", r.Window, len(hits))
+		for i := range hits {
+			fmt.Fprintf(&b, " %q (pid=%d)", titles[i], pids[i])
+		}
+		fmt.Fprint(&b, " - name a longer part of the title or use the window number")
+		out.Verdict, out.Finding = "refused", b.String()
+		return out
+	}
+	if len(hits) == 1 {
+		target = hits[0]
+		windowTitle, windowPID = titles[0], pids[0]
+	}
 	if target == nil {
 		out.Verdict, out.Finding = "notfound", "no window "+r.Window
 		return out
