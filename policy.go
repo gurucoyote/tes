@@ -18,7 +18,6 @@ package main
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	wa "github.com/hnakamur/w32uiautomation"
 )
@@ -205,17 +204,21 @@ func permission(patternID int32, name, targetWindow string, inDialog bool, inFro
 		"refused: %q needs a window binding (stage bound). Name the window with --in \"title\", or use --dry-run to look first.", name)
 }
 
-// targetInDialog reports whether the found element belongs to a dialog. The
-// path text carries the window header, so a dialog title found in it is enough.
-func targetInDialog(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, path string) bool {
-	b := newBudgetFor(1500 * time.Millisecond)
-	dialogs, _ := collectDialogs(root, walker, 2, b)
-	for _, d := range dialogs {
-		if d.Title != "" && strings.Contains(path, d.Title) {
-			return true
-		}
+// elementInDialog reports whether the element belongs to a dialog, decided from
+// the element's own top-level window. It used to be answered by a desktop-wide
+// scan that walked every open program window down to depth 4 before every
+// single action, and permission then threw the answer away in almost every
+// case (chen-35x, review G1).
+func elementInDialog(e *wa.IUIAutomationElement) bool {
+	if e == nil {
+		return false
 	}
-	return false
+	h, err := e.Get_CurrentNativeWindowHandle()
+	if err != nil || h == 0 {
+		return false
+	}
+	class := strings.ToLower(windowClass(uintptr(h)))
+	return class == "#32770" || strings.Contains(class, "dialog")
 }
 
 // sameAsForeground compares the owning window with the foreground window by
@@ -246,15 +249,13 @@ func sameAsForeground(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTre
 	if fg == 0 {
 		return false
 	}
-	found := false
-	scanWindows(root, walker, func(w winRef) bool {
-		if h, err := w.elem.Get_CurrentNativeWindowHandle(); err == nil && uintptr(h) == fg {
-			found = w.node.name == title && w.node.pid == pid
-			return false
-		}
-		return true
-	})
-	return found
+	// Win32 answers this without a UIA walk over every window on the desktop:
+	// same process, same title. The old scan cost tens of milliseconds before
+	// every single action (chen-35x, review G1).
+	if int32(windowPID(fg)) != pid {
+		return false
+	}
+	return strings.EqualFold(windowText(fg), title)
 }
 
 // guardForeground remembers the foreground window and puts it back if the work

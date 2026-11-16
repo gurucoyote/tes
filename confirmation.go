@@ -150,6 +150,18 @@ func windowSet() (int, string) {
 	return len(titles), strings.Join(titles, "|")
 }
 
+// elementVanished reads one property on an element we already hold. An element
+// that answers with an error is gone, and that is the fastest honest answer
+// after an action that closes its own dialog: tens of milliseconds instead of
+// the full confirmationWait (chen-35x, review G2).
+func elementVanished(e *wa.IUIAutomationElement) bool {
+	if e == nil {
+		return false
+	}
+	_, err := e.Get_CurrentName()
+	return err != nil
+}
+
 // confirmAction looks whether the action had an effect and describes it.
 // The verdict speaks for the effect only: the call has already gone through,
 // so a missing effect is "delivered, unverified", never "not delivered".
@@ -198,6 +210,9 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 		//    rule a Word ribbon button that did nothing looked confirmed
 		//    because a window appeared somewhere (measured 12.11.2026,
 		//    chen-fif).
+		if elementVanished(elem) {
+			return deliveredVerified, "element gone"
+		}
 		count, title := windowSet()
 		if count < 0 {
 			// No reading at all: a single action cannot empty the desktop, so

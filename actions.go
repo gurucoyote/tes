@@ -60,6 +60,9 @@ func patternMethod(e *wa.IUIAutomationElement, patternID int32, method int) (uin
 		}
 		return hr, hresultError(hr, fmt.Sprintf("pattern %d not available (HRESULT 0x%08x)", patternID, uint32(hr)))
 	}
+	// The pattern object is a COM reference; without this the actor leaks one
+	// per action (chen-69d, review A5).
+	defer p.Release()
 	vtbl := *(*uintptr)(unsafe.Pointer(p))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+method)*unsafe.Sizeof(uintptr(0))))
 	hr, _, _ = syscall.Syscall(fn, 1, uintptr(unsafe.Pointer(p)), 0, 0)
@@ -137,6 +140,30 @@ func restoreFocus(target uintptr) bool {
 // watched; without that a pressed OK looked like "not confirmed" (measured
 // 10.11.2026 on an Excel dialog).
 
+// elementHWND returns the native window handle of an element, 0 when unknown.
+func elementHWND(e *wa.IUIAutomationElement) uintptr {
+	if e == nil {
+		return 0
+	}
+	h, err := e.Get_CurrentNativeWindowHandle()
+	if err != nil {
+		return 0
+	}
+	return uintptr(h)
+}
+
+// focusGuardOn is focusGuard for a target that is already in front: nothing can
+// be raised, so the wait and the restore are skipped. Without this the guard
+// fought the dialog it had just opened itself - a modal child dialog of a
+// focused window looked like focus theft, and two seconds of synthetic ALT
+// presses went into it (chen-35x, review F2).
+func focusGuardOn(target uintptr, tun func() error) (bool, error) {
+	if target != 0 && foregroundWindow() == target {
+		return false, tun()
+	}
+	return focusGuard(tun)
+}
+
 // focusGuard runs one action and reports whether the foreground moved to the
 // target while it ran, restoring it if it did. It is the honest version of
 // withFocusGuard: a caller that must know whether the window came to the front
@@ -184,6 +211,7 @@ func patternMethodArg(e *wa.IUIAutomationElement, patternID int32, method int, a
 		}
 		return hr, hresultError(hr, fmt.Sprintf("pattern %d not available (HRESULT 0x%08x)", patternID, uint32(hr)))
 	}
+	defer p.Release()
 	vtbl := *(*uintptr)(unsafe.Pointer(p))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+method)*unsafe.Sizeof(uintptr(0))))
 	hr, _, _ = syscall.Syscall(fn, 2, uintptr(unsafe.Pointer(p)), arg, 0)
@@ -356,7 +384,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	nd, _ := cachedNode(elem)
 	fmt.Printf("found: %s %q\n  at: %s\n", nd.kind, nd.name, path)
 	inFront := sameAsForeground(root, walker, windowTitle, windowPID)
-	allowed, stage, reason := permission(patternID, nd.name, onlyIn, targetInDialog(root, walker, path), inFront, yes)
+	allowed, stage, reason := permission(patternID, nd.name, onlyIn, elementInDialog(elem), inFront, yes)
 	if !allowed {
 		fmt.Println(reason)
 		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), notDelivered, "refused", reason)
@@ -461,7 +489,10 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 			label: "pattern",
 			run: func(delivered bool) rungResult {
 				st := stage.String()
-				raisedByPattern, err := focusGuard(func() error { _, e := patternMethod(elem, patternID, method); return e })
+				raisedByPattern, err := focusGuardOn(elementHWND(elem), func() error {
+					_, e := patternMethod(elem, patternID, method)
+					return e
+				})
 				if err != nil {
 					// The outcome says whether repeating could ever help;
 					// "absent" never can, and a caller that does not know that
@@ -609,7 +640,7 @@ func modeCheck(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	nd, _ := cachedNode(elem)
 	inFront := sameAsForeground(root, walker, windowTitle, windowPID)
 	allowed, stage, reason := permission(UIA_InvokePatternId, nd.name, onlyIn,
-		targetInDialog(root, walker, path), inFront, yes)
+		elementInDialog(elem), inFront, yes)
 	fmt.Printf("found: %s %q\n  at: %s\n", nd.kind, nd.name, path)
 	fgTitle, fgPID := foregroundIdentity(root, walker)
 	fmt.Printf("window in front: %v (target %q pid=%d, foreground %q pid=%d)\n", inFront, windowTitle, windowPID, fgTitle, fgPID)
@@ -684,6 +715,7 @@ func modePatterns(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 	for _, m := range patternTable {
 		p, _ := currentPattern(elem, wa.PATTERNID(m.ID))
 		if p != nil {
+			p.Release()
 			fmt.Printf("  available: %s  (%d)\n", m.Name, m.ID)
 			continue
 		}

@@ -63,6 +63,7 @@ func legacyState(e *wa.IUIAutomationElement) (uint32, error) {
 	if p == nil {
 		return 0, fmt.Errorf("no legacy pattern (HRESULT 0x%08x)", uint32(hr))
 	}
+	defer p.Release()
 	vtbl := *(*uintptr)(unsafe.Pointer(p))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+8)*unsafe.Sizeof(uintptr(0))))
 	var state uint32
@@ -128,6 +129,7 @@ func patternName(e *wa.IUIAutomationElement) string {
 		{10018, "legacy layer"},
 	} {
 		if p, _ := currentPattern(e, wa.PATTERNID(m.id)); p != nil {
+			p.Release()
 			return m.name
 		}
 	}

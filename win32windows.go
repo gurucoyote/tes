@@ -14,6 +14,7 @@ package main
 
 import (
 	"syscall"
+	"unsafe"
 )
 
 var (
@@ -21,6 +22,19 @@ var (
 	procIsWindowVisible  = user32.NewProc("IsWindowVisible")
 	procGetWindowLongWEx = user32.NewProc("GetWindowLongW")
 )
+
+// windowClass returns the class name of a window, "" when the handle is invalid.
+func windowClass(hwnd uintptr) string {
+	if hwnd == 0 {
+		return ""
+	}
+	var buf [256]uint16
+	n, _, _ := procGetClassNameW.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), 256)
+	if n == 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(buf[:n])
+}
 
 var (
 	enumTitlesPID    uint32

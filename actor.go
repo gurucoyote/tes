@@ -259,7 +259,7 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	nd, _ := cachedNode(elem)
 	inFront := sameAsForeground(root, walker, windowTitle, windowPID)
 	allowed, stage, reason := permission(patternID, nd.name, r.Window,
-		targetInDialog(root, walker, path), inFront, r.Yes)
+		elementInDialog(elem), inFront, r.Yes)
 	if !allowed {
 		out.Verdict, out.Finding = "refused", reason
 		return
@@ -341,7 +341,10 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 		}
 	}
 
-	raisedByPattern, err := focusGuard(func() error { _, e := patternMethod(elem, patternID, method); return e })
+	raisedByPattern, err := focusGuardOn(elementHWND(elem), func() error {
+		_, e := patternMethod(elem, patternID, method)
+		return e
+	})
 	out.Raised = raisedByPattern || fgBefore != foregroundWindow()
 	if err != nil {
 		out.Verdict, out.Error = "error", err.Error()
@@ -399,7 +402,10 @@ func (a *actor) doClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	if h, err := target.Get_CurrentNativeWindowHandle(); err == nil {
 		windowHandle = uintptr(h)
 	}
-	raisedByClose, err := focusGuard(func() error { _, e := patternMethod(target, UIA_WindowPatternId, 0); return e })
+	raisedByClose, err := focusGuardOn(elementHWND(target), func() error {
+		_, e := patternMethod(target, UIA_WindowPatternId, 0)
+		return e
+	})
 	if err != nil {
 		out.Verdict, out.Error = "error", err.Error()
 		return out
