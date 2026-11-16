@@ -231,6 +231,31 @@ func runBrowser() error {
 			win.SWP_NOZORDER|win.SWP_FRAMECHANGED|win.SWP_SHOWWINDOW)
 	}
 
+	// restorePageFocus gives the keyboard focus back to the page after walk has
+	// taken it. walk's layout calls focusFirstCandidateDescendant whenever
+	// win.GetFocus() is 0, and for a focused child of another process it is 0 on
+	// walk's own thread, so every layout pulled the focus out of the page (walk
+	// layout.go:326-333, read in the source on 16.11.2026, chen-dcz). The short
+	// delay lets walk's deferred focus call run first; nothing happens unless
+	// chen's window is in front.
+	var lastPageFocus time.Time
+	restorePageFocus := func() {
+		if browserFlags.separate || foreign == 0 {
+			return
+		}
+		if time.Since(lastPageFocus) < 150*time.Millisecond {
+			return
+		}
+		lastPageFocus = time.Now()
+		go func() {
+			time.Sleep(120 * time.Millisecond)
+			if !foreignWindowInFront(foreign) {
+				return
+			}
+			focusRenderer(foreign)
+		}()
+	}
+
 	// The bar keeps its own history: back and forward reopen a page from the
 	// list instead of restoring a live session. Chromium's own buttons are not
 	// reachable in app mode, and without a debugging port chen cannot ask the
@@ -361,10 +386,18 @@ func runBrowser() error {
 		ClearsBackground:    true,
 		InvalidatesOnResize: true,
 		StretchFactor:       1,
+		// Without WS_CLIPCHILDREN walk paints the background over the rectangle
+		// of the embedded browser on every erase and paint, which flickers and
+		// wipes the page (walk sets the bit for its own WebView only,
+		// webview.go:107; chen-4zx, 16.11.2026).
+		Style: win.WS_CLIPCHILDREN,
 		Paint: func(canvas *walk.Canvas, update walk.Rectangle) error {
 			return nil
 		},
-		OnSizeChanged: func() { place() },
+		OnSizeChanged: func() {
+			place()
+			restorePageFocus()
+		},
 	})
 
 	// settle places the window and keeps placing it for a moment: Chromium
