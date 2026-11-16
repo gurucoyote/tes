@@ -57,7 +57,7 @@ func wordAppendOrder(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 	if text == "" {
 		return "", "refused", "no text to append"
 	}
-	app, via, err := wordApplication(root, walker)
+	app, via, err := wordApplication()
 	if err != nil {
 		return "", "notfound", "no Word window: " + err.Error()
 	}

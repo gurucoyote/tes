@@ -78,6 +78,11 @@ func newRootCmd() *cobra.Command {
 		},
 		PersistentPreRunE: func(c *cobra.Command, args []string) error {
 			if c.Annotations["noUIA"] == "true" {
+				// No UIA tree, but COM may still be needed: the Excel and Word
+				// readers reach their application over COM (chen-edx).
+				if c.Annotations["needsCOM"] == "true" {
+					return prepareCOM()
+				}
 				return nil
 			}
 			if err := prepareUIA(); err != nil {
@@ -154,11 +159,19 @@ func newRootCmd() *cobra.Command {
 // prepareUIA sets up COM and the automation objects. COM in an STA requires
 // that all calls stay on the thread that initialised, otherwise Go hands the
 // goroutine to another thread between calls and events crash.
-func prepareUIA() error {
+// prepareCOM pins the thread and initializes COM without touching UI
+// Automation. The Excel and Word readers need it and nothing else (chen-edx).
+func prepareCOM() error {
 	runtime.LockOSThread()
-
 	if err := ole.CoInitializeEx(0, ole.COINIT_APARTMENTTHREADED); err != nil {
 		return fmt.Errorf("CoInitializeEx: %w", err)
+	}
+	return nil
+}
+
+func prepareUIA() error {
+	if err := prepareCOM(); err != nil {
+		return err
 	}
 
 	var err error

@@ -23,6 +23,10 @@ func newExcelCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "excel",
 		Short: "Read the open Excel workbook",
+		// The reader reaches Excel over COM and finds the window over Win32;
+		// it never touches the UIA tree, so it must not pay for the UIA start
+		// (chen-edx, review A2).
+		Annotations: map[string]string{"noUIA": "true", "needsCOM": "true"},
 		Long: `Read sheets, cells and formats from the Excel window that is open. Cells are
 not named elements in the UI Automation tree, so --find and --check cannot
 see them; this is the way to them.
@@ -40,10 +44,10 @@ With more than one workbook open, name the one you mean: --workbook TEXT.`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			if excelSet != "" {
-				modeExcelSet(uiaRoot, uiaWalker, excelSet, excelWorkbook)
+				modeExcelSet(excelSet, excelWorkbook)
 				return nil
 			}
-			modeExcel(uiaRoot, uiaWalker, excelRange, excelSheets, excelNames, excelJSON, excelWorkbook)
+			modeExcel(excelRange, excelSheets, excelNames, excelJSON, excelWorkbook)
 			return nil
 		},
 	}
@@ -60,8 +64,9 @@ With more than one workbook open, name the one you mean: --workbook TEXT.`,
 
 func newWordCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "word",
-		Short: "Read the open Word document",
+		Use:         "word",
+		Annotations: map[string]string{"noUIA": "true", "needsCOM": "true"},
+		Short:       "Read the open Word document",
 		Long: `Read the document body of the open Word window: paragraphs, styles and font.
 The body is an Edit element with the AutomationId "Body"; it offers no
 ValuePattern, so writing goes through "chen send-text".`,
@@ -71,10 +76,10 @@ ValuePattern, so writing goes through "chen send-text".`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			if wordAppend != "" {
-				modeWordAppend(uiaRoot, uiaWalker, wordAppend)
+				modeWordAppend(wordAppend)
 				return nil
 			}
-			modeWord(uiaRoot, uiaWalker, wordJSON)
+			modeWord(wordJSON)
 			return nil
 		},
 	}

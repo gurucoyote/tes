@@ -127,8 +127,7 @@ func put(disp *ole.IDispatch, name string, params ...interface{}) error {
 // modeExcelSet writes one cell and reads it back. The way is COM, not
 // ValuePattern: writing a cell through UIA stored the value but pulled the
 // window to the front (measured 12.11.2026, docs/messmatrix-2026-11-12.md).
-func modeExcelSet(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	setExpr, workbookChoice string) {
+func modeExcelSet(setExpr, workbookChoice string) {
 	defer guardForeground()()
 	cell, value, ok := strings.Cut(setExpr, "=")
 	cell = strings.TrimSpace(cell)
@@ -194,9 +193,9 @@ func typedValue(s string) interface{} {
 
 // modeWordAppend writes one paragraph at the end of the document through COM
 // without touching the caret or the window.
-func modeWordAppend(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, text string) {
+func modeWordAppend(text string) {
 	defer guardForeground()()
-	app, via, err := wordApplication(root, walker)
+	app, via, err := wordApplication()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "word not reachable:", err)
 		os.Exit(1)
@@ -605,8 +604,7 @@ func nameList(app *ole.IDispatch, jsonOut bool) {
 
 // modeExcel reads the running Excel application: active cell, sheets or
 // a named range.
-func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	area string, blaetter bool, namen bool, jsonOut bool, workbookChoice string) {
+func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookChoice string) {
 	defer guardForeground()()
 	hwnd := findWindowByClassWin32("XLMAIN")
 	if hwnd == 0 {

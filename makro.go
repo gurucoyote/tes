@@ -449,7 +449,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 	})
 
 	_ = vm.Set("wordDocument", func(call goja.FunctionCall) goja.Value {
-		app, via, err := wordApplication(k.root, k.walker)
+		app, via, err := wordApplication()
 		if err != nil {
 			panic(vm.NewGoError(err))
 		}

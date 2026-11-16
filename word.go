@@ -14,13 +14,12 @@ import (
 	"unsafe"
 
 	"github.com/go-ole/go-ole"
-	wa "github.com/hnakamur/w32uiautomation"
 )
 
 // wordApplication fetches the running Word instance. Word registers itself in
 // the running object table, so GetActiveObject is enough - unlike Excel,
 // where only the grid window hands out the object.
-func wordApplication(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) (*ole.IDispatch, string, error) {
+func wordApplication() (*ole.IDispatch, string, error) {
 	hwnd := findWindowByClassWin32("OpusApp")
 	if hwnd != 0 {
 		// As with Excel: fetch the native object model at the document window.
@@ -101,9 +100,9 @@ type fontFinding struct {
 
 // modeWord reads the running Word application: document, paragraph at the
 // cursor and its font format. jsonOut true returns the same data as JSON.
-func modeWord(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, jsonOut bool) {
+func modeWord(jsonOut bool) {
 	defer guardForeground()()
-	app, via, err := wordApplication(root, walker)
+	app, via, err := wordApplication()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "word not reachable:", err)
 		return
