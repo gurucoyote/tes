@@ -75,7 +75,6 @@ func getStartupInfo(si *StartupInfo) {
 	procGetStartup.Call(uintptr(unsafe.Pointer(si)))
 }
 
-
 // logf schreibt in die Datei aus PROBE_LOG, damit Eltern- und Kindausgaben
 // getrennt von den umgeleiteten Standardkanaelen sichtbar bleiben.
 func logf(format string, args ...any) {
@@ -279,8 +278,6 @@ func parent() {
 	logf("ELTERN_OK")
 }
 
-
-
 // spawnWithPipes startet die Engine mit den CRT-fds 3 und 4 und gibt die
 // Elternseiten zurueck: Schreiben Richtung Kind und Lesen vom Kind.
 func spawnWithPipes(cmdline string) (windows.Handle, windows.Handle) {
@@ -379,8 +376,8 @@ func run(cmdline string) {
 	}()
 
 	// Der Browser meldet sich auf stderr; kurz warten, dann den ersten Befehl.
-	time.Sleep(4*time.Second)
-	for _, method := range []string{"Playwright.enable", "Playwright.createContext", "Playwright.createPage"}{
+	time.Sleep(4 * time.Second)
+	for _, method := range []string{"Playwright.enable", "Playwright.createContext", "Playwright.createPage"} {
 		params := "{}"
 		msg := []byte(`{"id":` + fmt.Sprint(len(method)) + `,"method":"` + method + `","params":` + params + `}`)
 		msg = append(msg, 0)
@@ -389,9 +386,9 @@ func run(cmdline string) {
 		} else {
 			logf("gesendet: %s", method)
 		}
-		time.Sleep(2*time.Second)
+		time.Sleep(2 * time.Second)
 	}
-	time.Sleep(3*time.Second)
+	time.Sleep(3 * time.Second)
 	ev, _ := windows.WaitForSingleObject(pi.Process, 1)
 	logf("lauf beendet, prozess noch da: %v", ev == uint32(windows.WAIT_TIMEOUT))
 }
@@ -404,6 +401,9 @@ func main() {
 			return
 		case "run":
 			run(os.Args[2])
+			return
+		case "ff":
+			ff(os.Args[2])
 			return
 		case "web":
 			web(os.Args[2], os.Args[3])
