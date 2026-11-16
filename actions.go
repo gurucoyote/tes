@@ -451,7 +451,7 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	if dryRun {
 		fmt.Printf("window: %s\n", out.Header)
 		fmt.Println("dry run: nothing closed.")
-		logAction("close", out.Header, out.Header, out.PID, "", "-", notDelivered, "dry-run", "")
+		logAction("close", out.Window, out.Window, out.PID, "", "-", notDelivered, "dry-run", "")
 		return
 	}
 	fmt.Printf("window: %s\n", out.Header)
@@ -460,7 +460,7 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	}
 	fmt.Printf("close triggered. raised: %v\n", out.Raised)
 	fmt.Println("check:", out.Result, "-", out.Finding)
-	logAction("close", out.Header, out.Header, out.PID, "", "-", out.Verdict, out.Result, out.Finding)
+	logAction("close", out.Window, out.Window, out.PID, "", "-", out.Verdict, out.Result, out.Finding)
 	os.Exit(out.Verdict.exitCode())
 }
 
