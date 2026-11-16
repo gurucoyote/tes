@@ -525,8 +525,15 @@ var findRendererCallback = syscall.NewCallback(func(h win.HWND, _ uintptr) uintp
 // focusRenderer puts the keyboard focus into the page itself. NVDA decides to
 // offer browse mode from the focused element; while the focus stays on the bar
 // the page is only reachable through object navigation (reported 12.11.2026).
+//
+// Two rules keep this honest (chen-kjy, 16.11.2026):
+//   - It never acts from the background. If chen's window is not in front, a
+//     focus change would pull the focus away from whatever Martin is doing.
+//   - The focus is set through UIA, not through Win32 SetFocus: a Win32
+//     SetFocus cannot cross a process boundary, so the old call on chrome.exe
+//     silently did nothing.
 func focusRenderer(browser win.HWND) bool {
-	if browser == 0 {
+	if browser == 0 || !foreignWindowInFront(browser) {
 		return false
 	}
 	var found win.HWND
@@ -536,8 +543,17 @@ func focusRenderer(browser win.HWND) bool {
 	if found == 0 {
 		return false
 	}
-	win.SetFocus(found)
-	return win.GetFocus() == found
+	return focusElementInFront(uintptr(found))
+}
+
+// foreignWindowInFront answers whether the top-level window of a foreign window
+// is the foreground window right now.
+func foreignWindowInFront(h win.HWND) bool {
+	r, _, _ := procGetAncestor.Call(uintptr(h), 2) // GA_ROOT
+	if r == 0 {
+		return false
+	}
+	return r == foregroundWindow()
 }
 
 func debugBrowser() bool {

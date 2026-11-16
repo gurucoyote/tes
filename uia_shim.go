@@ -7,6 +7,7 @@ package main
 // program needs: pointers, HRESULT, BSTR.
 
 import (
+	"runtime"
 	"syscall"
 	"unsafe"
 
@@ -21,6 +22,43 @@ type cacheReqVtbl struct {
 	AddProperty uintptr
 	AddPattern  uintptr
 	Clone       uintptr
+}
+
+// elementFromHandle wraps IUIAutomation::ElementFromHandle, which the Go
+// binding keeps as a bare vtable slot.
+func elementFromHandle(a *wa.IUIAutomation, hwnd uintptr) (*wa.IUIAutomationElement, error) {
+	var elem *wa.IUIAutomationElement
+	hr, _, _ := syscall.Syscall(a.VTable().ElementFromHandle, 3,
+		uintptr(unsafe.Pointer(a)), hwnd, uintptr(unsafe.Pointer(&elem)))
+	if hr != 0 {
+		return nil, ole.NewError(hr)
+	}
+	return elem, nil
+}
+
+// focusElementInFront puts the keyboard focus onto a window of another process.
+// Win32 SetFocus acts only inside the calling thread's input queue, so it does
+// nothing to a chrome.exe window; UIA runs SetFocus inside the target process
+// itself (measured 16.11.2026, chen-kjy). A short-lived multi-threaded UIA
+// instance keeps this off the UI thread's apartment.
+func focusElementInFront(hwnd uintptr) bool {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if err := ole.CoInitializeEx(0, ole.COINIT_MULTITHREADED); err != nil {
+		return false
+	}
+	defer ole.CoUninitialize()
+	auto, err := wa.NewUIAutomation()
+	if err != nil {
+		return false
+	}
+	defer auto.Release()
+	elem, err := elementFromHandle(auto, hwnd)
+	if err != nil || elem == nil {
+		return false
+	}
+	defer elem.Release()
+	return elem.SetFocus() == nil
 }
 
 func createCacheRequest(a *wa.IUIAutomation) (*wa.IUIAutomationCacheRequest, error) {
