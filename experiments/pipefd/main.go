@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 	"unsafe"
 
@@ -94,7 +95,8 @@ func logPath() string {
 	if err != nil {
 		return "probe.log"
 	}
-	return exe[:len(exe)-len("pipeprobe.exe")] + "probe.log"
+	dir := filepath.Dir(exe)
+	return filepath.Join(dir, "probe.log")
 }
 
 func handleSize() int { return int(unsafe.Sizeof(uintptr(0))) }
@@ -278,6 +280,46 @@ func parent() {
 }
 
 
+
+// spawnWithPipes startet die Engine mit den CRT-fds 3 und 4 und gibt die
+// Elternseiten zurueck: Schreiben Richtung Kind und Lesen vom Kind.
+func spawnWithPipes(cmdline string) (windows.Handle, windows.Handle) {
+	sec := &windows.SecurityAttributes{
+		Length:        uint32(unsafe.Sizeof(windows.SecurityAttributes{})),
+		InheritHandle: 1,
+	}
+	var wR, wW, rR, rW windows.Handle
+	if err := windows.CreatePipe(&wR, &wW, sec, 0); err != nil {
+		logf("CreatePipe: %v", err)
+		return 0, 0
+	}
+	if err := windows.CreatePipe(&rR, &rW, sec, 0); err != nil {
+		logf("CreatePipe: %v", err)
+		return 0, 0
+	}
+	nul := devNull()
+	buf := crtBuffer([]windows.Handle{nul, nul, nul, wR, rW})
+	out := devLog()
+	cmd, _ := windows.UTF16PtrFromString(cmdline)
+	si := &StartupInfo{
+		Cb:          uint32(unsafe.Sizeof(StartupInfo{})),
+		Flags:       windows.STARTF_USESTDHANDLES,
+		StdInput:    nul,
+		StdOutput:   out,
+		StdErr:      out,
+		CbReserved2: uint16(len(buf)),
+		Reserved2:   &buf[0],
+	}
+	pi := &windows.ProcessInformation{}
+	if err := createProcess(nil, cmd, true, 0, nil, nil, si, pi); err != nil {
+		logf("CreateProcess: %v", err)
+		return 0, 0
+	}
+	windows.CloseHandle(pi.Thread)
+	logf("eltern: gestartet, pid %d", pi.ProcessId)
+	return wW, rR
+}
+
 // run startet eine echte Engine mit den CRT-fds 3 und 4, schickt einen Befehl
 // und protokolliert, was zurueckkommt.
 func run(cmdline string) {
@@ -362,6 +404,9 @@ func main() {
 			return
 		case "run":
 			run(os.Args[2])
+			return
+		case "web":
+			web(os.Args[2], os.Args[3])
 			return
 		}
 	}

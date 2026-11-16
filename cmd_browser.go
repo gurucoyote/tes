@@ -37,6 +37,26 @@ import (
 	wa "github.com/hnakamur/w32uiautomation"
 )
 
+// webkitDebugPage prints what the page says, so a run can be checked without a
+// screen. Only active with CHEN_BROWSER_DEBUG.
+func webkitDebugPage() {
+	if !debugBrowser() || webkitRunning == nil {
+		return
+	}
+	go func() {
+		time.Sleep(1500 * time.Millisecond)
+		if title, err := webkitRunning.pageTitle(); err != nil {
+			fmt.Fprintln(os.Stderr, "debug webkit page:", err)
+		} else {
+			fmt.Fprintln(os.Stderr, "debug webkit page:", title)
+		}
+	}()
+}
+
+// webkitRunning is the open inspector pipe of the Playwright build, if that
+// engine is in use. It lives at package level because stopBrowser needs it.
+var webkitRunning *webkitClient
+
 var browserFlags struct {
 	url      string
 	exe      string
@@ -52,6 +72,7 @@ var browserFlags struct {
 	separate bool
 	embed    bool
 	plain    bool
+	engine   string
 }
 
 func newBrowserCmd() *cobra.Command {
@@ -94,6 +115,7 @@ Closing the chen window closes the browser, unless --keep is given.`,
 	f.BoolVar(&browserFlags.overlay, "overlay", false, "keep the browser window separate and only lay it over the widget; keeps the page readable for chen")
 	f.BoolVar(&browserFlags.plain, "plain", false, "parent the browser directly into the widget, without a clip window")
 	f.IntVar(&browserFlags.attach, "attach", 0, "embed the window of this running process instead of starting one")
+	f.StringVar(&browserFlags.engine, "engine", "chromium", "browser engine: chromium, which speaks the DevTools protocol, or webkit, the Playwright build over its inspector pipe")
 	return cmd
 }
 
@@ -185,6 +207,48 @@ func runBrowser() error {
 		return nil
 	}
 
+	// launchWebkit starts the Playwright WebKit build. It has no DevTools
+	// protocol: chen talks to it over the inspector pipe instead, and the page
+	// is created through that pipe rather than by a command line URL.
+	launchWebkit := func(url string) error {
+		c, err := startWebkit(exe, profile)
+		if err != nil {
+			return fmt.Errorf("browser: webkit: %w", err)
+		}
+		webkitRunning = c
+		browserPID = c.pid
+		child, err := waitForWindow(c.pid, 30*time.Second)
+		if err != nil {
+			webkitRunning.close()
+			webkitRunning = nil
+			return err
+		}
+		foreign = child
+		browserCaption = 0
+		if err := c.attachPage(); err != nil {
+			return fmt.Errorf("browser: webkit page: %w", err)
+		}
+		if err := c.navigate(url); err != nil {
+			return fmt.Errorf("browser: webkit navigate: %w", err)
+		}
+		if port, err := c.startRelay(profile); err != nil {
+			if debugBrowser() {
+				fmt.Fprintln(os.Stderr, "debug webkit relay:", err)
+			}
+		} else if debugBrowser() {
+			fmt.Fprintln(os.Stderr, "debug webkit relay: port", port)
+		}
+		if debugBrowser() {
+			time.Sleep(2 * time.Second)
+			if title, err := c.pageTitle(); err != nil {
+				fmt.Fprintln(os.Stderr, "debug webkit page:", err)
+			} else {
+				fmt.Fprintln(os.Stderr, "debug webkit page:", title)
+			}
+		}
+		return nil
+	}
+
 	title := browserFlags.title
 	if title == "" {
 		title = browserFlags.url
@@ -270,12 +334,21 @@ func runBrowser() error {
 
 	startAt := func(url string) {
 		stopBrowser()
-		if err := launch(url); err != nil {
+		var err error
+		if browserFlags.engine == "webkit" {
+			err = launchWebkit(url)
+		} else {
+			err = launch(url)
+		}
+		if err != nil {
 			fmt.Fprintln(os.Stderr, "browser:", err)
 			return
 		}
 		settle()
 	}
+
+	// refreshAddress is set below, once the bar exists.
+	var refreshAddress func()
 
 	goTo := func(url string) {
 		if url == "" {
@@ -296,17 +369,37 @@ func runBrowser() error {
 			}()
 			return
 		}
+		if webkitRunning != nil {
+			// WebKit keeps its page: no restart, navigate in place.
+			if err := webkitRunning.navigate(url); err != nil {
+				fmt.Fprintln(os.Stderr, "browser:", err)
+			}
+			webkitDebugPage()
+			go func() {
+				time.Sleep(1200 * time.Millisecond)
+				focusRenderer(foreign)
+				refreshAddress()
+			}()
+			return
+		}
 		startAt(url)
 	}
 
 	var address *walk.LineEdit
-	refreshAddress := func() {
-		if cdp == nil || address == nil {
+	refreshAddress = func() {
+		if address == nil {
 			return
 		}
 		go func() {
 			time.Sleep(400 * time.Millisecond)
-			href := cdp.href()
+			href := ""
+			if cdp != nil {
+				href = cdp.href()
+			} else if webkitRunning != nil {
+				if h, err := webkitRunning.href(); err == nil {
+					href = h
+				}
+			}
 			if href != "" && mw != nil {
 				mw.Synchronize(func() { address.SetText(href) })
 			}
@@ -323,6 +416,12 @@ func runBrowser() error {
 						refreshAddress()
 						return
 					}
+					if webkitRunning != nil {
+						webkitRunning.evalJS("history.back()")
+						refreshAddress()
+						webkitDebugPage()
+						return
+					}
 					if pos > 0 {
 						pos--
 						startAt(history[pos])
@@ -337,6 +436,12 @@ func runBrowser() error {
 						refreshAddress()
 						return
 					}
+					if webkitRunning != nil {
+						webkitRunning.evalJS("history.forward()")
+						refreshAddress()
+						webkitDebugPage()
+						return
+					}
 					if pos >= 0 && pos < len(history)-1 {
 						pos++
 						startAt(history[pos])
@@ -348,6 +453,12 @@ func runBrowser() error {
 				PushButton{Text: "Neu laden", OnClicked: func() {
 					if cdp != nil {
 						cdp.eval("location.reload()")
+						return
+					}
+					if webkitRunning != nil {
+						webkitRunning.evalJS("location.reload()")
+						refreshAddress()
+						webkitDebugPage()
 						return
 					}
 					if pos >= 0 {
@@ -523,6 +634,11 @@ func runBrowser() error {
 			}
 			foreign = child
 			browserCaption = captionHeight(child, int32(browserFlags.attach))
+		} else if browserFlags.engine == "webkit" {
+			if err := launchWebkit(browserFlags.url); err != nil {
+				fmt.Fprintln(os.Stderr, "browser:", err)
+				return
+			}
 		} else if err := launch(browserFlags.url); err != nil {
 			fmt.Fprintln(os.Stderr, "browser:", err)
 			return
@@ -594,6 +710,11 @@ func debugBrowser() bool {
 }
 
 func stopBrowser() {
+	if webkitRunning != nil {
+		webkitRunning.close()
+		webkitRunning = nil
+		return
+	}
 	if browserProcess == nil || browserProcess.Process == nil {
 		return
 	}
