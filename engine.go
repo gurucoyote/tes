@@ -184,6 +184,23 @@ func (t *actTarget) release() {
 
 func (t *actTarget) hwnd() uintptr { return elementHWND(t.elem) }
 
+// topHWND is the handle of the window the element sits in. The foreground guard
+// compares against this one, not against the control's own handle: a BUTTON
+// never owns the foreground, so the guard could not tell "the target window is
+// already in front" and fought the dialog it had just opened (chen-35x,
+// measured 16.11.2026: a press on a button of the foreground window reported
+// "focus restored." and took the foreground back from its own dialog).
+func (t *actTarget) topHWND() uintptr {
+	h := t.hwnd()
+	if h == 0 {
+		return 0
+	}
+	if r, _, _ := procGetAncestor.Call(h, 2); r != 0 { // GA_ROOT
+		return r
+	}
+	return h
+}
+
 // escalate marks that the next step is one that may raise the window.
 func (t *actTarget) escalate() { t.stage = stageDisruptive }
 
@@ -246,7 +263,10 @@ func (t *actTarget) perform() actionOutcome {
 			out.Finding = "the free steps ran, no effect showed"
 		}
 	}
-	if t.fgBefore != 0 && t.fgBefore != foregroundWindow() {
+	// Raised answers "did chen bring the window forward". A target that was in
+	// front can open a dialog that takes the foreground; that is the program's
+	// own doing, not chen raising anything (chen-35x, measured 16.11.2026).
+	if !t.inFront && t.fgBefore != 0 && t.fgBefore != foregroundWindow() {
 		out.Raised = true
 	}
 	return out
@@ -298,7 +318,11 @@ func (t *actTarget) legacyRung(pid32 uint32) rung {
 			titlesBefore := topLevelTitlesOfProcess(pid32)
 			returned, err := legacyAction(t.elem, t.spec.PatternID)
 			t.ran = t.ran || returned
-			if t.fgBefore != 0 && t.fgBefore != foregroundWindow() {
+			// raised means chen brought the window forward. When the target was
+			// already in front, a foreground change is the target's own doing -
+			// a dialog it opened, for instance - and must not be reported as
+			// ours (chen-35x, measured 16.11.2026).
+			if !t.inFront && t.fgBefore != 0 && t.fgBefore != foregroundWindow() {
 				t.raised = true
 			}
 			if !returned {
@@ -393,7 +417,7 @@ func (t *actTarget) expandCollapseRung() rung {
 				return rungResult{verdict: deliveredVerified, result: "confirmed", stage: st,
 					finding: "already " + stateText(t.spec.PatternID, t.want), stop: true}
 			}
-			raised, err := focusGuardOn(t.hwnd(), func() error {
+			raised, err := focusGuardOn(t.topHWND(), func() error {
 				_, e := patternMethod(t.elem, t.spec.PatternID, t.spec.Method)
 				return e
 			})
@@ -435,7 +459,7 @@ func (t *actTarget) patternRung() rung {
 				t.escalate()
 				st = t.stage.String()
 			}
-			raised, err := focusGuardOn(t.hwnd(), func() error {
+			raised, err := focusGuardOn(t.topHWND(), func() error {
 				_, e := patternMethod(t.elem, t.spec.PatternID, t.spec.Method)
 				return e
 			})

@@ -291,7 +291,12 @@ func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		// bosa_sdm_*, not as top-level dialogs and not as NUIDialog. Without
 		// this, the report said "no dialog open" while Page Setup was there
 		// (measured 10.11.2026).
-		if nd.class == "NUIDialog" || nd.class == "NetUINetUIDialog" ||
+		// #32770 is the classic dialog class. A MessageBox owned by a tool
+		// window is drawn as a child of class #32770 and is neither a
+		// top-level window nor a NUIDialog; without this the report said "no
+		// dialog open" and a press reported "no dialog of this program"
+		// (measured 16.11.2026, chen-35x).
+		if nd.class == "#32770" || nd.class == "NUIDialog" || nd.class == "NetUINetUIDialog" ||
 			strings.HasPrefix(nd.class, "bosa_sdm") {
 			child.AddRef()
 			matches = child
