@@ -136,7 +136,7 @@ func modeExcelSet(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 		fmt.Fprintln(os.Stderr, "expected CELL=VALUE, for example A1=42")
 		os.Exit(2)
 	}
-	hwnd := findWindowByClass(root, walker, "XLMAIN")
+	hwnd := findWindowByClassWin32("XLMAIN")
 	if hwnd == 0 {
 		fmt.Fprintln(os.Stderr, "no Excel window open (class XLMAIN not found).")
 		os.Exit(1)
@@ -367,25 +367,35 @@ func cellRangeQuiet(sheet *ole.IDispatch, area string, maxCells int, collect []c
 	return collect
 }
 
-// activateWorkbook brings a named workbook to the front. Without that chen
-// always reads the last active workbook, even when another one is meant
-// (observed on 09.11.2026: two test files open, chen read the older one).
+// activateWorkbook brings a named workbook to the front. Only the writing and
+// macro paths use it: a write has to land in the workbook the caller named.
+// The reading path takes the workbook from findWorkbook and touches nothing
+// (chen-edx, review F3).
 func activateWorkbook(app *ole.IDispatch, name string) error {
+	wb, err := findWorkbook(app, name)
+	if err != nil {
+		return err
+	}
+	_, err = oleutil.CallMethod(wb, "Activate")
+	return err
+}
+
+// findWorkbook returns the workbook whose name contains the wanted part,
+// without calling Workbook.Activate: Activate is what pulled the workbook - and
+// with it the Excel window - to the front while chen was only reading
+// (chen-edx, review F3). Reading goes through the returned dispatch instead.
+func findWorkbook(app *ole.IDispatch, name string) (*ole.IDispatch, error) {
 	list := sub(app, "Workbooks")
 	if list == nil {
-		return fmt.Errorf("no workbook list")
+		return nil, fmt.Errorf("no workbook list")
 	}
 	v, err := oleutil.GetProperty(list, "Count")
 	if err != nil || v == nil {
-		return fmt.Errorf("no workbook list")
+		return nil, fmt.Errorf("no workbook list")
 	}
 	n, _ := v.Value().(int32)
+	needle := strings.ToLower(name)
 	for i := 1; i <= int(n); i++ {
-		// The name list has no named Item member; through late binding the
-		// single entry is not reachable (proven on 09.11.2026: "member not
-		// found"). Therefore only the count - a name can still be read directly
-		// as a range, because Excel resolves it itself in Range():
-		// --excel --range "MeinName".
 		entry, err := oleutil.GetProperty(list, "Item", int32(i))
 		if err != nil || entry == nil {
 			continue
@@ -394,15 +404,11 @@ func activateWorkbook(app *ole.IDispatch, name string) error {
 		if wb == nil {
 			continue
 		}
-		if strings.Contains(strings.ToLower(prop(wb, "Name")), strings.ToLower(name)) {
-			_, err := oleutil.CallMethod(wb, "Activate")
-			if err != nil {
-				return err
-			}
-			return nil
+		if strings.Contains(strings.ToLower(prop(wb, "Name")), needle) {
+			return wb, nil
 		}
 	}
-	return fmt.Errorf("no workbook found matching %q", name)
+	return nil, fmt.Errorf("no workbook %q open", name)
 }
 
 // colorHex reads the colour of a sub-object (Interior or Font) and turns
@@ -602,7 +608,7 @@ func nameList(app *ole.IDispatch, jsonOut bool) {
 func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	area string, blaetter bool, namen bool, jsonOut bool, workbookChoice string) {
 	defer guardForeground()()
-	hwnd := findWindowByClass(root, walker, "XLMAIN")
+	hwnd := findWindowByClassWin32("XLMAIN")
 	if hwnd == 0 {
 		fmt.Fprintln(os.Stderr, "no Excel window open (class XLMAIN not found).")
 		return
@@ -612,14 +618,18 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	}
 
 	app, via := appDispatch(hwnd, "Excel.Application")
+	var chosen *ole.IDispatch
 	if app != nil && workbookChoice != "" {
 		// Without a switch chen always reads the last active workbook, even
 		// when another one is meant (observed on 09.11.2026: two test files
-		// open, the older one was read).
-		if err := activateWorkbook(app, workbookChoice); err != nil {
-			fmt.Println("workbook not switched:", err)
+		// open, the older one was read). The workbook is now taken from the
+		// list instead of being activated (chen-edx, review F3).
+		wb, err := findWorkbook(app, workbookChoice)
+		if err != nil {
+			fmt.Println("workbook not found:", err)
 			return
 		}
+		chosen = wb
 	}
 	if app == nil {
 		fmt.Println("no connection to the running application:", via)
@@ -629,13 +639,10 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		fmt.Println("application reached via:", via)
 	}
 
-	if workbookChoice != "" {
-		if err := activateWorkbook(app, workbookChoice); err != nil {
-			fmt.Println("workbook not switched:", err)
-			return
-		}
+	workbook := chosen
+	if workbook == nil {
+		workbook = sub(app, "ActiveWorkbook")
 	}
-	workbook := sub(app, "ActiveWorkbook")
 	if workbook != nil && !jsonOut {
 		fmt.Printf("workbook: %s\n", prop(workbook, "Name"))
 		fmt.Printf("path:     %s\n", prop(workbook, "FullName"))
@@ -650,7 +657,13 @@ func modeExcel(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		return
 	}
 
-	ws := sub(app, "ActiveSheet")
+	// A chosen workbook answers ActiveSheet itself; only without a choice the
+	// question goes to the application (chen-edx, review F3).
+	wsSource := app
+	if chosen != nil {
+		wsSource = chosen
+	}
+	ws := sub(wsSource, "ActiveSheet")
 	if ws != nil && !jsonOut {
 		fmt.Printf("sheet:    %s\n", prop(ws, "Name"))
 	}

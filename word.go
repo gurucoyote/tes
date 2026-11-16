@@ -21,7 +21,7 @@ import (
 // the running object table, so GetActiveObject is enough - unlike Excel,
 // where only the grid window hands out the object.
 func wordApplication(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) (*ole.IDispatch, string, error) {
-	hwnd := findWindowByClass(root, walker, "OpusApp")
+	hwnd := findWindowByClassWin32("OpusApp")
 	if hwnd != 0 {
 		// As with Excel: fetch the native object model at the document window.
 		// The way through the running object table crashes from the 32-bit

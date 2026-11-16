@@ -13,6 +13,7 @@ package main
 // call must not use UIA.
 
 import (
+	"strings"
 	"syscall"
 	"unsafe"
 )
@@ -34,6 +35,29 @@ func windowClass(hwnd uintptr) string {
 		return ""
 	}
 	return syscall.UTF16ToString(buf[:n])
+}
+
+var (
+	enumClassWant  string
+	enumClassFound uintptr
+)
+
+// findWindowByClassWin32 finds the first top-level window of a class through
+// user32 alone, so a command that only needs the handle does not have to build
+// the whole UIA tree first (chen-edx, review G5).
+var enumClassCallback = syscall.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {
+	if strings.EqualFold(windowClass(hwnd), enumClassWant) {
+		enumClassFound = hwnd
+		return 0
+	}
+	return 1
+})
+
+func findWindowByClassWin32(class string) uintptr {
+	enumClassWant = class
+	enumClassFound = 0
+	procEnumWindows.Call(enumClassCallback, 0)
+	return enumClassFound
 }
 
 var (
