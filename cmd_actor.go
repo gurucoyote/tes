@@ -24,7 +24,10 @@ func newActCmd() *cobra.Command {
 		Long: "Reads orders as JSON lines, one per line, and answers each with one\n" +
 			"JSON line. Orders run one after another on a single thread.\n\n" +
 			"Each order: {\"num\":1,\"action\":\"press\",\"element\":\"OK\",\"window\":\"Title\",\"yes\":true}\n" +
-			"Actions: toggle, select, expand, collapse, press, default, close.\n\n" +
+			"Actions: toggle, select, expand, collapse, press, default, close.\n" +
+			"A type order with a window writes a field:\n" +
+			"  {\"num\":2,\"action\":\"type\",\"element\":\"Feld\",\"window\":\"Title\",\"value\":\"text\",\"yes\":true}\n" +
+			"Without a window, type, click, navigate and text go to the browser page.\n\n" +
 			"Example:\n" +
 			"  echo '{\"num\":1,\"action\":\"press\",\"element\":\"OK\",\"window\":\"Setup\",\"yes\":true}' | chen act",
 		RunE: func(c *cobra.Command, args []string) error {

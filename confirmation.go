@@ -165,9 +165,15 @@ func elementVanished(e *wa.IUIAutomationElement) bool {
 // confirmAction looks whether the action had an effect and describes it.
 // The verdict speaks for the effect only: the call has already gone through,
 // so a missing effect is "delivered, unverified", never "not delivered".
+//
+// witness is the optional reading of the window content taken before the
+// action. Without it a click inside an ordinary window cannot be confirmed at
+// all: neither a pattern state nor the window set changes (A6). With it a
+// changed label or counter is proof, and the check returns in one round
+// instead of waiting out confirmationWait.
 func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	elem *wa.IUIAutomationElement, patternID int32, stateBefore int, want int,
-	windowsBefore int, titleBefore string) (verdict, string) {
+	windowsBefore int, titleBefore string, witness func() string, witnessBefore string) (verdict, string) {
 
 	// The action loop runs on one budget, the same value the tree readers
 	// get: the time limit is confirmationWait, and the step is
@@ -175,6 +181,13 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 	b := newBudgetFor(confirmationWait)
 	var last string
 	for {
+		// 0. The content of the window: for a click that changes something
+		//    inside the window, this is the only witness there is.
+		if witness != nil && witnessBefore != "" {
+			if now := witness(); now != "" && now != witnessBefore {
+				return deliveredVerified, "the window content changed"
+			}
+		}
 		// 1. Pattern state: for a tick, expand and selection that is the
 		//    direct answer to the question. When a state is readable it is
 		//    the only answer - a window title that changes meanwhile (a

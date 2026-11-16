@@ -159,7 +159,7 @@ func editableFieldBeside(label *wa.IUIAutomationElement, walker *wa.IUIAutomatio
 // output names the field, the window and the number of characters.
 func modeType(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	text, name, onlyIn string, yes, dryRun bool) {
-	res, err := typeChecked(root, walker, text, name, onlyIn, yes, dryRun)
+	res, err := typeChecked(root, walker, text, name, onlyIn, yes, dryRun, true)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 	}
@@ -185,6 +185,9 @@ type typeResult struct {
 	Finding   string  `json:"finding"`
 	DryRun    bool    `json:"dryRun,omitempty"`
 	Verdict   verdict `json:"verdict"`
+	// Raised says the write pulled the window to the front anyway, and that
+	// the focus was put back. The background paths are meant to avoid this.
+	Raised bool `json:"raised,omitempty"`
 	// NotFound separates "there is no such field here" (exit 5) from a policy
 	// refusal (exit 3): the two need different next steps (chen-hdh).
 	NotFound bool `json:"not_found,omitempty"`
@@ -193,7 +196,14 @@ type typeResult struct {
 // typeChecked is the core the command line and the macro share: policy, then
 // set the value, then read it back. Every refusal is an error, never a shrug.
 func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	text, name, onlyIn string, yes, dryRun bool) (typeResult, error) {
+	text, name, onlyIn string, yes, dryRun, talk bool) (typeResult, error) {
+	// The actor answers in JSON lines and must not mix prose into them, so
+	// everything a human would read goes through say.
+	say := func(format string, args ...interface{}) {
+		if talk {
+			fmt.Printf(format, args...)
+		}
+	}
 	// A label and its field often share the name (the field is called after its
 	// text). Look for an editable field first, then for anything, and when the
 	// hit turns out to be a label, take the field to its right.
@@ -243,22 +253,42 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 			fmt.Errorf("%s\nat: %s", message, header)
 	}
 
-	fmt.Printf("at: %s\n", header)
+	say("at: %s\n", header)
 	res := typeResult{Field: name, Window: scope, Chars: chars}
 	if dryRun {
 		res.DryRun = true
 		res.Confirmed = false
 		res.Verdict = notDelivered
 		res.Finding = fmt.Sprintf("would type %d characters (stage %s), not typed", chars, st)
-		fmt.Println("would type", chars, "characters (stage "+st.String()+"), not typed")
+		say("would type %d characters (stage %s), not typed\n", chars, st)
 		return res, nil
 	}
 
 	before, _ := valueRead(pattern)
-	if err := valueSet(pattern, text); err != nil {
-		res.Verdict = notDelivered
-		fmt.Printf("act: type %q window=%q chars=%d stage=%s result=error\n", name, scope, chars, st)
-		return res, fmt.Errorf("typing failed: %w", err)
+	inFront := sameAsForeground(root, walker, windowTitle, int32(elementProcessID(elem)))
+	fgBefore := foregroundWindow()
+	// A window in the background first gets the paths that change the field
+	// without raising it: the legacy layer's SetValue, then WM_SETTEXT for a
+	// classic Edit (review F4). The ValuePattern is the fallback, and when it
+	// raises the window the focus is put back and the result says so.
+	wrote := ""
+	if !inFront {
+		if path, werr := backgroundWrite(elem, elementHWND(elem), text); werr == nil {
+			wrote = path
+			res.Raised = false
+		}
+	}
+	if wrote == "" {
+		if err := valueSet(pattern, text); err != nil {
+			res.Verdict = notDelivered
+			say("act: type %q window=%q chars=%d stage=%s result=error\n", name, scope, chars, st)
+			return res, fmt.Errorf("typing failed: %w", err)
+		}
+		wrote = "ValuePattern"
+		if fgBefore != 0 && fgBefore != foregroundWindow() {
+			res.Raised = true
+			restoreFocus(fgBefore)
+		}
 	}
 	after, err := valueRead(pattern)
 	switch {
@@ -270,7 +300,7 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	case after == text:
 		res.Verdict = deliveredVerified
 		res.Confirmed = true
-		res.Finding = fmt.Sprintf("value now holds the %d characters", chars)
+		res.Finding = fmt.Sprintf("value now holds the %d characters (via %s)", chars, wrote)
 	case before == after:
 		res.Verdict = deliveredUnverified
 		res.Finding = "value unchanged"
@@ -285,10 +315,42 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	if res.Confirmed {
 		result = "confirmed"
 	}
-	fmt.Printf("check: %s - %s\n", result, res.Finding)
-	fmt.Printf("act: type %q window=%q chars=%d stage=%s result=%s verdict=%q\n", name, scope, chars, st, result, res.Verdict.String())
+	say("check: %s - %s\n", result, res.Finding)
+	if res.Raised {
+		say("raised: true - the write pulled the window forward, the focus was put back\n")
+	}
+	say("act: type %q window=%q chars=%d stage=%s result=%s verdict=%q\n", name, scope, chars, st, result, res.Verdict.String())
 	if !res.Confirmed {
 		return res, fmt.Errorf("typing not confirmed: %s", res.Finding)
 	}
 	return res, nil
+}
+
+// wmSetText is WM_SETTEXT, the message a classic Edit control takes.
+const wmSetText = 0x000C
+
+var procSendMessageW = user32.NewProc("SendMessageW")
+
+// backgroundWrite changes a field without raising its window: the legacy
+// layer's SetValue first, then WM_SETTEXT for a classic Edit with its own
+// handle (review F4). It returns the name of the path that ran.
+func backgroundWrite(elem *wa.IUIAutomationElement, hwnd uintptr, text string) (string, error) {
+	b := ole.SysAllocString(text)
+	_, legacyErr := patternMethodArg(elem, UIA_LegacyPatternId, 2, uintptr(unsafe.Pointer(b)))
+	ole.SysFreeString((*int16)(unsafe.Pointer(b)))
+	if legacyErr == nil {
+		return "legacy SetValue", nil
+	}
+	if hwnd == 0 {
+		return "", legacyErr
+	}
+	p, perr := syscall.UTF16PtrFromString(text)
+	if perr != nil {
+		return "", perr
+	}
+	r, _, _ := procSendMessageW.Call(hwnd, wmSetText, 0, uintptr(unsafe.Pointer(p)))
+	if r == 0 {
+		return "", fmt.Errorf("WM_SETTEXT refused")
+	}
+	return "WM_SETTEXT", nil
 }

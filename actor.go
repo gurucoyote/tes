@@ -219,7 +219,10 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	defer unlock()
 
 	// Browser orders never touch the tree: they go straight to the page.
-	if isBrowserOrder(r.Action) {
+	// Browser orders never name a window: they address the page. A "type"
+	// order that names a window is a window order, and goes to the field
+	// through the same paths as chen type (review G6).
+	if isBrowserOrder(r.Action) && !(r.Action == "type" && strings.TrimSpace(r.Window) != "") {
 		return browserOrder(r, started)
 	}
 	if isOfficeOrder(r.Action) {
@@ -231,141 +234,82 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 		return a.doClose(root, walker, r, out)
 	}
 
-	patternID, method, kind, ok := actionPattern(r.Action)
+	// Typing is an order of its own: it goes through the same policy and the
+	// same write paths as chen type, but answers in the reply instead of on
+	// stdout (review G6).
+	if r.Action == "type" {
+		res, terr := typeChecked(root, walker, r.Value, r.Element, r.Window, r.Yes, false, false)
+		out.Window = res.Window
+		out.Raised = res.Raised
+		out.Finding = res.Finding
+		if terr != nil && out.Finding == "" {
+			out.Finding = terr.Error()
+		}
+		switch {
+		case res.NotFound:
+			out.Verdict = "notfound"
+		case res.Verdict == deliveredVerified:
+			out.Verdict = "confirmed"
+		case res.Verdict == deliveredUnverified || res.Verdict == deliveredUnobserved:
+			out.Verdict = "unverifiable"
+		default:
+			out.Verdict = "refused"
+		}
+		return
+	}
+
+	spec, ok := specForAction(r.Action)
 	if !ok {
 		out.Verdict, out.Error = "error", "unknown action "+r.Action
 		return
 	}
+	spec.Yes = r.Yes
 	depth := r.Depth
 	if depth <= 0 {
 		depth = 12
 	}
-	f := findElementByNameFull(root, walker, r.Element, depth, r.Window, kind)
-	if f.ambiguous() {
-		f.discard()
-		out.Verdict = "ambiguous"
-		out.Finding = fmt.Sprintf("%q: %d hits, nothing done", r.Element, len(f.hits))
-		return
-	}
-	elem, path, windowTitle, windowPID := f.elem, f.path, f.window, f.pid
-	if elem == nil {
-		out.Verdict = "notfound"
-		out.Finding = "no element " + r.Element
-		return
-	}
-	defer elem.Release()
-	out.Window, out.Path = windowTitle, path
-
-	nd, _ := cachedNode(elem)
-	inFront := sameAsForeground(root, walker, windowTitle, windowPID)
-	allowed, stage, reason := permission(patternID, nd.name, r.Window,
-		elementInDialog(elem), inFront, r.Yes)
-	if !allowed {
-		out.Verdict, out.Finding = "refused", reason
-		return
-	}
-
-	fgBefore := foregroundWindow()
-	stateBefore := patternState(elem, patternID)
-	want := -1
-	if patternID == UIA_ExpandCollapsePatternId {
-		want = 1 - method
-	}
-	windowsBefore, titleBefore := windowSet()
-
-	// Background first: the legacy layer changes the element without raising
-	// the window. Measured 2026-11-10 and 2026-11-12 for tick, button, select.
-	if stage == stageBackground || patternID == UIA_LegacyPatternId {
-		pid32 := elementProcessID(elem)
-		titlesBefore32 := topLevelTitlesOfProcess(pid32)
-		returned, err := legacyAction(elem, patternID)
-		restored := fgBefore != foregroundWindow()
-		if !returned {
-			// A modal dialog is holding the call. Detect it through user32 -
-			// UIA does not answer for a process stuck in a modal call - and
-			// keep the actor free.
-			fresh := newTitlesWin32(titlesBefore32, topLevelTitlesOfProcess(pid32))
-			if len(fresh) > 0 {
-				out.Raised = restored
-				out.Verdict, out.Finding = "confirmed", "dialog opened via legacy layer: "+strings.Join(fresh, ", ")
-				return
-			}
-			out.Raised = restored
-			out.Verdict, out.Finding = "unverifiable", "legacy call did not return within 1500 ms, a modal dialog is holding it"
-			return
+	// The ladder is the one in engine.go: the same order the command line
+	// takes, so chen act cannot fall through to a raising pattern on its own
+	// (chen-69d, review F1 / A4).
+	t, refusal := resolveActionTarget(root, walker, spec, r.Element, r.Window, depth, r.Yes)
+	if refusal != nil {
+		out.Window, out.Path = refusal.Window, refusal.Path
+		switch {
+		case refusal.Ambiguous:
+			out.Verdict = "ambiguous"
+			out.Finding = fmt.Sprintf("%q: %d hits, nothing done", r.Element, len(refusal.Hits))
+		case refusal.Code == exitNotFound:
+			out.Verdict = "notfound"
+			out.Finding = "no element " + r.Element
+		default:
+			out.Verdict, out.Finding = "refused", refusal.Finding
 		}
-		if err != nil {
-			// The legacy layer did not run (element offers no
-			// LegacyIAccessible). Falling through to the pattern path here
-			// raised the window without --yes (chen-69d, review F1): the
-			// background attempt ends unverifiable instead, and --yes is what
-			// authorises the raise.
-			out.Raised = restored || fgBefore != foregroundWindow()
-			if !r.Yes {
-				out.Verdict = "unverifiable"
-				out.Finding = "legacy layer not available (" + err.Error() + ") and the pattern path raises the window; repeat with --yes if that is acceptable"
-				return
-			}
-		}
-		if err == nil {
-			v, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
-			if v != deliveredVerified {
-				if gone, msg := elementGone(root, walker, nd.name, nd.kind, depth, r.Window); gone {
-					v, finding = deliveredVerified, msg
-				}
-			}
-			switch {
-			case v == deliveredVerified:
-				out.Raised = restored || fgBefore != foregroundWindow()
-				out.Verdict, out.Finding = "confirmed", "legacy layer: "+finding
-				return
-			case stateBefore < 0:
-				// No readable state: the legacy call already ran, so repeating
-				// the action through the pattern would act twice. Report that
-				// the effect cannot be read instead.
-				out.Raised = restored || fgBefore != foregroundWindow()
-				out.Verdict, out.Finding = "unverifiable", "legacy layer: "+finding
-				return
-			case !r.Yes:
-				// No permission to raise the window. Only a pattern the
-				// measurement matrix released may fall through to the
-				// pattern path anyway.
-				if safe, _ := backgroundRelease(patternID); !safe {
-					out.Raised = restored || fgBefore != foregroundWindow()
-					out.Verdict, out.Finding = "unverifiable", "no effect in the background, legacy layer: "+finding
-					return
-				}
-			}
-			// A readable state that did not change, or --yes: the pattern path
-			// is the only remaining way, and it may raise the window.
-		}
-	}
-
-	raisedByPattern, err := focusGuardOn(elementHWND(elem), func() error {
-		_, e := patternMethod(elem, patternID, method)
-		return e
-	})
-	out.Raised = raisedByPattern || fgBefore != foregroundWindow()
-	if err != nil {
-		out.Verdict, out.Error = "error", err.Error()
 		return
 	}
-	v, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
-	if v != deliveredVerified {
-		if gone, msg := elementGone(root, walker, nd.name, nd.kind, depth, r.Window); gone {
-			v, finding = deliveredVerified, msg
-		}
-	}
-	if v == deliveredVerified {
-		out.Verdict, out.Finding = "confirmed", finding
-		return
-	}
-	out.Verdict, out.Finding = "refuted", finding
+	defer t.release()
+	out.Window, out.Path = t.window, t.path
+	res := t.perform()
+	out.Raised = res.Raised
+	out.Finding = res.Finding
+	out.Verdict = replyVerdict(res.Verdict)
 	return
 }
 
-// doClose closes a window through WindowPattern.Close, which is the one path
-// measured never to raise it (2026-11-10).
+// replyVerdict turns the ladder's verdict into the word an order reply
+// carries. The command line has exit codes for the same difference; the actor
+// has only words.
+func replyVerdict(v verdict) string {
+	switch v {
+	case deliveredVerified:
+		return "confirmed"
+	case deliveredUnverified, deliveredUnobserved:
+		return "unverifiable"
+	}
+	return "refused"
+}
+
+// doClose closes a window through the shared close ladder: WindowPattern
+// first, WM_CLOSE when the window offers none.
 func (a *actor) doClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	r actRequest, out actReply) actReply {
 	// An empty name used to match the first window on the desktop, because
@@ -374,69 +318,19 @@ func (a *actor) doClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 		out.Verdict, out.Finding = "refused", "close needs a window name; an empty name does not mean \"the first window\""
 		return out
 	}
-	var target *wa.IUIAutomationElement
-	var windowTitle string
-	var windowPID int32
-	needle := strings.ToLower(r.Window)
-	var hits []*wa.IUIAutomationElement
-	var titles []string
-	var pids []int32
-	scanWindows(root, walker, func(w winRef) bool {
-		if strings.Contains(strings.ToLower(w.node.name), needle) {
-			w.elem.AddRef()
-			hits = append(hits, w.elem)
-			titles = append(titles, w.node.name)
-			pids = append(pids, w.node.pid)
-		}
-		return true
-	})
-	// More than one window is not a target. Closing the first match closed the
-	// wrong window as soon as two windows shared a title part (chen-edx, A2).
-	if len(hits) > 1 {
-		for _, h := range hits {
-			h.Release()
-		}
-		var b strings.Builder
-		fmt.Fprintf(&b, "refused: %q matches %d windows, none was closed:", r.Window, len(hits))
-		for i := range hits {
-			fmt.Fprintf(&b, " %q (pid=%d)", titles[i], pids[i])
-		}
-		fmt.Fprint(&b, " - name a longer part of the title or use the window number")
-		out.Verdict, out.Finding = "refused", b.String()
-		return out
+	res := closeWindow(root, walker, r.Window, 0, false)
+	out.Window, out.Path = res.Window, ""
+	out.Raised = res.Raised
+	out.Finding = res.Finding
+	switch {
+	case res.NotFound:
+		out.Verdict = "notfound"
+	case res.Ambiguous:
+		out.Verdict = "refused"
+	case res.Verdict == deliveredVerified:
+		out.Verdict = "confirmed"
+	default:
+		out.Verdict = "refused"
 	}
-	if len(hits) == 1 {
-		target = hits[0]
-		windowTitle, windowPID = titles[0], pids[0]
-	}
-	if target == nil {
-		out.Verdict, out.Finding = "notfound", "no window "+r.Window
-		return out
-	}
-	defer target.Release()
-	out.Window = windowTitle
-
-	fgBefore := foregroundWindow()
-	_, titleBefore := windowSet()
-	var windowHandle uintptr
-	if h, err := target.Get_CurrentNativeWindowHandle(); err == nil {
-		windowHandle = uintptr(h)
-	}
-	raisedByClose, err := focusGuardOn(elementHWND(target), func() error {
-		_, e := patternMethod(target, UIA_WindowPatternId, 0)
-		return e
-	})
-	if err != nil {
-		out.Verdict, out.Error = "error", err.Error()
-		return out
-	}
-	out.Raised = raisedByClose || fgBefore != foregroundWindow()
-	confirmed, finding := waitWindowGone(windowHandle, windowTitle, root, walker, titleBefore)
-	if confirmed {
-		out.Verdict, out.Finding = "confirmed", finding
-		return out
-	}
-	out.Verdict, out.Finding = "refuted", finding
-	_ = windowPID
 	return out
 }

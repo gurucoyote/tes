@@ -229,83 +229,52 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 				quiet = v.ToBoolean()
 			}
 		}
-		f := findElementByNameFull(k.root, k.walker, name, 10, onlyIn, "Button")
-		if f.ambiguous() {
-			f.discard()
-			panic(vm.NewGoError(fmt.Errorf("dialogPress: %q is ambiguous, %d hits, nothing pressed", name, len(f.hits))))
+		// One ladder with the command line and the actor (engine.go). The
+		// policy applies here too: a consequential name needs {yes:true}, and
+		// the raising pattern is never reached without it (chen-69d, F1).
+		spec := actionSpec{Action: "press", PatternID: UIA_InvokePatternId, Kind: "Button",
+			Yes: allowForeground, Quiet: quiet}
+		t, refusal := resolveActionTarget(k.root, k.walker, spec, name, onlyIn, 10, allowForeground)
+		// A macro names the button, not the window. When the policy asks for a
+		// binding, the window the button was found in is that binding: naming it
+		// only sharpens the search, it does not widen it.
+		if refusal != nil && !refusal.Ambiguous && refusal.Window != "" && onlyIn == "" {
+			t, refusal = resolveActionTarget(k.root, k.walker, spec, name, refusal.Window, 10, allowForeground)
 		}
-		elem, path, similar, windowTitle, windowPID := f.elem, f.path, f.similar, f.window, f.pid
-		if elem == nil {
-			note := ""
-			if len(similar) > 0 {
-				note = " (similar: " + strings.Join(similar, ", ") + ")"
-			}
-			panic(vm.NewGoError(fmt.Errorf("dialogPress: no button %q%s", name, note)))
-		}
-		defer elem.Release()
-		// Remember the state beforehand, so that afterwards it can be checked
-		// whether the action had an effect - the same check as on the command
-		// line.
-		stateBefore := patternState(elem, UIA_InvokePatternId)
-		windowsBefore, titleBefore := windowSet()
-
-		// A window that is not in front is first tried through the legacy
-		// layer, which presses without raising it (measured 10.11.2026).
-		// Only when that shows no effect does the pattern run, and that one
-		// raises the window - which needs {yes:true}.
-		if !sameAsForeground(k.root, k.walker, windowTitle, windowPID) {
-			k.log("act: dialogPress " + strconv.Quote(name) + " pattern=legacy at " + path)
-			legacyErr := withFocusGuard(func() error {
-				_, e := patternMethod(elem, UIA_LegacyPatternId, 1)
-				return e
-			})
-			if legacyErr == nil {
-				v, finding := confirmAction(k.root, k.walker, elem, UIA_InvokePatternId,
-					stateBefore, -1, windowsBefore, titleBefore)
-				if v == deliveredVerified {
-					k.log("act: dialogPress " + strconv.Quote(name) + " result=confirmed via legacy layer finding=" + strconv.Quote(finding))
-					return vm.ToValue(map[string]interface{}{
-						"pressed":   true,
-						"confirmed": true,
-						"finding":   "via legacy layer: " + finding,
-					})
+		if refusal != nil {
+			switch {
+			case refusal.Ambiguous:
+				panic(vm.NewGoError(fmt.Errorf("dialogPress: %q is ambiguous, %d hits, nothing pressed", name, len(refusal.Hits))))
+			case refusal.Code == exitNotFound:
+				note := ""
+				if len(refusal.Similar) > 0 {
+					note = " (similar: " + strings.Join(refusal.Similar, ", ") + ")"
 				}
-				if quiet {
-					k.log("act: dialogPress " + strconv.Quote(name) + " pressed without effect check finding=" + strconv.Quote(finding))
-					return vm.ToValue(map[string]interface{}{
-						"pressed":   true,
-						"confirmed": false,
-						"finding":   finding,
-					})
-				}
-				if !allowForeground {
-					panic(vm.NewGoError(fmt.Errorf(
-						"dialogPress: no effect in the background window for %q (%s); pass {yes:true} to raise it.", name, finding)))
-				}
-			} else if quiet {
-				k.log("act: dialogPress " + strconv.Quote(name) + " legacy layer failed: " + legacyErr.Error())
-			} else if !allowForeground {
-				panic(vm.NewGoError(fmt.Errorf(
-					"dialogPress: %q is not in the foreground and the legacy layer failed (%v); pass {yes:true} to raise it.", name, legacyErr)))
+				panic(vm.NewGoError(fmt.Errorf("dialogPress: no button %q%s", name, note)))
+			default:
+				panic(vm.NewGoError(fmt.Errorf("dialogPress: %s", refusal.Finding)))
 			}
 		}
-		k.log("act: dialogPress " + strconv.Quote(name) + " at " + path)
-		if err := withFocusGuard(func() error {
-			_, e := patternMethod(elem, UIA_InvokePatternId, 0)
-			return e
-		}); err != nil {
-			panic(vm.NewGoError(fmt.Errorf("dialogPress: %w", err)))
+		defer t.release()
+		k.log("act: dialogPress " + strconv.Quote(name) + " at " + t.path)
+		out := t.perform()
+		pressed := out.Verdict.delivered()
+		confirmed := out.Verdict == deliveredVerified
+		k.log("act: dialogPress " + strconv.Quote(name) + " result=" + out.Result +
+			" finding=" + strconv.Quote(out.Finding))
+		if !pressed {
+			panic(vm.NewGoError(fmt.Errorf("dialogPress: %q was not pressed: %s", name, out.Finding)))
 		}
-		v, finding := confirmAction(k.root, k.walker, elem, UIA_InvokePatternId,
-			stateBefore, -1, windowsBefore, titleBefore)
-		confirmed := v == deliveredVerified
-		k.log("act: dialogPress " + strconv.Quote(name) + " result=confirmed finding=" + strconv.Quote(finding))
+		if !confirmed && !quiet && !allowForeground && out.Verdict == deliveredUnverified {
+			panic(vm.NewGoError(fmt.Errorf(
+				"dialogPress: no effect in the background window for %q (%s); pass {yes:true} to raise it.", name, out.Finding)))
+		}
 		// A macro should be able to check the success instead of assuming it:
 		// var r = dialogPress("OK"); assert(r.confirmed, r.finding);
 		return vm.ToValue(map[string]interface{}{
 			"pressed":   true,
 			"confirmed": confirmed,
-			"finding":   finding,
+			"finding":   out.Finding,
 		})
 	})
 
@@ -393,7 +362,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		if v := obj.Get("yes"); v != nil && !goja.IsUndefined(v) && !goja.IsNull(v) {
 			yes = v.ToBoolean()
 		}
-		res, err := typeChecked(k.root, k.walker, text, field, window, yes, false)
+		res, err := typeChecked(k.root, k.walker, text, field, window, yes, false, false)
 		// A refusal stops the macro. Text that arrived without a readable
 		// confirmation is handed back instead, so the script can decide.
 		if err != nil && !res.Verdict.delivered() {

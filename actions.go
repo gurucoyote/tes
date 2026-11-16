@@ -350,190 +350,64 @@ func logAction(action, target, window string, pid int32, path, stage string,
 	actLogLine(action, target, window, pid, path, stage, v, result, finding)
 }
 
-// handleAction is the common flow for all element actions.
+// handleAction is the command line on top of the one ladder in engine.go. It
+// resolves the target, prints what was found, and hands the action over. Every
+// decision about the stages lives in the engine.
 func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	word string, name string, dryRun bool, maxDepth int, onlyIn string, kind string,
 	patternID int32, method int, yes bool) {
-	if strings.TrimSpace(name) == "" {
-		fmt.Printf("name required, for example: --%s OK\n", word)
-		return
-	}
-	f := findElementByNameFull(root, walker, name, maxDepth, onlyIn, kind)
-	if f.ambiguous() {
-		fmt.Print(f.ambiguity(word, name))
-		logAction(word, name, f.window, f.pid, "", "-", notDelivered, "refused",
-			fmt.Sprintf("ambiguous: %d hits", len(f.hits)))
-		f.discard()
-		os.Exit(3)
-	}
-	elem, path, similar, windowTitle, windowPID := f.elem, f.path, f.similar, f.window, f.pid
-	if elem == nil {
-		if onlyIn != "" {
-			fmt.Printf("no %s %q in windows containing %q.\n", word, name, onlyIn)
-		} else {
-			fmt.Printf("no %s %q found.\n", word, name)
+
+	spec := actionSpec{Action: word, PatternID: patternID, Method: method, Kind: kind, Yes: yes}
+	t, refusal := resolveActionTarget(root, walker, spec, name, onlyIn, maxDepth, yes)
+	if refusal != nil {
+		switch {
+		case refusal.Ambiguous:
+			fmt.Print(refusal.ambiguity(word))
+			logAction(word, name, refusal.Window, refusal.PID, "", "-", notDelivered, "refused",
+				fmt.Sprintf("ambiguous: %d hits", len(refusal.Hits)))
+			os.Exit(3)
+		case refusal.Code == exitNotFound:
+			if onlyIn != "" {
+				fmt.Printf("no %s %q in windows containing %q.\n", word, name, onlyIn)
+			} else {
+				fmt.Printf("no %s %q found.\n", word, name)
+			}
+			for _, a := range refusal.Similar {
+				fmt.Printf("  similar: %q\n", a)
+			}
+			// Nothing found is its own outcome, not a success and not a
+			// refusal: the element is not there at all (chen-hdh).
+			logAction(word, name, "", 0, "", "-", notDelivered, "not found", "")
+			os.Exit(exitNotFound)
+		default:
+			fmt.Println(refusal.Finding)
+			logAction(word, name, refusal.Window, refusal.PID, refusal.Path, "-",
+				notDelivered, "refused", refusal.Finding)
+			os.Exit(3)
 		}
-		for _, a := range similar {
-			fmt.Printf("  similar: %q\n", a)
-		}
-		// Nothing found is its own outcome, not a success and not a refusal:
-		// the element is not there at all (chen-hdh).
-		logAction(word, name, "", 0, "", "-", notDelivered, "not found", "")
-		os.Exit(exitNotFound)
 	}
-	nd, _ := cachedNode(elem)
-	fmt.Printf("found: %s %q\n  at: %s\n", nd.kind, nd.name, path)
-	inFront := sameAsForeground(root, walker, windowTitle, windowPID)
-	allowed, stage, reason := permission(patternID, nd.name, onlyIn, elementInDialog(elem), inFront, yes)
-	if !allowed {
-		fmt.Println(reason)
-		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), notDelivered, "refused", reason)
-		elem.Release()
-		os.Exit(3)
-	}
-	fmt.Printf("policy: stage %s\n", stage)
+	defer t.release()
+
+	fmt.Printf("found: %s %q\n  at: %s\n", t.kind, t.name, t.path)
+	fmt.Printf("policy: stage %s\n", t.stage)
 	if dryRun {
 		fmt.Println("dry run: nothing done.")
-		logAction(word, nd.name, windowTitle, windowPID, path, stage.String(), notDelivered, "dry-run", "")
+		logAction(word, t.name, t.window, t.pid, t.path, t.stage.String(), notDelivered, "dry-run", "")
 		return
 	}
-	fgBefore := foregroundWindow()
-	stateBefore := patternState(elem, patternID)
-	// For expand/collapse the method names the command, the state names the
-	// result, and the two numberings are opposite: Expand = 0, Collapse = 1,
-	// while the state is 0 = collapsed, 1 = expanded. So the wanted state is
-	// 1 - method (measured 10.11.2026: using method directly turned the
-	// directions around).
-	want := -1
-	if patternID == UIA_ExpandCollapsePatternId {
-		want = 1 - method
-	}
-	windowsBefore, titleBefore := windowSet()
 
-	// Phase 7: the order of the stages is a slice, the escalation rule lives in
-	// runRungs, and every rung leaves one line that says whether it was skipped
-	// or tried. The words in the act line stay what they were.
-	rungs := []rung{
-		{
-			label: "legacy",
-			gate:  func() bool { return stage == stageBackground },
-			run: func(delivered bool) rungResult {
-				st := stage.String()
-				// Snapshot the window titles through user32, not UIA: if the call
-				// blocks in a modal dialog, UIA does not answer for that process.
-				pid32 := elementProcessID(elem)
-				titlesBefore32 := topLevelTitlesOfProcess(pid32)
-				returned, err := legacyAction(elem, patternID)
-				raisedByLegacy := fgBefore != foregroundWindow()
-				if !returned {
-					// The call did not come back: a modal dialog is holding it.
-					// Take that dialog as the effect and go on, so the actor
-					// stays free for other orders.
-					if fresh := newTitlesWin32(titlesBefore32, topLevelTitlesOfProcess(pid32)); len(fresh) > 0 {
-						fmt.Printf("raised: %v\n", raisedByLegacy)
-						opened := strings.Join(fresh, ", ")
-						fmt.Printf("check: confirmed - dialog opened: %s\n", opened)
-						return rungResult{verdict: deliveredVerified, result: "confirmed", stage: st,
-							finding: "dialog opened via legacy layer: " + opened, stop: true}
-					}
-					fmt.Printf("raised: %v\n", raisedByLegacy)
-					fmt.Println("check: unverifiable - the legacy call did not return within 1500 ms, a modal dialog is holding it. The call was not waited for.")
-					fmt.Println("outcome:", outcomeNoReturn, "-", outcomeNoReturn.explain())
-					return rungResult{verdict: deliveredUnverified, result: "unverifiable", stage: st,
-						finding: "legacy call still running after 1500 ms", stop: true}
-				}
-				if err != nil {
-					if !yes {
-						fmt.Println("error: legacy layer failed:", err, "- repeat with --yes to raise the window.")
-						return rungResult{verdict: notDelivered, result: "error", stage: st,
-							finding: "legacy layer: " + err.Error(), stop: true, code: 1}
-					}
-					fmt.Println("legacy layer failed, raising the window:", err)
-					stage = stageDisruptive
-					fmt.Printf("policy: stage %s\n", stage)
-					return rungResult{stage: st}
-				}
-				v, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
-				if v != deliveredVerified {
-					if gone, msg := elementGone(root, walker, nd.name, nd.kind, maxDepth, onlyIn); gone {
-						v, finding = deliveredVerified, msg
-					}
-				}
-				if v == deliveredVerified {
-					fmt.Printf("raised: %v\n", raisedByLegacy || fgBefore != foregroundWindow())
-					fmt.Println("check: confirmed -", finding, "(legacy layer)")
-					return rungResult{verdict: deliveredVerified, result: "confirmed", stage: st,
-						finding: "via legacy layer: " + finding, stop: true}
-				}
-				if stateBefore >= 0 {
-					if !yes {
-						fmt.Println("no effect in the background window; repeat with --yes to raise the window and use the pattern.")
-						// Delivered, not refused: the legacy call returned, the
-						// program took it, and only the effect stayed unseen.
-						return rungResult{verdict: deliveredUnverified, result: "not confirmed", stage: st,
-							finding: "no effect in the background window (legacy layer)", stop: true}
-					}
-					fmt.Println("legacy layer had no effect; raising the window and using the pattern.")
-					stage = stageDisruptive
-					fmt.Printf("policy: stage %s\n", stage)
-					return rungResult{verdict: deliveredUnverified, result: "no effect", stage: st}
-				}
-				fmt.Printf("raised: %v\n", raisedByLegacy || fgBefore != foregroundWindow())
-				fmt.Println("check: unverifiable -", finding, "(legacy layer, no readable state).")
-				fmt.Println("The old layer ran, but this element has no state to read back, so the effect cannot be confirmed. Read the window to see the result.")
-				return rungResult{verdict: deliveredUnverified, result: "unverifiable", stage: st,
-					finding: "via legacy layer: " + finding, stop: true}
-			},
-		},
-		{
-			label: "pattern",
-			run: func(delivered bool) rungResult {
-				st := stage.String()
-				raisedByPattern, err := focusGuardOn(elementHWND(elem), func() error {
-					_, e := patternMethod(elem, patternID, method)
-					return e
-				})
-				if err != nil {
-					// The outcome says whether repeating could ever help;
-					// "absent" never can, and a caller that does not know that
-					// waits for nothing (Phase 6, chen-p3x).
-					fmt.Println("error:", err)
-					fmt.Println("outcome:", outcomeOf(err), "-", outcomeOf(err).explain())
-					if delivered {
-						// The earlier stage already delivered; this one failed.
-						// That is delivered and unverified, not a failure to
-						// deliver.
-						return rungResult{verdict: deliveredUnverified, result: "error", stage: st,
-							finding: err.Error(), stop: true, code: 4}
-					}
-					return rungResult{verdict: notDelivered, result: "error", stage: st,
-						finding: err.Error(), stop: true, code: 1}
-				}
-				fmt.Printf("raised: %v (foreground was 0x%x, now 0x%x)\n", raisedByPattern || fgBefore != foregroundWindow(), fgBefore, foregroundWindow())
-				v, finding := confirmAction(root, walker, elem, patternID, stateBefore, want, windowsBefore, titleBefore)
-				if v != deliveredVerified {
-					if gone, msg := elementGone(root, walker, nd.name, nd.kind, maxDepth, onlyIn); gone {
-						v, finding = deliveredVerified, msg
-					}
-				}
-				if v == deliveredVerified {
-					fmt.Println("check: confirmed -", finding)
-					return rungResult{verdict: deliveredVerified, result: "confirmed", stage: st, finding: finding, stop: true}
-				}
-				fmt.Println("check: not confirmed -", finding)
-				// The call went through, only the effect is unproven. That is a
-				// verdict of its own, and it has its own exit code.
-				return rungResult{verdict: deliveredUnverified, result: "not confirmed", stage: st, finding: finding, stop: true}
-			},
-		},
+	out := t.perform()
+	for _, n := range out.Notes {
+		fmt.Println(n)
 	}
-
-	end := runRungs(rungs)
-	logAction(word, nd.name, windowTitle, windowPID, path, end.stage, end.verdict, end.result, end.finding)
-	if end.code != 0 {
-		os.Exit(end.code)
+	fmt.Printf("raised: %v\n", out.Raised)
+	fmt.Println("check:", out.Result, "-", out.Finding)
+	logAction(word, t.name, t.window, t.pid, t.path, out.Stage.String(),
+		out.Verdict, out.Result, out.Finding)
+	if out.Code != 0 {
+		os.Exit(out.Code)
 	}
-	os.Exit(end.verdict.exitCode())
+	os.Exit(out.Verdict.exitCode())
 }
 
 // modePress presses a button that is named as given.
@@ -558,79 +432,36 @@ func modeAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 	}
 }
 
-// modeClose closes a window through the WindowPattern.
+// modeClose closes a window through the shared close ladder.
 func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	title string, index int, dryRun bool) {
-	var target *wa.IUIAutomationElement
-	var header string
-	var windowTitle string
-	var windowPID int32
-	// Every match is collected first: with two windows sharing a title part the
-	// old loop closed the first one that came by (chen-edx, review A2).
-	needle := strings.ToLower(title)
-	var hits []winRef
-	scanWindows(root, walker, func(w winRef) bool {
-		hit := false
-		if index > 0 {
-			hit = w.index == index
-		} else if title != "" {
-			hit = strings.Contains(strings.ToLower(w.node.name), needle)
-		}
-		if hit {
-			w.elem.AddRef()
-			hits = append(hits, w)
-		}
-		return true
-	})
-	if len(hits) > 1 {
-		for _, w := range hits {
-			w.elem.Release()
-		}
-		fmt.Printf("refused: %q matches %d windows, none was closed:\n", title, len(hits))
-		for _, w := range hits {
-			fmt.Printf("  %d  %s\n", w.index, w.header())
+	out := closeWindow(root, walker, title, index, dryRun)
+	if out.NotFound {
+		fmt.Println("no matching window found.")
+		return
+	}
+	if out.Ambiguous {
+		fmt.Printf("refused: %s\n", out.Finding)
+		for _, c := range out.Candidates {
+			fmt.Printf("  %s\n", c)
 		}
 		fmt.Println("name a longer part of the title or use --pick N")
 		os.Exit(3)
 	}
-	if len(hits) == 0 {
-		fmt.Println("no matching window found.")
-		return
-	}
-	target = hits[0].elem
-	header = hits[0].header()
-	windowTitle, windowPID = hits[0].node.name, hits[0].node.pid
-	fmt.Printf("window: %s\n", header)
 	if dryRun {
+		fmt.Printf("window: %s\n", out.Header)
 		fmt.Println("dry run: nothing closed.")
-		logAction("close", header, header, 0, "", "-", notDelivered, "dry-run", "")
+		logAction("close", out.Header, out.Header, out.PID, "", "-", notDelivered, "dry-run", "")
 		return
 	}
-	fgBefore := foregroundWindow()
-	_, titleBefore := windowSet()
-	// The window handle is the only reliable witness: comparing the whole
-	// window set counts any disappearing window as success, so a vanishing
-	// overlay next to a window that stays put looked like a close (measured
-	// 10.11.2026, ticket chen-nny).
-	var windowHandle uintptr
-	if h, herr := target.Get_CurrentNativeWindowHandle(); herr == nil {
-		windowHandle = uintptr(h)
+	fmt.Printf("window: %s\n", out.Header)
+	for _, n := range out.Notes {
+		fmt.Println(n)
 	}
-	err := withFocusGuard(func() error { _, e := patternMethod(target, UIA_WindowPatternId, 0); return e })
-	target.Release()
-	if err != nil {
-		fmt.Println("error:", err)
-		return
-	}
-	fmt.Printf("close triggered. foreground was 0x%x, now 0x%x\n", fgBefore, foregroundWindow())
-	confirmed, finding := waitWindowGone(windowHandle, windowTitle, root, walker, titleBefore)
-	if confirmed {
-		fmt.Println("check: confirmed -", finding)
-		logAction("close", header, header, windowPID, "", "-", deliveredVerified, "confirmed", finding)
-		return
-	}
-	fmt.Println("check: not confirmed -", finding)
-	logAction("close", header, header, windowPID, "", "-", deliveredUnverified, "not confirmed", finding)
+	fmt.Printf("close triggered. raised: %v\n", out.Raised)
+	fmt.Println("check:", out.Result, "-", out.Finding)
+	logAction("close", out.Header, out.Header, out.PID, "", "-", out.Verdict, out.Result, out.Finding)
+	os.Exit(out.Verdict.exitCode())
 }
 
 // modeCheck says beforehand what the policy would say about an action -

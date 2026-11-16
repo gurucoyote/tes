@@ -2,8 +2,6 @@
 
 package main
 
-import "fmt"
-
 // A rung is one stage in the order an action is tried.
 //
 // Phase 7: until now the order lived in a chain of if-branches inside
@@ -34,41 +32,40 @@ type rungResult struct {
 	// next rung, which only makes sense after a delivery whose effect was
 	// unseen.
 	stop bool
+	// undelivered says the step did not reach the program (no legacy layer,
+	// no window handle, pattern absent). The next free step may still run, and
+	// the run is not counted as delivered.
+	undelivered bool
+	// note is one short line for a human that the finding alone does not say.
+	note string
+	// notes are further lines of the same kind.
+	notes []string
 	// code is the exit code when it differs from the verdict's own code, for
 	// the legacy stage failing before anything was delivered (1, not 3).
 	code int
 }
 
-// rungLog prints the line of one rung. Short on purpose: it goes to a screen
-// reader.
-func rungLog(label string, what string, extra string) {
-	if extra == "" {
-		fmt.Printf("rung %s: %s\n", label, what)
-		return
-	}
-	fmt.Printf("rung %s: %s - %s\n", label, what, extra)
-}
-
 // runRungs walks the rungs in order and applies the escalation rule in one
 // place: once a rung has delivered, a later rung failing keeps the run at
 // delivered-and-unverified instead of falling back to "nothing delivered".
+//
+// It prints nothing on purpose: the same ladder serves the command line, the
+// actor and a macro, and only the command line has someone to talk to.
 func runRungs(rungs []rung) rungResult {
 	delivered := false
 	var last rungResult
 	for _, r := range rungs {
 		if r.gate != nil && !r.gate() {
-			rungLog(r.label, "skipped", "the stage does not apply")
 			continue
 		}
 		res := r.run(delivered)
-		// A rung that ends the run with a verdict needs no line of its own: the
-		// check line before it and the stage in the act line already say it.
-		// Only what a reader could not guess gets a line - skipped, failed, and
-		// delivered-without-effect.
 		if res.stop {
 			return res
 		}
-		rungLog(r.label, "delivered, effect not seen", "going on to the pattern")
+		if res.undelivered {
+			last = res
+			continue
+		}
 		delivered = true
 		last = res
 	}
@@ -77,5 +74,9 @@ func runRungs(rungs []rung) rungResult {
 		last.stop = true
 		return last
 	}
-	return rungResult{verdict: notDelivered, result: "no stage", finding: "no stage delivered", stop: true}
+	finding := "no stage delivered"
+	if last.finding != "" {
+		finding = last.finding
+	}
+	return rungResult{verdict: notDelivered, result: "no stage", finding: finding, stop: true}
 }
