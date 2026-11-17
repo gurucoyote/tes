@@ -36,6 +36,10 @@ func startChromiumPipe(exe, profile, url string) (*cdpPipeClient, error) {
 		// cannot reach its own executable (measured: "Sandbox cannot access
 		// executable", network service crashed on start).
 		"--no-sandbox",
+		// Chromium turns accessibility on only when a client asks for it, and
+		// NVDA does not ask for a window it does not recognise as a browser.
+		// This flag makes the engine announce itself from the start.
+		"--force-renderer-accessibility",
 	}
 	if url != "" {
 		args = append(args, url)
