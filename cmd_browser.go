@@ -37,15 +37,15 @@ import (
 	wa "github.com/hnakamur/w32uiautomation"
 )
 
-// webkitDebugPage prints what the page says, so a run can be checked without a
+// engineDebugPage prints what the page says, so a run can be checked without a
 // screen. Only active with CHEN_BROWSER_DEBUG.
-func webkitDebugPage() {
-	if !debugBrowser() || webkitRunning == nil {
+func engineDebugPage() {
+	if !debugBrowser() || engineDriver == nil {
 		return
 	}
 	go func() {
 		time.Sleep(1500 * time.Millisecond)
-		if title, err := webkitRunning.pageTitle(); err != nil {
+		if title, err := engineDriver.pageTitle(); err != nil {
 			fmt.Fprintln(os.Stderr, "debug webkit page:", err)
 		} else {
 			fmt.Fprintln(os.Stderr, "debug webkit page:", title)
@@ -53,9 +53,10 @@ func webkitDebugPage() {
 	}()
 }
 
-// webkitRunning is the open inspector pipe of the Playwright build, if that
-// engine is in use. It lives at package level because stopBrowser needs it.
-var webkitRunning *webkitClient
+// engineDriver is the open pipe of the Playwright engine in use (WebKit,
+// Firefox or Chromium over the DevTools pipe). It lives at package level
+// because stopBrowser and the toolbar need it.
+var engineDriver pageDriver
 
 var browserFlags struct {
 	url      string
@@ -207,43 +208,77 @@ func runBrowser() error {
 		return nil
 	}
 
-	// launchWebkit starts the Playwright WebKit build. It has no DevTools
-	// protocol: chen talks to it over the inspector pipe instead, and the page
-	// is created through that pipe rather than by a command line URL.
-	launchWebkit := func(url string) error {
-		c, err := startWebkit(exe, profile)
-		if err != nil {
-			return fmt.Errorf("browser: webkit: %w", err)
+	// launchEngine starts one of the Playwright engines. None of them answers
+	// on a DevTools port: chen talks over the inherited pipe and creates the
+	// page through it. The classic CDP path stays for standard Chrome and Edge.
+	launchEngine := func(url string) error {
+		var (
+			drv pageDriver
+			err error
+		)
+		switch browserFlags.engine {
+		case "webkit":
+			var c *webkitClient
+			c, err = startWebkit(exe, profile)
+			if err == nil {
+				drv = c
+			}
+		case "firefox":
+			var c *firefoxClient
+			c, err = startFirefox(exe, profile, false)
+			if err == nil {
+				drv = c
+			}
+		case "chromium-pipe":
+			var c *cdpPipeClient
+			c, err = startChromiumPipe(exe, profile, "")
+			if err == nil {
+				drv = c
+			}
+		default:
+			return fmt.Errorf("browser: unknown engine %q", browserFlags.engine)
 		}
-		webkitRunning = c
-		browserPID = c.pid
-		child, err := waitForWindow(c.pid, 30*time.Second)
 		if err != nil {
-			webkitRunning.close()
-			webkitRunning = nil
+			return fmt.Errorf("browser: %s: %w", browserFlags.engine, err)
+		}
+		engineDriver = drv
+		browserPID = drv.pid()
+		child, err := waitForWindow(drv.pid(), 30*time.Second)
+		if err != nil {
+			drv.close()
+			engineDriver = nil
 			return err
 		}
 		foreign = child
 		browserCaption = 0
-		if err := c.attachPage(); err != nil {
-			return fmt.Errorf("browser: webkit page: %w", err)
+
+		switch c := drv.(type) {
+		case *webkitClient:
+			err = c.attachPage()
+		case *firefoxClient:
+			err = c.attachPage()
+		case *cdpPipeClient:
+			err = c.attachPage()
 		}
-		if err := c.navigate(url); err != nil {
-			return fmt.Errorf("browser: webkit navigate: %w", err)
+		if err != nil {
+			return fmt.Errorf("browser: %s page: %w", browserFlags.engine, err)
 		}
-		if port, err := c.startRelay(profile); err != nil {
+		if err := drv.navigate(url); err != nil {
+			return fmt.Errorf("browser: %s navigate: %w", browserFlags.engine, err)
+		}
+		if port, err := startRelay(drv, profile, func() { focusRenderer(foreign) }); err != nil {
 			if debugBrowser() {
-				fmt.Fprintln(os.Stderr, "debug webkit relay:", err)
+				fmt.Fprintln(os.Stderr, "debug relay:", err)
 			}
 		} else if debugBrowser() {
-			fmt.Fprintln(os.Stderr, "debug webkit relay: port", port)
+			fmt.Fprintln(os.Stderr, "debug relay: port", port)
 		}
 		if debugBrowser() {
 			time.Sleep(2 * time.Second)
-			if title, err := c.pageTitle(); err != nil {
-				fmt.Fprintln(os.Stderr, "debug webkit page:", err)
+			if title, err := drv.pageTitle(); err != nil {
+				fmt.Fprintln(os.Stderr, "debug page:", err)
 			} else {
-				fmt.Fprintln(os.Stderr, "debug webkit page:", title)
+				fmt.Fprintln(os.Stderr, "debug page:", title)
 			}
 		}
 		return nil
@@ -335,8 +370,8 @@ func runBrowser() error {
 	startAt := func(url string) {
 		stopBrowser()
 		var err error
-		if browserFlags.engine == "webkit" {
-			err = launchWebkit(url)
+		if browserFlags.engine != "chromium" && browserFlags.engine != "" {
+			err = launchEngine(url)
 		} else {
 			err = launch(url)
 		}
@@ -369,12 +404,12 @@ func runBrowser() error {
 			}()
 			return
 		}
-		if webkitRunning != nil {
+		if engineDriver != nil {
 			// WebKit keeps its page: no restart, navigate in place.
-			if err := webkitRunning.navigate(url); err != nil {
+			if err := engineDriver.navigate(url); err != nil {
 				fmt.Fprintln(os.Stderr, "browser:", err)
 			}
-			webkitDebugPage()
+			engineDebugPage()
 			go func() {
 				time.Sleep(1200 * time.Millisecond)
 				focusRenderer(foreign)
@@ -395,8 +430,8 @@ func runBrowser() error {
 			href := ""
 			if cdp != nil {
 				href = cdp.href()
-			} else if webkitRunning != nil {
-				if h, err := webkitRunning.href(); err == nil {
+			} else if engineDriver != nil {
+				if h, err := engineDriver.href(); err == nil {
 					href = h
 				}
 			}
@@ -416,10 +451,10 @@ func runBrowser() error {
 						refreshAddress()
 						return
 					}
-					if webkitRunning != nil {
-						webkitRunning.evalJS("history.back()")
+					if engineDriver != nil {
+						engineDriver.evalJS("history.back()")
 						refreshAddress()
-						webkitDebugPage()
+						engineDebugPage()
 						return
 					}
 					if pos > 0 {
@@ -436,10 +471,10 @@ func runBrowser() error {
 						refreshAddress()
 						return
 					}
-					if webkitRunning != nil {
-						webkitRunning.evalJS("history.forward()")
+					if engineDriver != nil {
+						engineDriver.evalJS("history.forward()")
 						refreshAddress()
-						webkitDebugPage()
+						engineDebugPage()
 						return
 					}
 					if pos >= 0 && pos < len(history)-1 {
@@ -455,10 +490,10 @@ func runBrowser() error {
 						cdp.eval("location.reload()")
 						return
 					}
-					if webkitRunning != nil {
-						webkitRunning.evalJS("location.reload()")
+					if engineDriver != nil {
+						engineDriver.evalJS("location.reload()")
 						refreshAddress()
-						webkitDebugPage()
+						engineDebugPage()
 						return
 					}
 					if pos >= 0 {
@@ -634,8 +669,8 @@ func runBrowser() error {
 			}
 			foreign = child
 			browserCaption = captionHeight(child, int32(browserFlags.attach))
-		} else if browserFlags.engine == "webkit" {
-			if err := launchWebkit(browserFlags.url); err != nil {
+		} else if browserFlags.engine != "" && browserFlags.engine != "chromium" {
+			if err := launchEngine(browserFlags.url); err != nil {
 				fmt.Fprintln(os.Stderr, "browser:", err)
 				return
 			}
@@ -710,9 +745,9 @@ func debugBrowser() bool {
 }
 
 func stopBrowser() {
-	if webkitRunning != nil {
-		webkitRunning.close()
-		webkitRunning = nil
+	if engineDriver != nil {
+		engineDriver.close()
+		engineDriver = nil
 		return
 	}
 	if browserProcess == nil || browserProcess.Process == nil {

@@ -2,13 +2,12 @@
 
 package main
 
-// A local TCP relay in front of the WebKit inspector pipe.
+// A local TCP relay in front of the engine pipe.
 //
-// The pipe lives inside the browser process, so `chen act` and `chen read` in a
-// separate process cannot reach it. This relay listens on 127.0.0.1, writes the
-// chosen port into the profile directory as chen-webkit-port, and forwards a
-// small command set to the page: navigate, back, forward, reload, eval, text,
-// type, press, click.
+// The pipe lives inside the browser process, so `chen act`, `chen read` and
+// `chen wk` in another process cannot reach it. This relay listens on 127.0.0.1,
+// writes the port into the profile directory as chen-webkit-port, and forwards a
+// small command set to whichever engine is driving the window.
 //
 // Wire format: one NUL-terminated JSON request, one NUL-terminated JSON answer.
 
@@ -40,16 +39,17 @@ type wkAnswer struct {
 	Error string `json:"error,omitempty"`
 }
 
-// startRelay opens the listener and returns the port. The caller keeps it for
-// the lifetime of the window.
-func (c *webkitClient) startRelay(profile string) (int, error) {
+// startRelay opens the listener and writes the port file. The caller keeps the
+// listener for the lifetime of the window.
+func startRelay(drv pageDriver, profile string, focus func()) (int, error) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return 0, err
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	path := filepath.Join(profile, "chen-webkit-port")
-	if err := os.WriteFile(path, []byte(strconv.Itoa(port)+"\n"+strconv.Itoa(int(c.pid))+"\n"), 0o644); err != nil {
+	body := strconv.Itoa(port) + "\n" + strconv.Itoa(int(drv.pid())) + "\n"
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		ln.Close()
 		return 0, err
 	}
@@ -59,13 +59,13 @@ func (c *webkitClient) startRelay(profile string) (int, error) {
 			if err != nil {
 				return
 			}
-			go c.serveRelay(conn)
+			go serveRelay(drv, focus, conn)
 		}
 	}()
 	return port, nil
 }
 
-func (c *webkitClient) serveRelay(conn net.Conn) {
+func serveRelay(drv pageDriver, focus func(), conn net.Conn) {
 	defer conn.Close()
 	buf := make([]byte, 0, 4096)
 	chunk := make([]byte, 4096)
@@ -76,57 +76,65 @@ func (c *webkitClient) serveRelay(conn net.Conn) {
 		}
 		buf = append(buf, chunk[:n]...)
 		for {
-			i := -1
-			for k, b := range buf {
-				if b == 0 {
-					i = k
-					break
-				}
-			}
+			i := strings.IndexByte(string(buf), 0)
 			if i < 0 {
 				break
 			}
 			req := append([]byte(nil), buf[:i]...)
 			buf = buf[i+1:]
-			ans := c.handleRelayRequest(req)
-			out, _ := json.Marshal(ans)
+			out, _ := json.Marshal(handleRelayRequest(drv, focus, req))
 			conn.Write(append(out, 0))
 		}
 	}
 }
 
-func (c *webkitClient) handleRelayRequest(raw []byte) wkAnswer {
+func handleRelayRequest(drv pageDriver, focus func(), raw []byte) wkAnswer {
 	var req wkRequest
 	if err := json.Unmarshal(raw, &req); err != nil {
 		return wkAnswer{Error: "request is not JSON: " + err.Error()}
 	}
 	switch req.Op {
 	case "navigate":
-		return wrap(c.navigate(req.URL))
+		return wrap(drv.navigate(req.URL))
 	case "eval":
-		v, err := c.evalJS(req.Script)
+		v, err := drv.evalJS(req.Script)
 		return wkAnswer{OK: err == nil, Value: v, Error: errText(err)}
 	case "text":
-		v, err := c.evalJS("document.body ? document.body.innerText : ''")
+		v, err := pageText(drv.evalJS)
 		return wkAnswer{OK: err == nil, Value: v, Error: errText(err)}
 	case "title":
-		v, err := c.evalJS("document.title")
+		v, err := drv.evalJS("document.title")
 		return wkAnswer{OK: err == nil, Value: v, Error: errText(err)}
 	case "href":
-		v, err := c.href()
+		v, err := drv.href()
 		return wkAnswer{OK: err == nil, Value: v, Error: errText(err)}
 	case "back":
-		return wrap(c.evalJSVoid("history.back()"))
+		return wrap(evalVoid(drv, "history.back()"))
 	case "forward":
-		return wrap(c.evalJSVoid("history.forward()"))
+		return wrap(evalVoid(drv, "history.forward()"))
 	case "reload":
-		return wrap(c.evalJSVoid("location.reload()"))
+		return wrap(evalVoid(drv, "location.reload()"))
 	case "type":
-		return wrap(c.insertText(req.Text))
+		// Text only arrives in the page when the page window has the keyboard
+		// focus (measured with Firefox 16.11.2026: insertText into an unfocused
+		// page is accepted and does nothing).
+		if focus != nil {
+			focus()
+			time.Sleep(120 * time.Millisecond)
+		}
+		return wrap(drv.insertText(req.Text))
 	case "press":
-		return wrap(c.pressKey(req.Key))
+		if focus != nil {
+			focus()
+			time.Sleep(120 * time.Millisecond)
+		}
+		return wrap(drv.pressKey(req.Key))
 	case "click":
-		return wrap(c.clickAt(req.X, req.Y))
+		if focus != nil {
+			focus()
+			time.Sleep(120 * time.Millisecond)
+		}
+		return wrap(drv.clickAt(req.X, req.Y))
 	default:
 		return wkAnswer{Error: "unknown op " + req.Op}
 	}
@@ -146,73 +154,15 @@ func errText(err error) string {
 	return ""
 }
 
-func (c *webkitClient) evalJSVoid(script string) error {
-	_, err := c.evalJS(script)
-	return err
-}
-
-// insertText types into whatever holds the focus in the page.
-func (c *webkitClient) insertText(text string) error {
-	_, err := c.nested("Page.insertText", map[string]any{"text": text})
-	return err
-}
-
-// pressKey sends one key.
-//
-// The page target of this build has no Input domain (measured 16.11.2026:
-// Input.dispatchKeyEvent answers -32601), so typing goes through
-// Page.insertText and the control keys are expressed as page scripts.
-func (c *webkitClient) pressKey(key string) error {
-	switch strings.ToLower(key) {
-	case "enter":
-		_, err := c.evalJS(`(function(){
-			var e = document.activeElement;
-			if (e && e.form && e.form.requestSubmit) { e.form.requestSubmit(); return "submit"; }
-			if (e && e.form) { e.form.submit(); return "submit"; }
-			var b = document.querySelector("button, input[type=submit]");
-			if (b) { b.click(); return "click"; }
-			return "nothing";
-		})()`)
-		return err
-	case "tab":
-		_, err := c.evalJS(`(function(){
-			var all = Array.prototype.slice.call(document.querySelectorAll("a[href],button,input,select,textarea,[tabindex]")).filter(function(el){ return el.offsetParent !== null; });
-			if (!all.length) return "none";
-			var i = all.indexOf(document.activeElement);
-			var next = all[(i + 1) % all.length];
-			next.focus();
-			return next.tagName;
-		})()`)
-		return err
-	case "escape":
-		_, err := c.evalJS(`document.activeElement && document.activeElement.blur(); "blur"`)
-		return err
-	}
-	if len(key) != 1 {
-		return fmt.Errorf("press: unsupported key %q", key)
-	}
-	return c.insertText(key)
-}
-
-// clickAt clicks at page coordinates through the page itself, because the Input
-// domain is missing on this target as well.
-func (c *webkitClient) clickAt(x, y float64) error {
-	_, err := c.evalJS(fmt.Sprintf(`(function(){
-		var el = document.elementFromPoint(%f, %f);
-		if (!el) return "none";
-		["mousedown","mouseup","click"].forEach(function(t){
-			el.dispatchEvent(new MouseEvent(t, {bubbles: true, cancelable: true, clientX: %f, clientY: %f}));
-		});
-		el.click && el.click();
-		return el.tagName;
-	})()`, x, y, x, y))
+func evalVoid(drv pageDriver, script string) error {
+	_, err := drv.evalJS(script)
 	return err
 }
 
 var relayMu sync.Mutex
 
 // webkitRelayClient is the other side: a chen process that wants to drive a
-// running WebKit window through the relay.
+// running browser window through the relay.
 type webkitRelayClient struct {
 	conn net.Conn
 }
@@ -220,7 +170,7 @@ type webkitRelayClient struct {
 func dialWebkitRelay(profile string) (*webkitRelayClient, error) {
 	raw, err := os.ReadFile(filepath.Join(profile, "chen-webkit-port"))
 	if err != nil {
-		return nil, fmt.Errorf("no WebKit relay in %s", profile)
+		return nil, fmt.Errorf("no engine relay in %s", profile)
 	}
 	lines := strings.Fields(string(raw))
 	if len(lines) == 0 {
