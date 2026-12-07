@@ -5,7 +5,7 @@ ausgeführt. Alle Zahlen sind gezählt, nicht geschätzt. Verhaltensaussagen sin
 aus Code und aus den committeten Messprotokollen (probes/windows/FINDINGS.md)
 abgeleitet, nicht von mir nachgemessen.
 
-Ort: /root/3rd/ai/agent-desktop, Zweig main, Stand b43ac4f.
+Ort: <agent-desktop checkout>, Zweig main, Stand b43ac4f.
 
 Dieses Memo ist die Bezugsgröße für drei weitere:
 

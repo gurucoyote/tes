@@ -6,13 +6,13 @@
 # number format, fill colour, font colour and bold. If they differ, the file is
 # either not saved yet or somebody wrote to it from outside.
 #
-# Requires: Excel is open, ebenezer lives at /root/ebenezer.
+# Requires: Excel is open, ebenezer lives at ~/ebenezer.
 
 set -eu
 
 RANGE="${1:?give a range, for example A1:D4}"
 tes="$(dirname "$0")/../tes32.exe"
-EBENEZER="${EBENEZER:-/root/ebenezer/ebenezer}"
+EBENEZER="${EBENEZER:-$HOME/ebenezer/ebenezer}"
 
 SCREEN=$(mktemp)
 FILE=$(mktemp)

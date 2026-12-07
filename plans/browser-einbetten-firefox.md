@@ -14,7 +14,7 @@ Legende der Belegstufen:
 ## 1. Voraussetzungen und Binary-Muster des Playwright-Downloads
 
 - Ist-Stand auf dieser Maschine:
-  Weder unter /root/.cache/ms-playwright noch unter %LOCALAPPDATA%\ms-playwright liegt ein firefox-* Ordner [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:34, 37-39].
+  Weder unter ~/.cache/ms-playwright noch unter %LOCALAPPDATA%\ms-playwright liegt ein firefox-* Ordner [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:34, 37-39].
 - Beschaffung auf Windows [Win-Probe]:
   Über Windows-PowerShell mit einer Windows-Laufzeit (npx.cmd playwright install firefox oder python.exe -m playwright install firefox).
 - Erwartetes Pfadmuster nach dem Download (Vermutung, in Schritt F1 zu belegen):
@@ -108,7 +108,7 @@ Offen und ausschließlich per [Win-Probe] auf Windows zu klären (Schritt F3):
   2. ./tes32.exe browser --attach <PID> --embed --title "FF-Embed-Probe" starten.
   3. Geometrie mit window-geometry.ps1 -Title "FF-Embed-Probe" messen, Prüfbild mit ./tes32.exe shot --in "FF-Embed-Probe" aufnehmen und mit Martin (nach vorheriger Ansage!) prüfen, ob NVDA im Fenster "FF-Embed-Probe" in den Firefox-Lesemodus gelangt. Danach beide Prozesse per PID aufräumen.
 - Prüfbefehl [Win-Probe]:
-  /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w /root/.hermes/profiles/planner/skills/software-development/tes-development/scripts/window-geometry.ps1)" -Title "FF-Embed-Probe"
+  /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w <planner profile>/skills/software-development/tes-development/scripts/window-geometry.ps1)" -Title "FF-Embed-Probe"
 - Abnahmekriterium (Hartes Stopp-Tor!):
   - Nur wenn (a) MozillaWindowClass parent == CustomWidget-HWND behält, (b) die Seite im eingebetteten Rechteck sichtbar zeichnet und (c) Martin bestätigt, dass NVDA die Seite im Lesemodus vorliest, wird Schritt F4/F5 überhaupt gebaut!
   - Bricht (a), (b) oder (c), wird das Einbetten von Firefox verworfen (Ergebnis in docs/journal/ festhalten; falls Gecko je gebraucht wird, dann nur getrennt --separate + BiDi).

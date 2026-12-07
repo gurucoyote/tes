@@ -1,8 +1,8 @@
 # Ausbauplan tes
 
 Stand: 9. November 2026. Die Reihenfolge folgt dem Nutzen, nicht der Technik.
-Getestet wird durchgehend an der Timeline-Datei des Bazaarat-Projekts
-(/root/ebenezer/TimelineBazaaratNEU-editiert.xlsx), lokal geöffnet als Kopie
+Getestet wird durchgehend an einer großen Testmappe
+(<test workbook>), lokal geöffnet als Kopie
 unter C:\temp\tes-test, weil Excel Dateien von Netzwerkpfaden in die
 geschützte Ansicht legt.
 
@@ -163,7 +163,7 @@ Erledigt am 09.11.2026
   Eingebettete Dialoge werden in --notifications erkannt (NUIDialog)
 
 Offen
-  Wie NVDA tippt (Quelle gelesen am 10.11.2026, /root/3rd/nvda, Zweig der
+  Wie NVDA tippt (Quelle gelesen am 10.11.2026, <NVDA checkout>, Zweig der
      laufenden Version, f62c980 vom 26.08.2026): NVDA schreibt nie ueber UIA,
      sondern schickt Tastaturereignisse an das Fenster, das gerade den Fokus hat.
      - source/brailleInput.py:402 sendChars() baut INPUT-Strukturen mit
@@ -426,7 +426,7 @@ in einem Makro-Lauf nicht zu gebrauchen.
 Geplant: tes32.exe --shot [--in TITEL | --pick N] [--out PFAD] [--json]
   - Ziel ist genau ein Fenster, per demselben Trefferweg wie die Aktionen.
   - Ausgabe als PNG (Go-Bildpaket, keine Fremdbibliothek), Standardname
-    mit Fenstertitel und Zeitstempel unter /root/.hermes/cache/shots/.
+    mit Fenstertitel und Zeitstempel unter ~/.cache/tes/shots/.
   - Aufnahme über PrintWindow mit PW_RENDERFULLCONTENT (2): holt das Fenster
     auch dann, wenn es verdeckt ist. Gemessen am 10.11.2026: Word, Excel und
     eine WinForms-Probe liefern alle ein vollständiges Bild (1295x767), auch
@@ -776,7 +776,7 @@ entschieden hat. Offene Punkte tragen das Wort "unsicher".
 
 3) Wo liegt die Grundlinie, und wer erneuert sie?
    Vorschlag: --shot --diff REFERENZ vergleicht gegen eine benannte Datei.
-   Zusätzlich ein fester Ablageort je Dokument: /root/.hermes/cache/shots/
+   Zusätzlich ein fester Ablageort je Dokument: ~/.cache/tes/shots/
    mit Name aus Fenstertitel und Zustand, daneben eine JSON-Datei mit Maßen,
    Zoom, Scrollposition und Zeitpunkt. Erneuert wird sie ausschließlich auf
    ausdrücklichen Aufruf (--save-baseline), nie stillschweigend; sonst wäre der

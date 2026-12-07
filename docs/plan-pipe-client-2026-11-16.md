@@ -6,7 +6,7 @@ steuern kann, und wenn ja, mit welchem Aufbau.
 
 ## 1. Was gesichert ist
 
-Transport (Quelle /root/traumtank/node_modules/playwright-core, heute gelesen):
+Transport (Quelle <playwright-core source>, heute gelesen):
 - browserType.js:253-257: ohne CDP-Port und mit Pipe-Unterstützung nimmt Playwright
   `PipeTransport(stdio[3], stdio[4])`, also die Dateideskriptoren 3 und 4 des
   Kindprozesses. Chromium bleibt WebSocket.
@@ -149,7 +149,7 @@ Screenreader-Nutzer wertlos, egal wie gut die Pipe läuft.
   die fds nicht. Prüfen heißt: Handle des Pipe-Endes beim abgelösten Prozess
   suchen, nicht beim Launcher.
 - Risiko Virenscanner: Ein CreateProcessW mit selbstgebautem lpReserved2 kann
-  Securepoint auf den Plan rufen. Vorher eine Probe mit harmlosem Zielprogramm.
+  der Virenschutz auf den Plan rufen. Vorher eine Probe mit harmlosem Zielprogramm.
 - Risiko Umfang: Juggler hat weniger Methoden als CDP. Was tes heute per
   Runtime.evaluate macht, muss auf Page.navigate und Runtime.evaluate passen;
   fehlt eine Methode, ist die Engine nur teilweise steuerbar.

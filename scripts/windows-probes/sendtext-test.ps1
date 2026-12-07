@@ -1,8 +1,12 @@
 # Test for tes --send-text: brings the Word window to the front itself (the
 # test does this, not tes), then runs tes twice - dry run and real - and prints
 # what tes said. Afterwards the terminal is put back in front.
+param([string]$tes = "")
+if (-not $tes) {
+  $distro = if ($env:WSL_DISTRO_NAME) { $env:WSL_DISTRO_NAME } else { 'Ubuntu' }
+  $tes = "\\wsl.localhost\$distro\root\tes\tes32.exe"
+}
 $ErrorActionPreference = "Stop"
-$tes = "\\wsl.localhost\golang\root\esar\tools\go\tes\tes32.exe"
 $wshell = New-Object -ComObject WScript.Shell
 
 $title = $null

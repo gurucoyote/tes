@@ -29,8 +29,9 @@ func newShotCmd() *cobra.Command {
 WinForms answer with useful images, also when the window is covered. Without
 --out the image lands in the Windows temp folder.
 
-The binary runs on the Windows side, so a WSL path like /root/bild.png does
-not exist for it: --out needs \\wsl.localhost\<distro>\root\... .
+The binary runs on the Windows side, so a WSL path like /home/user/bild.png does
+not exist for it: --out needs a Windows path, for example
+\\wsl.localhost\Ubuntu\root\shot.png (replace Ubuntu with your distribution).
 
 With --diff the new image is compared against a reference: tiles of 16 pixels,
 mean colour difference above the threshold counts as different. Exit code 0

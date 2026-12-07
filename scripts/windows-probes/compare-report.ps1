@@ -2,7 +2,12 @@
 # strictly alternating, so a slow moment hits both paths.
 # Usage: powershell -ExecutionPolicy Bypass -File compare-report.ps1
 
-$unc = '\\wsl.localhost\golang\root\esar\tools\go\tes\tes32.exe'
+param([string]$tes = "")
+if (-not $tes) {
+  $distro = if ($env:WSL_DISTRO_NAME) { $env:WSL_DISTRO_NAME } else { 'Ubuntu' }
+  $tes = "\\wsl.localhost\$distro\root\tes\tes32.exe"
+}
+$unc = $tes
 $local = Join-Path $env:TEMP 'tes32-local-test.exe'
 Copy-Item -LiteralPath $unc -Destination $local -Force
 

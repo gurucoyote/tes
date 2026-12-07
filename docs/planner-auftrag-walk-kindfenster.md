@@ -1,6 +1,6 @@
 # Auftrag an den Planner (eng): was walk beim Einbetten eines fremden Kindfensters tut
 
-Projekt: /root/esar/tools/go/tes
+Projekt: <repo>
 Art: reine Leseaufgabe am walk-Quelltext. Kein Code aendern, nichts bauen, nichts starten.
 Umfang: GENAU eine Frage. Lies sonst nichts, was nicht direkt dazugehoert.
 
@@ -29,9 +29,9 @@ Beantworten, jeweils mit Datei:Zeile [A-Code]:
 
 ## Quellen
 
-- walk unter /root/go/pkg/mod/github.com/lxn/walk@v0.0.0-20210112085537-c389da54e794
+- walk unter $(go env GOMODCACHE)/github.com/lxn/walk@v0.0.0-20210112085537-c389da54e794
   (das ist die Version aus tes go.mod)
-- lxn/win unter /root/go/pkg/mod/github.com/lxn/win@v0.0.0-20210218163916-a377121e959e,
+- lxn/win unter $(go env GOMODCACHE)/github.com/lxn/win@v0.0.0-20210218163916-a377121e959e,
   golang.org/x/sys nur, wenn walk darauf verweist.
 Beide Pfade stehen in read-grants.txt und sind freigegeben.
 

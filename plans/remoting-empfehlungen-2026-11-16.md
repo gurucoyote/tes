@@ -3,8 +3,8 @@
 Stand: 2026-11-16, zweite Fassung (vollstaendig).
 Auftrag: tes soll den angedachten Remote-Screenreader bzw. das Remoting
 tragen koennen.
-Gelesen: Quellcode in /root/esar/tools/go/tes (Dateien unten einzeln belegt),
-tes docs/, und /root/esar/esar-planning/design-note.md,
+Gelesen: Quellcode in <repo> (Dateien unten einzeln belegt),
+tes docs/, und <workspace>/esar-planning/design-note.md,
 control-protocol-v1.md, review-mode-v0.md.
 Arbeitsverzeichnis des Planner-Laufs: dieses Projekt (der Guard nennt es in
 jeder Ablehnung). Schreibrechte lagen nur hier und unter plans/.
@@ -383,10 +383,10 @@ Nicht gelesen (Zeit bzw. Planner-Sperre), jeweils mit moeglicher Wirkung:
   umsetzungsplan-lehren-2026-11-13.md, aufzeichnung-stufe-c.md,
   edge-messung-2026-11-15.md, agent-desktop-lehren-2026-11-13.md.
   Die Messmatrix koennte Aufwaende in M5 stuetzen oder widerlegen.
-- /root/esar/esar-planning/ptyshare-next-commands.md und
+- <workspace>/esar-planning/ptyshare-next-commands.md und
   terminal-emulator-eval.md: gehoeren zur PTY/Screen-Schicht; fuer die
   Terminalseite des Remote-Screenreaders vermutlich wichtiger als alles oben.
-- ptyshare selbst und /root/3rd/ai/agent-desktop: vom Planner-Guard
+- ptyshare selbst und <agent-desktop checkout>: vom Planner-Guard
   abgelehnt (ausserhalb des Projekts, keine Lesefreigabe). Wenn ptyshare die
   Sitzungsschicht schon hat, aendert das M8 und die Frage, ob tes sie
   tragen soll oder nur den Desktop-Teil.

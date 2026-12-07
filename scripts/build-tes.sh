@@ -18,8 +18,8 @@ fi
 
 if command -v rsrc >/dev/null 2>&1; then
 	rsrc -manifest scripts/tes.exe.manifest -arch 386 -o rsrc_windows_386.syso
-elif [ -x /root/go/bin/rsrc ]; then
-	/root/go/bin/rsrc -manifest scripts/tes.exe.manifest -arch 386 -o rsrc_windows_386.syso
+elif [ -x $HOME/go/bin/rsrc ]; then
+	$HOME/go/bin/rsrc -manifest scripts/tes.exe.manifest -arch 386 -o rsrc_windows_386.syso
 else
 	echo "build-tes: rsrc not found (go install github.com/akavel/rsrc@latest)" >&2
 	exit 1

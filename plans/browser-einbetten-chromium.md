@@ -14,16 +14,16 @@ Legende der Belegstufen:
 ## 1. Voraussetzungen und Binary-Muster des Playwright-Downloads
 
 - Ist-Stand auf dieser Maschine:
-  - /root/.cache/ms-playwright enthält nur Linux-Binaries (chromium-1208, chromium-1217, chromium_headless_shell, ffmpeg-1011) - für ein Windows-walk-Fenster unbrauchbar [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:33-36].
-  - /mnt/c/Users/Spernau/AppData/Local/ms-playwright (%LOCALAPPDATA%\ms-playwright) ist bis auf .settings leer [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:37-39].
+  - ~/.cache/ms-playwright enthält nur Linux-Binaries (chromium-1208, chromium-1217, chromium_headless_shell, ffmpeg-1011) - für ein Windows-walk-Fenster unbrauchbar [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:33-36].
+  - /mnt/c/Users/<user>/AppData/Local/ms-playwright (%LOCALAPPDATA%\ms-playwright) ist bis auf .settings leer [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:37-39].
 - Erwartetes Windows-Binary-Muster nach Download über Windows-Node/Python:
   - %LOCALAPPDATA%\ms-playwright\chromium-<rev>\chrome-win\chrome.exe [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:49]
   - ODER in neueren Playwright-Revisionen:
     %LOCALAPPDATA%\ms-playwright\chromium-<rev>\chrome-win64\chrome.exe (Vermutung; der Suchcode in tes muss beide Pfade abdecken).
   - Nicht verwechseln mit %LOCALAPPDATA%\ms-playwright\chromium_headless_shell-<rev>\...\headless_shell.exe (oder chrome-headless-shell.exe): Dieser zweite Ordner hat kein Desktop-Fenster (Vermutung analog zum Linux-Bestand in docs/planner-auftrag-browser-einbetten.md:33-34) und muss bei der Exe-Suche ignoriert werden.
 - 32/64-Bit-Verträglichkeit:
-  - tes32.exe wird als 32-Bit-Binary gebaut (GOARCH=386), weil Securepoint Antivirus Pro eigene 64-Bit-Go-Builds blockiert [B-Messnotiz: README.md:90-94, AGENTS.md:18].
-  - Playwright-Chromium auf Windows ist ein 64-Bit-Fremdbinary. Das Zusammenspiel 32-Bit-tes32.exe mit 64-Bit-Chromium über SetParent, SetWindowPos, GetWindowLongPtr/SetWindowLongPtr (Stilbits), UIA und TCP-Loopback-CDP ist bereits am installierten 64-Bit-Chrome und -Edge bewiesen [B-Messnotiz: cmd_browser.go:17-18, docs/edge-messung-2026-11-15.md:19-28]. Offen bleibt allein, ob Securepoint den Start der heruntergeladenen chrome.exe aus %LOCALAPPDATA%\ms-playwright zulässt [Win-Probe in Schritt 1].
+  - tes32.exe wird als 32-Bit-Binary gebaut (GOARCH=386), weil ein Virenschutzprodukt eigene 64-Bit-Go-Builds blockiert [B-Messnotiz: README.md:90-94, AGENTS.md:18].
+  - Playwright-Chromium auf Windows ist ein 64-Bit-Fremdbinary. Das Zusammenspiel 32-Bit-tes32.exe mit 64-Bit-Chromium über SetParent, SetWindowPos, GetWindowLongPtr/SetWindowLongPtr (Stilbits), UIA und TCP-Loopback-CDP ist bereits am installierten 64-Bit-Chrome und -Edge bewiesen [B-Messnotiz: cmd_browser.go:17-18, docs/edge-messung-2026-11-15.md:19-28]. Offen bleibt allein, ob der Virenschutz den Start der heruntergeladenen chrome.exe aus %LOCALAPPDATA%\ms-playwright zulässt [Win-Probe in Schritt 1].
 
 
 ## 2. Unterschiede zwischen Playwright-Chromium und installiertem Chrome
@@ -109,7 +109,7 @@ Legende der Belegstufen:
 - Prüfbefehl [Win-Probe]:
   /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command 'npx.cmd playwright install chromium; Get-ChildItem "$env:LOCALAPPDATA\ms-playwright\chromium-*" -Recurse -Filter chrome.exe | ForEach-Object { $_.FullName; & $_.FullName --version }'
 - Abnahmekriterium:
-  Mindestens ein Pfad der Form C:\Users\Spernau\AppData\Local\ms-playwright\chromium-<rev>\chrome-win*\chrome.exe wird ausgegeben, und --version druckt "Chromium ..." mit Exitcode 0 (kein Securepoint-Block).
+  Mindestens ein Pfad der Form C:\Users\<user>\AppData\Local\ms-playwright\chromium-<rev>\chrome-win*\chrome.exe wird ausgegeben, und --version druckt "Chromium ..." mit Exitcode 0 (kein der Virenschutz-Block).
 
 ### Schritt 2: Playwright-Exe-Suche, Profil-/Port-Hygiene und Win32-waitForWindow in tes einbauen
 
@@ -123,8 +123,8 @@ Legende der Belegstufen:
   1. Lokalen HTTP-Server auf Port 8099 mit der Probeseite starten.
   2. tes32.exe browser --engine playwright-chromium --embed --toolbar --url http://127.0.0.1:8099/probe.html --title "PW-Embed-Probe" im Hintergrund starten.
   3. Win32-Geometrie messen (Skript aus dem Skill tes-development, NICHT über UIA-Koordinaten!):
-     /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w /root/.hermes/profiles/planner/skills/software-development/tes-development/scripts/window-geometry.ps1)" -Title "PW-Embed-Probe"
-     (Falls aus dem Standardprofil ausgeführt: Pfad unter /root/.hermes/skills/software-development/tes-development/scripts/window-geometry.ps1 verwenden.)
+     /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w <planner profile>/skills/software-development/tes-development/scripts/window-geometry.ps1)" -Title "PW-Embed-Probe"
+     (Falls aus dem Standardprofil ausgeführt: Pfad unter <tes-development skill>/scripts/window-geometry.ps1 verwenden.)
 - Abnahmekriterium:
   - window-geometry.ps1 zeigt unter dem host-Fenster ein Kind/Enkel mit class=Chrome_WidgetWin_1, dessen style das Bit WS_CHILD (0x40000000) trägt, dessen parent ungleich 0 (gleich dem CustomWidget-Handle) ist und dessen client-Größe mit der CustomWidget-Fläche übereinstimmt.
   - tes32.exe windows zeigt genau EIN Top-Level-Fenster "PW-Embed-Probe" (kein zusätzliches freistehendes Chromium-Top-Level-Fenster).

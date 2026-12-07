@@ -14,7 +14,7 @@ Legende der Belegstufen:
 ## 1. Offene Vorfrage: Was liegt im Windows-Download und hat es ein Fenster?
 
 - Ist-Stand auf dieser Maschine:
-  Weder unter /root/.cache/ms-playwright noch unter %LOCALAPPDATA%\ms-playwright existiert ein webkit-* Ordner [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:34, 37-39]. Was konkret an .exe-Dateien im Windows-Paket der hier genutzten Playwright-Generation steckt, ist vor dem Download ungemessen [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:54-57].
+  Weder unter ~/.cache/ms-playwright noch unter %LOCALAPPDATA%\ms-playwright existiert ein webkit-* Ordner [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:34, 37-39]. Was konkret an .exe-Dateien im Windows-Paket der hier genutzten Playwright-Generation steckt, ist vor dem Download ungemessen [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:54-57].
 - Erwartetes Pfad- und Dateimuster nach npx.cmd playwright install webkit (ausdrücklich Vermutung, in Schritt W1 exakt festzustellen):
   Unter %LOCALAPPDATA%\ms-playwright\webkit-<rev>\ liegen im WinCairo-Paket typischerweise:
   - Playwright.exe und/oder MiniBrowser.exe (direkt unter webkit-<rev>\ oder in einem Unterverzeichnis wie minibrowser-win-wincairo\) als Starter/Fenster-Host,
@@ -82,7 +82,7 @@ Vor Bestehen aller drei Prüfschritte W1 bis W3 wird in tes KEINE Zeile Go-Code 
   2. ./tes32.exe browser --attach <PID> --embed --title "WK-Embed-Probe" starten.
   3. Mit window-geometry.ps1 -Title "WK-Embed-Probe" prüfen, ob das WebKit-Fenster WS_CHILD (0x40000000) und parent == CustomWidget-HWND annimmt und behält, mit ./tes32.exe shot --in "WK-Embed-Probe" prüfen, ob die Fläche zeichnet, und mit ./tes32.exe read "WK-Embed-Probe" 15 den Baum gegenprüfen. Danach beide Prozesse per PID beenden.
 - Prüfbefehl [Win-Probe]:
-  /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w /root/.hermes/profiles/planner/skills/software-development/tes-development/scripts/window-geometry.ps1)" -Title "WK-Embed-Probe"
+  /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w <planner profile>/skills/software-development/tes-development/scripts/window-geometry.ps1)" -Title "WK-Embed-Probe"
 - Abnahmekriterium (Hartes K.-o.-Tor 2):
   Kindfenster sitzt mit style & 0x40000000 != 0 und parent == CustomWidget-HWND auf der vollen Fläche, zeichnet sichtbar nach Größenänderung und bleibt für NVDA im Lesemodus bedienbar. Scheitert einer der Punkte -> STOPP und Ausschluss dokumentieren.
 

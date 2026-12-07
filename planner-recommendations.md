@@ -1,7 +1,7 @@
 # Planner-Empfehlungen: Playwright-Browser in ein walk-Fenster einbetten
 
 Stand: 2026-11-16
-Projekt: /root/esar/tools/go/tes
+Projekt: <repo>
 Rolle: Planner (reine Analyse, kein Build, kein Download, kein Prozessstart, kein Netz)
 
 Einzelpläne je Kandidat:
@@ -57,13 +57,13 @@ Legende der Belegstufen:
 
 ### Ausgangslage auf dieser Maschine
 
-- Unter WSL (/root/.cache/ms-playwright) liegen nur Linux-Builds (chromium-1208, chromium-1217, chromium_headless_shell, ffmpeg-1011), die in ein Windows-walk-Fenster nicht eingebettet werden können [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:33-36, references/browser-einbetten.md:274-277].
-- Unter Windows (/mnt/c/Users/Spernau/AppData/Local/ms-playwright, also %LOCALAPPDATA%\ms-playwright) liegt außer .settings noch kein einziger Browser-Build [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:37-39].
+- Unter WSL (~/.cache/ms-playwright) liegen nur Linux-Builds (chromium-1208, chromium-1217, chromium_headless_shell, ffmpeg-1011), die in ein Windows-walk-Fenster nicht eingebettet werden können [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:33-36, references/browser-einbetten.md:274-277].
+- Unter Windows (/mnt/c/Users/<user>/AppData/Local/ms-playwright, also %LOCALAPPDATA%\ms-playwright) liegt außer .settings noch kein einziger Browser-Build [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:37-39].
 
 ### Beschaffungsweg (zwingend mit Windows-Laufzeit, nicht aus WSL-Linux)
 
 - Ein Aufruf von Linux-playwright innerhalb von WSL lädt erneut Linux-ELF-Binaries herunter, selbst wenn ein anderer Zielordner angegeben wird (Vermutung aus Playwrights Plattformweiche). Der Download muss durch ein Windows-Programm (npx.cmd / node.exe oder python.exe / py.exe auf Windows) angestoßen werden [Win-Probe].
-- Ablageregel beachten: Keine Dateien aus WSL von Hand nach /mnt/c kopieren; das Windows-eigene playwright install schreibt regulär in seinen Windows-Benutzer-Cache %LOCALAPPDATA%\ms-playwright (C:\Users\Spernau\AppData\Local\ms-playwright).
+- Ablageregel beachten: Keine Dateien aus WSL von Hand nach /mnt/c kopieren; das Windows-eigene playwright install schreibt regulär in seinen Windows-Benutzer-Cache %LOCALAPPDATA%\ms-playwright (C:\Users\<user>\AppData\Local\ms-playwright).
 - Prüfbefehl vorab und Download-Befehl über Windows-PowerShell [Win-Probe]:
   /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -Command 'where.exe npx.cmd node.exe python.exe py.exe'
   Danach je nach Treffer (zuerst nur chromium, bei Bedarf firefox und webkit):
@@ -127,14 +127,14 @@ Diese sechs Stellen im gelesenen Go-Code entscheiden über Erfolg oder Misserfol
    In cmd_browser.go:323 heißt ein Knopf deutsch "Neu laden" zwischen englischen Knöpfen "Back", "Forward", "Open", "Page" (Verstoß gegen die englische Ausgaberegel in AGENTS.md). Und wichtig für jede spätere Integration in tes gui: installEnterKey (enterkey.go:45-58, aktiv in gui_build.go:208) registriert Enter als globales walk.MainWindow-Kürzel und schluckt Enter, wenn der Fokus in einem LineEdit (z. B. Adressfeld) liegt! In cmd_browser.go darf installEnterKey daher nicht blind übernommen werden, ohne Fokus auf Edit/Renderer durchzulassen.
 
 Hinweis zum Messskript window-geometry.ps1:
-Die Referenznotiz nennt scripts/window-geometry.ps1 [B-Messnotiz: references/browser-einbetten.md:144]. Im Projektordner /root/esar/tools/go/tes/scripts/ liegt diese Datei NICHT [A-Code: Dateisuche über scripts/]; sie liegt im Skill tes-development unter scripts/window-geometry.ps1 (gelesen über skill_view). In allen Prüfbefehlen muss daher der vollständige Pfad zum Skill-Skript (per wslpath -w) genutzt werden.
+Die Referenznotiz nennt scripts/window-geometry.ps1 [B-Messnotiz: references/browser-einbetten.md:144]. Im Projektordner <repo>/scripts/ liegt diese Datei NICHT [A-Code: Dateisuche über scripts/]; sie liegt im Skill tes-development unter scripts/window-geometry.ps1 (gelesen über skill_view). In allen Prüfbefehlen muss daher der vollständige Pfad zum Skill-Skript (per wslpath -w) genutzt werden.
 
 
 ## 4. Übergreifende Umsetzungsreihenfolge mit Entscheidungstoren
 
 1. Schritt B1 - Playwright-Chromium auf Windows beschaffen (Voraussetzung):
    - Befehl: Windows-PowerShell npx.cmd playwright install chromium (oder python.exe -m playwright install chromium) [Win-Probe].
-   - Abnahmekriterium: Unter %LOCALAPPDATA%\ms-playwright\chromium-*\chrome-win*\chrome.exe existiert genau eine ausführbare Windows-Datei, und ./chrome.exe --version gibt auf Windows eine Chromium-Versionszeile mit Exitcode 0 aus (falls Securepoint blockiert, sofortiger Stopp und Meldung an Martin).
+   - Abnahmekriterium: Unter %LOCALAPPDATA%\ms-playwright\chromium-*\chrome-win*\chrome.exe existiert genau eine ausführbare Windows-Datei, und ./chrome.exe --version gibt auf Windows eine Chromium-Versionszeile mit Exitcode 0 aus (falls der Virenschutz blockiert, sofortiger Stopp und Meldung an Martin).
 
 2. Schritt C1 bis C4 - Weg 1 (Playwright-Chromium in tes verdrahten und Einbett-Bugs beheben):
    - Details, Code-Stellen und Einzelbefehle in plans/browser-einbetten-chromium.md.
@@ -152,7 +152,7 @@ Die Referenznotiz nennt scripts/window-geometry.ps1 [B-Messnotiz: references/bro
 
 ## 5. Was ich nicht gelesen habe und warum es wichtig sein könnte
 
-Innerhalb von /root/esar/tools/go/tes nicht gelesene Dateien:
+Innerhalb von <repo> nicht gelesene Dateien:
 - actions.go, confirmation.go, rungs.go, engine.go, policy.go, scope.go, predicate.go, needle.go, type.go, keytype.go: Nur mittelbar über docs/code-review-2026-11-16.md und actor.go eingesehen. Relevant falls tes press oder tes type direkt über UIA (statt über CDP browserorder.go) auf Elemente innerhalb eines eingebetteten Browserfensters zielen soll (etwa auf native Datei-Öffnen-Dialoge des Browsers).
 - events.go (Zeilen 1-424 und 495-739), observer.go, cmd_watch.go, cmd_observe.go: Nur Ausschnitt um firstWindowOfProcess (events.go:425-494) gelesen. Könnte relevant sein, falls tes events Fokus- oder Strukturereignisse aus einem WS_CHILD-Browserfenster wegen Prozess-PID-Filterung (tes32-PID vs. Browser-PID!) verwirft [Vermutung aus README.md:463-464: "tes behält mit --pick die Meldungen des überwachten Prozesses und verwirft die übrigen" - ein sehr wichtiger Punkt für spätere Event-Beobachtung eingebetteter Browser!].
 - gui_menus.go, gui_tick.go, gui_events.go, makro.go, macrogen.go, record.go, recordelement.go, report.go, formats.go, attrs.go, word.go, excel.go (ab Zeile 100), shot.go, shotdiff.go, diff.go: Für Browser-Einbettung und CDP-Steuerung nicht im Ausführungspfad; recordelement.go könnte bei tes record über einem eingebetteten Browser auf die andere Prozess-PID des Kindfensters treffen (Erlaubnisliste prüft Prozess + Titel laut README.md:660-662).
@@ -164,17 +164,17 @@ Außerhalb des Projekts nicht gelesen (durch Planner-Grenzen gesperrt):
 
 ## 6. Benötigte Lesefreigaben als genaue Pfade (für ~/.hermes/profiles/planner/read-grants.txt)
 
-Folgende Pfade außerhalb von /root/esar/tools/go/tes hätten Vermutungen in diesem Plan bereits vor einem Windows-Lauf durch [A-Code]-Belege ersetzt:
+Folgende Pfade außerhalb von <repo> hätten Vermutungen in diesem Plan bereits vor einem Windows-Lauf durch [A-Code]-Belege ersetzt:
 
-1. /root/.hermes/profiles/planner/read-grants.txt
+1. <planner profile>/read-grants.txt
    Grund: Vom Planner-Guard abgelehnt; zeigt ohne Probieren, welche externen Wurzeln für die Sitzung freigegeben sind.
-2. /root/esar/research
-   Grund: Vom Planner-Guard abgelehnt; enthält laut /root/esar/AGENTS.md frühere Kandidaten-Prüfnotizen mit Verdikt am Dateikopf (mögliche Vorarbeiten zu Browser/WebView2/Playwright).
-3. /root/.cache/ms-playwright
+2. <workspace>/research
+   Grund: Vom Planner-Guard abgelehnt; enthält laut <workspace>/AGENTS.md frühere Kandidaten-Prüfnotizen mit Verdikt am Dateikopf (mögliche Vorarbeiten zu Browser/WebView2/Playwright).
+3. ~/.cache/ms-playwright
    Grund: Zeigt an den bereits vorhandenen Linux-Ordnern chromium-1208 und chromium-1217 die genaue Playwright-Generation und Revisionsmetadaten dieser Maschine.
-4. /mnt/c/Users/Spernau/AppData/Local/ms-playwright
+4. /mnt/c/Users/<user>/AppData/Local/ms-playwright
    Grund: Zielverzeichnis der Windows-Playwright-Binaries für die direkte Prüfung der heruntergeladenen Ordner- und Exe-Struktur.
-5. /root/3rd/nvda
+5. <NVDA checkout>
    Grund: In PLAN.md:166 als lokaler NVDA-Quellbaum (Commit f62c980) belegt. Lesen von source/appModules/chrome.py, source/NVDAObjects/IAccessible/chromium.py und gecko_ia2.py würde am Originalcode beweisen, ob und warum NVDA einem per WS_CHILD eingebetteten Browserfenster den BrowseMode/TreeInterceptor verweigert und ob eine Fenstereigenschaft das ändert.
 6. Pfad des installierten Playwright-Pakets (je nach Installation z. B. /usr/lib/node_modules/playwright-core/browsers.json bzw. das entsprechende Python-/Node-Paketverzeichnis)
    Grund: Enthält mit browsers.json die exakte Zuordnung von Revision zu Windows-Archivpfad (chrome-win vs. chrome-win64, exakter Name des WebKit-Starters auf Windows).

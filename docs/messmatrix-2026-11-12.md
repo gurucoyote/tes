@@ -115,7 +115,7 @@ gleichzeitig. Firefox faellt aus: kein CDP, kein Seiteninhalt im Baum.
 | Word | `tes word --append "Text"` | COM, Range.InsertAfter | 0 | ja, Text im Dokument gefunden | confirmed |
 
 Damit ist der UIA-Weg fuer Zellen (ValuePattern, zieht hoch) ersetzt. Testdateien
-waren Kopien unter ~/.hermes/cache/scratch, ueber \\wsl.localhost geoeffnet und
+waren Kopien unter ~/.cache/tes/scratch, ueber \\wsl.localhost geoeffnet und
 ohne Speichern geschlossen.
 
 ## Vollstaendig

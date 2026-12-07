@@ -23,7 +23,7 @@ window({
         tree({
           nodes: [
             {text: "C:\\", children: [
-              {text: "Users", children: [{text: "Spernau"}]},
+              {text: "Users", children: [{text: "<user>"}]},
               {text: "Windows"},
             ]},
           ],

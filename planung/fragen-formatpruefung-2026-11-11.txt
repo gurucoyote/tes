@@ -1,6 +1,6 @@
 Fragen zur Formatprüfung und zum Bildvergleich
 Stand: 11.11.2026, für Martin
-Zuhause: /root/esar/tools/go/tes, PLAN.md, Abschnitt Bildvergleich
+Zuhause: <repo>, PLAN.md, Abschnitt Bildvergleich
 
 So funktioniert die Datei
 Nach jeder Frage steht meine Empfehlung.

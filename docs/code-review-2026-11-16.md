@@ -2,7 +2,7 @@
 
 Stand: 2026-11-16
 Tickets: Epic tes-vnd; Schritt 1 tes-69d, Schritt 2 tes-35x, Schritt 3 tes-edx, Schritt 4 tes-uc8, Schritt 5 tes-9to.
-Verzeichnis: /root/esar/tools/go/tes
+Verzeichnis: <repo>
 Rolle: Planner (reine Code-Analyse im Projektverzeichnis, keine Code-Änderung ausgeführt)
 
 Legende der Belegstufen:

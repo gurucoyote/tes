@@ -3,7 +3,12 @@
 # Alternating rounds, so the load of the machine hits both paths the same way.
 # Usage: powershell -ExecutionPolicy Bypass -File compare-paths.ps1
 
-$unc = '\\wsl.localhost\golang\root\esar\tools\go\tes\tes32.exe'
+param([string]$tes = "")
+if (-not $tes) {
+  $distro = if ($env:WSL_DISTRO_NAME) { $env:WSL_DISTRO_NAME } else { 'Ubuntu' }
+  $tes = "\\wsl.localhost\$distro\root\tes\tes32.exe"
+}
+$unc = $tes
 $local = Join-Path $env:TEMP 'tes32-local-test.exe'
 
 if (-not (Test-Path $local)) {

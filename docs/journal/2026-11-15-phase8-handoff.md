@@ -91,7 +91,7 @@ Leere, mit "yolo an" ging es sofort.
 
   PowerShell nur unter /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
   aufrufen, Sonden mit -ExecutionPolicy Bypass -File und einem UNC-Pfad
-  (\\wsl.localhost\golang\root\esar\...).
+  (\\wsl.localhost\<distro>\root\tes\...).
 
   Sonden mit BOM: nach einem Umbau prüfen, ob genau ein BOM am Dateianfang
   steht. Doppeltes BOM lässt PowerShell "Add-Type" nicht finden.

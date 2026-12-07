@@ -564,7 +564,7 @@ Wie gebaut:
   act-Zeile es schon sagen; das spart dem Screenreader Zeilen.
 
 Vergleich vor und nach dem Umbau, gleiche Fälle an Tree probe, Ausgaben in
-/root/.hermes/cache/scratch/phase7:
+~/.cache/tes/scratch/phase7:
 
   select ohne --yes     vorher 0 "confirmed ... (legacy layer)", nachher gleich
   select mit --yes      vorher 4 "not confirmed - state stayed selected",

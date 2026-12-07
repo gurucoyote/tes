@@ -187,7 +187,7 @@ Epics geschlossen.
 Aufgeraeumt bis auf eine Ausnahme: tes-Browser zu, kein Chrome mit dem
 tes-Profil. WINWORD.EXE (PID 27264) mit abnahme.docx liess sich nicht
 schliessen (tes close not confirmed, COM Quit(0) ohne Wirkung); der harte
-Abbruch braucht Martins Zustimmung. Probe-Datei: ~/.hermes/cache/scratch/
+Abbruch braucht Martins Zustimmung. Probe-Datei: ~/.cache/tes/scratch/
 abnahme.docx, Skript abnahme.js daneben.
 
 Offen bleiben: tes-uqz (leere Fenstererfassung), tes-84u (Enter drueckt den

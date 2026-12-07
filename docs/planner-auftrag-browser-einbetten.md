@@ -1,6 +1,6 @@
 # Auftrag an den Planner: Playwright-Browser in ein walk-Fenster einbetten
 
-Projekt: /root/esar/tools/go/tes (Sitzung hier starten, hier entstehen die Plaene)
+Projekt: <repo> (Sitzung hier starten, hier entstehen die Plaene)
 Rolle: reine Analyse. Kein Code aendern, nichts bauen, nichts starten, kein Netz.
 
 ## Ziel in einem Satz
@@ -30,11 +30,11 @@ Die Punkte gelten als belegt. Sie sind Startpunkt, nicht Pruefauftrag.
 
 ## Dateibefund auf dieser Maschine (16.11.2026, vor dem Lauf geprueft)
 
-- /root/.cache/ms-playwright: chromium-1208, chromium-1217, je
+- ~/.cache/ms-playwright: chromium-1208, chromium-1217, je
   chromium_headless_shell, dazu ffmpeg-1011. Kein firefox-*, kein webkit-*.
   Diese Builds sind LINUX-Binaries und damit fuer ein Windows-walk-Fenster
   unbrauchbar.
-- /mnt/c/Users/Spernau/AppData/Local/ms-playwright: bis auf .settings leer.
+- /mnt/c/Users/<user>/AppData/Local/ms-playwright: bis auf .settings leer.
   Es gibt also derzeit keinen Windows-Chromium, -Firefox oder -WebKit aus einem
   Playwright-Download.
 - Folge fuer den Plan: der erste Schritt ist die Beschaffung (playwright install
