@@ -4,7 +4,7 @@ Urteil vorweg: Edge ist gemessen und verhält sich wie Chrome, die Web-Hüllen-R
 aus Phase 5 greift. Electron ist nicht gemessen, es ist auf diesem Rechner keine
 Electron-Anwendung installiert (Martins Angabe, nicht geprüft). Neu und
 wichtiger als der Vergleich: ein Edge-Fenster, das noch nie im Vordergrund war,
-liefert chen den Seiteninhalt nicht, und chen sagt das nicht.
+liefert tes den Seiteninhalt nicht, und tes sagt das nicht.
 
 ## Aufbau
 
@@ -39,25 +39,25 @@ aber nicht gemessen" für Edge geschlossen, für Electron bleibt sie offen.
 Ablauf, dreimal reproduziert:
 
   Edge mit --new-window auf die Testseite geöffnet, danach Chrome nach vorn.
-  chen read auf das Edge-Fenster: 182 Knoten, Document [id=RootWebArea] ohne
+  tes read auf das Edge-Fenster: 182 Knoten, Document [id=RootWebArea] ohne
   Kinder, "Tief-Knopf" nicht vorhanden. Drei Wiederholungen, gleiches Ergebnis.
-  chen read --text auf dasselbe Fenster: TextPattern des RootWebArea antwortet mit
+  tes read --text auf dasselbe Fenster: TextPattern des RootWebArea antwortet mit
   HRESULT 0x80040201 (UIA_E_ELEMENTNOTAVAILABLE), also "Element nicht
   verfügbar", nicht "kein Text".
 
   Zweites Edge-Fenster auf dieselbe Seite, wieder im Hintergrund: 182 Knoten,
   kein Inhalt. Das erste, das schon einmal vorn war: 192 Knoten, Knopf da.
 
-  Dann das nie aktivierte Fenster per chen focus nach vorn: 192 Knoten, Knopf da
+  Dann das nie aktivierte Fenster per tes focus nach vorn: 192 Knoten, Knopf da
   (220 Knoten bei -d 8). Danach wieder Hintergrund: bleibt lesbar.
 
 Ursache ist damit eingegrenzt, aber nicht bewiesen: das Fenster muss einmal im
 Vordergrund gewesen sein, dann baut Edge den Barrierefreiheitsbaum der Seite und
 behält ihn. Ob es die Aktivierung selbst ist oder das erste Bild danach, ist
-"unsicher"; für den Umgang mit chen ist es derselbe Handgriff.
+"unsicher"; für den Umgang mit tes ist es derselbe Handgriff.
 
-Warum das zählt: chen ist ein Hintergrundleser. Ein Fenster, das nie vorn war,
-liefert ihm eine leere Seite, und chen zeigt sie als gewöhnliche Struktur ohne
+Warum das zählt: tes ist ein Hintergrundleser. Ein Fenster, das nie vorn war,
+liefert ihm eine leere Seite, und tes zeigt sie als gewöhnliche Struktur ohne
 Inhalt. Wer die Ausgabe liest, hält die Seite für leer. Das ist genau die Sorte
 stiller Falschaussage, gegen die Phase 4 und 6 gebaut sind.
 
@@ -66,11 +66,11 @@ keine Kinder hat und das Fenster zur Chromium-Klasse gehört, eine Zeile anhäng
 - etwa "page not exposed yet: this window has not been in front; bring it up once
 and read again". Dazu eine Laufprobe mit einem frisch geöffneten Edge-Fenster.
 
-## Was chen seit dem 15.11.2026 dazu sagt (chen-n75)
+## Was tes seit dem 15.11.2026 dazu sagt (tes-n75)
 
 Beim Lesen eines Document-Knotens ohne Kinder in einem Chromium-Fenster fragt
-chen den Textbereich ab. Antwortet der mit 0x80040201 (Element nicht verfügbar),
-hängt chen eine Zeile an. Benanntes Dokument heißt: Seite ist leer. Unbenanntes
+tes den Textbereich ab. Antwortet der mit 0x80040201 (Element nicht verfügbar),
+hängt tes eine Zeile an. Benanntes Dokument heißt: Seite ist leer. Unbenanntes
 heißt: offen, ob leer oder nicht gebaut.
 
 Laufprobe, alles am echten Programm:
@@ -93,7 +93,7 @@ Laufprobe, alles am echten Programm:
 
 Damit die Unterscheidung: ein gebautes Dokument trägt den Seitentitel, ein
 ungebautes nicht. Ist das Dokument benannt und trotzdem ohne Inhalt, ist die
-Seite leer; ist es unbenannt, sagt chen beide Möglichkeiten und den Handgriff.
+Seite leer; ist es unbenannt, sagt tes beide Möglichkeiten und den Handgriff.
 
 Grenze: der Fehlzustand entsteht nur mit einem frisch gestarteten Edge-Prozess,
 dessen Fenster nach dem Laden nie aktiv war. Sobald Edge den Baum einmal gebaut
@@ -109,5 +109,5 @@ beim Nachstellen.
   Der Aufruf blockiert im Vordergrund; aus dem Agenten mit background=true
   starten. Chrome genauso über chrome.exe --new-window.
 
-  Ein Fenster nach vorn holen: chen focus "Titelteil". chen focus nimmt kein
-  --pick; bei zwei gleichen Titeln vorher eines schließen (chen close --pick N).
+  Ein Fenster nach vorn holen: tes focus "Titelteil". tes focus nimmt kein
+  --pick; bei zwei gleichen Titeln vorher eines schließen (tes close --pick N).

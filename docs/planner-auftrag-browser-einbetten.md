@@ -1,30 +1,30 @@
 # Auftrag an den Planner: Playwright-Browser in ein walk-Fenster einbetten
 
-Projekt: /root/esar/tools/go/chen (Sitzung hier starten, hier entstehen die Plaene)
+Projekt: /root/esar/tools/go/tes (Sitzung hier starten, hier entstehen die Plaene)
 Rolle: reine Analyse. Kein Code aendern, nichts bauen, nichts starten, kein Netz.
 
 ## Ziel in einem Satz
 
-Ein Plan, der beantwortet, wie chen ein Browserfenster aus den Playwright-
+Ein Plan, der beantwortet, wie tes ein Browserfenster aus den Playwright-
 Downloads (Chromium, WebKit oder Firefox) als echtes Kind in ein walk-Fenster
-bekommt, sodass Martin die Seite mit NVDA lesen kann und chen sie weiter steuert.
+bekommt, sodass Martin die Seite mit NVDA lesen kann und tes sie weiter steuert.
 
 ## Ausgangslage: was schon gemessen ist, nicht neu herleiten
 
-- chen bettet heute schon ein: walk.CustomWidget als Flaeche, dann SetParent des
+- tes bettet heute schon ein: walk.CustomWidget als Flaeche, dann SetParent des
   fremden Fensters, Stil nur auf WS_CHILD (cmd_browser.go:133, 359, 417, 470).
   Das ist der Weg, der funktioniert; er braucht keinen walk-Fork.
 - Ein Zwischenfenster (Container der Klasse STATIC) zerstoert den Seitenbaum:
   der Lauf endet bei 18 bis 19 Knoten ohne Dokument. Ohne Container liefert
-  "chen read TITEL 30" rund 200 Knoten mit Document [id=RootWebArea].
+  "tes read TITEL 30" rund 200 Knoten mit Document [id=RootWebArea].
 - Den Titelbalken ueber den Fensterstil abzuschneiden bricht SetParent:
   Chromium baut das Fenster danach als oberstes neu, der Baum ist weg.
-- --overlay ist fuer NVDA unbrauchbar; --embed gibt chen den Baum, NVDA aber
+- --overlay ist fuer NVDA unbrauchbar; --embed gibt tes den Baum, NVDA aber
   keinen Lesemodus; getrennt (Vorgabe) ist der screenreader-taugliche Weg.
 - Geometrie nur ueber Win32 pruefen (GetWindow/GetWindowRect/GetClientRect),
   nie ueber UIA-Koordinaten von Kindfenstern.
 - Ausfuehrlich mit Messwerten: references/browser-einbetten.md im Skill
-  chen-development (Pfad steht unter Lesefreigaben).
+  tes-development (Pfad steht unter Lesefreigaben).
 
 Die Punkte gelten als belegt. Sie sind Startpunkt, nicht Pruefauftrag.
 
@@ -47,7 +47,7 @@ Die Punkte gelten als belegt. Sie sind Startpunkt, nicht Pruefauftrag.
 
 Chromium aus dem Playwright-Download
 - Erwartet: chrome.exe unter <ms-playwright>/chromium-XXXX/chrome-win.
-- Steuerung: CDP, also derselbe Weg wie heute in chen.
+- Steuerung: CDP, also derselbe Weg wie heute in tes.
 - Offen: unterscheidet sich der Build von der installierten Chrome fuer das
   Einbetten (Fensterklasse, Schalter, Zugriff auf den Renderer)?
 
@@ -56,14 +56,14 @@ WebKit aus dem Playwright-Download
   ausfuehrbaren Dateien, hat der Prozess ein eigenes Top-Level-Fenster, und
   akzeptiert dieses Fenster WS_CHILD?
 - Steuerung: kein CDP. Welches Protokoll bietet der Build, und was davon kann
-  chen ohne fremde Bibliothek erreichen?
+  tes ohne fremde Bibliothek erreichen?
 
 Firefox aus dem Playwright-Download
 - Offen: laesst sich ein Firefox-Fenster ueberhaupt zu einem Kind machen
   (Fensterklasse, Verhalten bei SetParent), und wie verhaelt sich der Renderer
   dabei?
 - Steuerung: kein CDP, sondern WebDriver BiDi oder Marionette. Welcher Weg ist
-  mit chen heute erreichbar, welcher braucht neue Abhaengigkeiten?
+  mit tes heute erreichbar, welcher braucht neue Abhaengigkeiten?
 
 ## Pflicht zur Belegstufe
 
@@ -81,7 +81,7 @@ Vermutungen ausdruecklich als Vermutung kennzeichnen. Ein Plan, der
    Nutzen fuer einen Screenreader-Nutzer. Auch die Moeglichkeit, dass Einbetten
    fuer NVDA nicht traegt und der getrennte Betrieb bleibt, ist ein Ergebnis.
 2. Je Weg: Voraussetzungen (Binary-Muster der Playwright-Downloads), die
-   Einbett-Schritte mit den Stellen im chen-Code, der Steuerweg, und was
+   Einbett-Schritte mit den Stellen im tes-Code, der Steuerweg, und was
    nachweislich bricht.
 3. Umsetzungsreihenfolge als Schritte, jeder mit einem Abnahmekriterium, das
    ein Fremder pruefen kann, und dem Befehl, der es prueft.
@@ -93,7 +93,7 @@ Vermutungen ausdruecklich als Vermutung kennzeichnen. Ein Plan, der
 - Lesen nur im Projekt; ausserhalb nur die freigegebenen Pfade.
 - Schreiben nur planner-recommendations.md und Dateien unter plans/.
 - Kein go build, kein Download, kein Prozessstart, kein Netz.
-- Keine Aenderung an chen32.exe oder am Ticketstand.
+- Keine Aenderung an tes32.exe oder am Ticketstand.
 
 ## Abgabe
 

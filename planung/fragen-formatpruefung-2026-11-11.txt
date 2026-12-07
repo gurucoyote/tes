@@ -1,6 +1,6 @@
 Fragen zur Formatprüfung und zum Bildvergleich
 Stand: 11.11.2026, für Martin
-Zuhause: /root/esar/tools/go/chen, PLAN.md, Abschnitt Bildvergleich
+Zuhause: /root/esar/tools/go/tes, PLAN.md, Abschnitt Bildvergleich
 
 So funktioniert die Datei
 Nach jeder Frage steht meine Empfehlung.
@@ -15,8 +15,8 @@ Meine Empfehlung: nur das Gewollte. Sonst schlägt jeder richtige Schritt Alarm.
 Antwort:
 ja
 Frage 2, wer das Urteil fällt
-Entscheidet chen, ob ein Unterschied in Ordnung ist, oder liefert chen nur den Befund und der Agent urteilt?
-Meine Empfehlung: chen liefert, der Agent urteilt.
+Entscheidet tes, ob ein Unterschied in Ordnung ist, oder liefert tes nur den Befund und der Agent urteilt?
+Meine Empfehlung: tes liefert, der Agent urteilt.
 Antwort:ja
 
 Frage 3, die Vergleichsgrundlage

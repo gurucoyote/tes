@@ -3,7 +3,7 @@
 Belegstufe: [A-Code] direkt geprüft am Quelltext von:
 - github.com/lxn/walk@v0.0.0-20210112085537-c389da54e794 (Kurzform: datei.go:Zeile)
 - github.com/lxn/win@v0.0.0-20210218163916-a377121e959e (Kurzform: win/datei.go:Zeile)
-Auftragsgemäß nicht gelesen: chens Go-Dateien, andere Pläne sowie golang.org/x/sys (von walk nur in icon.go:15 importiert) [A-Code].
+Auftragsgemäß nicht gelesen: tes Go-Dateien, andere Pläne sowie golang.org/x/sys (von walk nur in icon.go:15 importiert) [A-Code].
 
 ## 1. HWND-Erzeugung, Verwaltung, Recreate und Stilbits
 
@@ -24,8 +24,8 @@ Auftragsgemäß nicht gelesen: chens Go-Dateien, andere Pläne sowie golang.org/
 - Während einer Zieh-Schleife (inSizingLoop) wendet walk das Layout synchron in WM_WINDOWPOSCHANGED an, sonst asynchron über PostMessage(syncMsgId) und RunSynchronized (form.go:813-823, layout.go:136-140, window.go:2090-2094, windowgroup.go:218-233) [A-Code].
 - applyLayoutResults bewegt CustomWidget per BeginDeferWindowPos, DeferWindowPos (SWP_NOACTIVATE|SWP_NOOWNERZORDER|SWP_NOZORDER) und EndDeferWindowPos; SetBounds* und SetSize* rufen win.MoveWindow(..., true) (layout.go:302-385, window.go:1408-1445, window.go:1678-1795) [A-Code].
 - Das fremde Kindfenster rührt walk nie an, da Layout und walkDescendants nur Container.Children() ablaufen und HWNDs mit windowFromHandle(hwnd) == nil überspringen (layout.go:24-32, layout.go:84-96, layout.go:318-321, util.go:318-349, window.go:2123-2129) [A-Code].
-- Folge 1 für chens Positionierung: WindowBase.WndProc gibt bei WM_WINDOWPOSCHANGED mangels NeedsWmSize() vor DefWindowProc 0 zurück, unterdrückt also WM_SIZE und WM_MOVE auf CustomWidget und feuert stattdessen SizeChanged() und BoundsChanged() (window.go:2466-2490) [A-Code].
-- Folge 2 für chens Positionierung: Wegen des asynchronen Layout-Laufs außerhalb von inSizingLoop liefert ClientBoundsPixels() direkt nach Show() oder RequestLayout() noch die alte Größe, bis applyLayoutResults gelaufen ist (window.go:1839-1841, layout.go:139) [A-Code].
+- Folge 1 für tes Positionierung: WindowBase.WndProc gibt bei WM_WINDOWPOSCHANGED mangels NeedsWmSize() vor DefWindowProc 0 zurück, unterdrückt also WM_SIZE und WM_MOVE auf CustomWidget und feuert stattdessen SizeChanged() und BoundsChanged() (window.go:2466-2490) [A-Code].
+- Folge 2 für tes Positionierung: Wegen des asynchronen Layout-Laufs außerhalb von inSizingLoop liefert ClientBoundsPixels() direkt nach Show() oder RequestLayout() noch die alte Größe, bis applyLayoutResults gelaufen ist (window.go:1839-1841, layout.go:139) [A-Code].
 
 ## 3. Abgefangene Nachrichten und Risiken für ein fremdes Kind
 
@@ -68,7 +68,7 @@ Auftragsgemäß nicht gelesen: chens Go-Dateien, andere Pläne sowie golang.org/
 - InitWrapperWindow umhüllt nur Go-seitige walk.Window-Typen, und examples/externalwidgets registriert lediglich eigene Fensterklassen im selben Prozess (window.go:711-734, examples/externalwidgets/externalwidgets.go:16-131) [A-Code].
 - Alle SetParent-Stellen bewegen nur walk-eigene Fenster (widget.go:117, widget.go:299-332, mainwindow.go:88-116, tabwidget.go:548), und WebView bettet ein In-Process-OLE-Objekt (CLSCTX_INPROC_SERVER) mit WS_CLIPCHILDREN und hartcodiertem Typcheck w.(*WebView) ein, kein Fremdprozess-HWND (webview.go:103-155, webview.go:495-510, form.go:455-467) [A-Code].
 
-## Bezug zu den zwei bekannten Fehlern in chen
+## Bezug zu den zwei bekannten Fehlern in tes
 
 Den ersten Fehler (Fokus per Win32 aus einer Hintergrund-Goroutine) berühren die Befunde aus Frage 1 und Frage 5 unmittelbar, weil walk alle Fenster strikt an einen per runtime.LockOSThread gebundenen Thread mit Synchronize-Queue koppelt (window.go:550, window.go:624-639, window.go:2079-2083) und nirgends AttachThreadInput nutzt, sodass SetFocus aus einer freien Goroutine ohne passende Thread-Message-Queue läuft [A-Code].
 Zusätzlich grätscht walk selbst auf dem UI-Thread dazwischen, weil win.GetFocus() bei fokussiertem Fremdprozess-Kind 0 liefert und dadurch sowohl applyLayoutResults (layout.go:326-333, container.go:448-510) als auch WM_ACTIVATE mit WA_CLICKACTIVE (form.go:711-722) den Fokus aktiv auf ein walk-Widget setzen [A-Code].

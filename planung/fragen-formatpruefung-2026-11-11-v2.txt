@@ -17,13 +17,13 @@ Ziel ist.
 Antwort:ja
 
 Frage 2, wie zwei Stellen einander zugeordnet werden
-Wenn zwei Dokumente verschiedenen Text haben, wie findet chen die Stellen, die verglichen werden sollen?
+Wenn zwei Dokumente verschiedenen Text haben, wie findet tes die Stellen, die verglichen werden sollen?
 Meine Empfehlung: gar nicht selbst. Der Aufrufer benennt sie, etwa "alle Absätze mit der Vorlage Überschrift
 1" oder "der Bereich ab Absatz 12".
 Antwort:ja
 
 Frage 3, woran eine Überschrift erkannt wird
-Woran erkennt chen, dass ein Absatz eine Überschrift ist?
+Woran erkennt tes, dass ein Absatz eine Überschrift ist?
 Meine Empfehlung: zuerst am Namen der Formatvorlage. Ist keiner gesetzt, an Schriftgröße und Fettdruck als
 Notlösung, und das wird im Befund als unsicher markiert.
 Antwort: auf die gleiche weise, wie Tools wie anydoc etc dies bei gescannten pdfs etc erkennen, bzw wie ein mensch das entscheiden würde (groß, evtl fett, meist eine zeile, kein Fließtext)

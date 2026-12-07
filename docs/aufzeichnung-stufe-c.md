@@ -8,11 +8,11 @@ Wer eine Vorfuehrung macht, soll daraus ein Makro bekommen koennen, ohne dass
 jemand den Ablauf aufschreibt. Die Aufzeichnung liest Martins eigene Mausklicks
 und Tasten mit, bildet sie auf Elemente ab und schreibt sie in demselben
 Zeilenformat wie das Aktionsprotokoll (Stufe B). Aus dieser Datei baut
-`chen macro-from-log` ein Makro, das `chen macro` abspielt.
+`tes macro-from-log` ein Makro, das `tes macro` abspielt.
 
 ## Der Befehl
 
-    chen record --allow Buttonprobe --for 30s --out C:\temp\vorfuehrung.jsonl
+    tes record --allow Buttonprobe --for 30s --out C:\temp\vorfuehrung.jsonl
 
 - `--allow TEXT` ist Pflicht und wiederholbar. Nur Fenster, deren Titel oder
   Programmname TEXT enthaelt, werden aufgezeichnet. Ohne Liste wird nichts
@@ -52,7 +52,7 @@ Zeilengleich mit Stufe B, dazu Zusatzfelder:
      "stage":"recorded","result":"confirmed","finding":"","source":"human",
      "role":"Button","x":822,"y":576,"ms":6941}
 
-`source` ist `human` fuer aufgezeichnete Schritte, `chen` fuer eigene Aktionen,
+`source` ist `human` fuer aufgezeichnete Schritte, `tes` fuer eigene Aktionen,
 damit ein gemischtes Makro erklaerbar bleibt.
 
 ## Was ein Klick nicht kann
@@ -65,7 +65,7 @@ aus. Geraten wird nichts.
 
 ## Abgeschaltet
 
-Die Aufzeichnung laeuft nur, solange `chen record` laeuft. Es gibt keinen
+Die Aufzeichnung laeuft nur, solange `tes record` laeuft. Es gibt keinen
 Hintergrunddienst, keinen Autostart und keinen Haken, der ohne Befehl aktiv
 ist. Die Datei ist Klartext, liegt nur unter `--out` und wird nie stillschweigend
 kopiert. Loeschen ist Handarbeit.
@@ -73,8 +73,8 @@ kopiert. Loeschen ist Handarbeit.
 ## Beleg (13.11.2026)
 
 Aufzeichnung mit einem Klick auf den Knopf "Zaehlen" der Buttonprobe, daraus
-`chen macro-from-log ... --out makro.js` mit dem Ergebnis
-"1 steps with assertions, 1 skipped", Makro mit `chen macro` laufen lassen:
+`tes macro-from-log ... --out makro.js` mit dem Ergebnis
+"1 steps with assertions, 1 skipped", Makro mit `tes macro` laufen lassen:
 die Zusicherung fand das Fenster, `dialogPress` drueckte ueber die Legacy-Schicht,
 der Zaehler der Probe ging von 2 auf 3.
 
@@ -83,7 +83,7 @@ der Zaehler der Probe ging von 2 auf 3.
 Das Makro meldete nach dem Druecken "no effect in the background window ... pass
 {yes:true}", weil die Wirkungspruefung von `dialogPress` die Fenstermenge
 vergleicht und ein Klick in einem gewoehnlichen Fenster die nicht aendert.
-Behoben am 13.11.2026 (chen-5ik): `dialogPress` kennt ein drittes Argument
+Behoben am 13.11.2026 (tes-5ik): `dialogPress` kennt ein drittes Argument
 `{quiet: true}`, der Generator schreibt es fuer Klick-Schritte. Gemessen an der
 Buttonprobe: kein Fehler mehr, Zaehler 0 auf 1.
 

@@ -1,19 +1,19 @@
-# Ausbauplan chen
+# Ausbauplan tes
 
 Stand: 9. November 2026. Die Reihenfolge folgt dem Nutzen, nicht der Technik.
 Getestet wird durchgehend an der Timeline-Datei des Bazaarat-Projekts
 (/root/ebenezer/TimelineBazaaratNEU-editiert.xlsx), lokal geöffnet als Kopie
-unter C:\temp\chen-test, weil Excel Dateien von Netzwerkpfaden in die
+unter C:\temp\tes-test, weil Excel Dateien von Netzwerkpfaden in die
 geschützte Ansicht legt.
 
-Grundregel für alles Folgende: chen liest und handelt nur, was ihm ausdrücklich
+Grundregel für alles Folgende: tes liest und handelt nur, was ihm ausdrücklich
 genannt wird. Es klickt nicht nach Koordinaten, es fotografiert nicht, und es
 nimmt keinen Fokus, ohne ihn zurückzugeben.
 
 ## Sprache
 
 Seit 09.11.2026 gilt: interne Namen, Schalter, Fehlermeldungen und alles, was
-chen auf stdout und stderr ausgibt, ist Englisch. Vollzogen sind:
+tes auf stdout und stderr ausgibt, ist Englisch. Vollzogen sind:
 
   - Ausgaben in allen Dateien (Text und stderr)
   - Bezeichner in den Go-Dateien (siehe Dateinamen confirmation.go, jsonoutput.go)
@@ -45,10 +45,10 @@ Erledigt am 10.11.2026
      Blattliste, --excel --names Anzahl und Liste, --attrs window, text und
      die Schriftmerkmale.
   3. --report mit fremden Schaltern. --report --press OK wurde stumm
-     verschluckt. Jetzt nennt chen den Schalter und verweist auf
+     verschluckt. Jetzt nennt tes den Schalter und verweist auf
      --press NAME [--in TITEL], Rueckgabewert 2. Fuer depth und seconds
      nimmt --report Zahlen, alles andere wird abgelehnt.
-  4. --version. Gibt "chen32 dev" aus; gesetzt beim Bauen mit
+  4. --version. Gibt "tes32 dev" aus; gesetzt beim Bauen mit
      -ldflags "-X main.buildVersion=...".
   5. Doppelte Ueberschrift in --attrs. Der Block heisst jetzt
      "font attributes:", die Merkmale darunter (font, size, weight, italic,
@@ -72,8 +72,8 @@ Erledigt am 10.11.2026
      beim Schliessen des Dialogs zwei Struktur-Ereignisse ab.
 
 Offen
- 13. Lesereihenfolge: gebaut am 10.11.2026 (Ticket chen-3pv, chen-hs7 und
-     chen-hwb erledigt, chen-pdi erledigt, an einem echten
+ 13. Lesereihenfolge: gebaut am 10.11.2026 (Ticket tes-3pv, tes-hs7 und
+     tes-hwb erledigt, tes-pdi erledigt, an einem echten
      mehrspaltigen Word-Dialog gemessen, Commit 6f6d5be). Messung an zwei Proben: Der Anbieter lieferte
      die rechte Spalte zuerst, eine reine Sortierung nach oben/unten
      verschraenkte beide Spalten. Regel: Spalten nach horizontaler Ueberlappung,
@@ -81,9 +81,9 @@ Offen
      Elemente nach eigener Position; 8 px Toleranz fuer dieselbe Zeile.
      Baumausdruck auf Wunsch mit --reading-order. Achtung: nextSibling gibt das
      Element frei, gesammelte Kinder duerfen nicht doppelt freigegeben werden.
- 14. Bildvergleich zweier Aufnahmen (--shot --diff): Diskussion, Ticket chen-tpt
+ 14. Bildvergleich zweier Aufnahmen (--shot --diff): Diskussion, Ticket tes-tpt
      mit den offenen Fragen als Kommentar. Bewusst kein Bauauftrag.
- 10. --attrs mit markierter Auswahl: gemessen am 10.11.2026 (chen-ln0, Commit
+ 10. --attrs mit markierter Auswahl: gemessen am 10.11.2026 (tes-ln0, Commit
      7a26319, gemischte Formate als "mixed" gemeldet). Abschnitts-Attribute
      (Einzuege, Ausrichtung) fehlen noch.
  11. erledigt am 10.11.2026: Vorgabeknopf ueber STATE_SYSTEM_DEFAULT (0x100),
@@ -96,13 +96,13 @@ Offen
      Punkt 3 das stille Ignorieren abgestellt hat.
 
 Erledigt aus dieser Liste
-  9. Kommentare im Go-Code sind englisch (chen-ez9); es steht nur noch ein
+  9. Kommentare im Go-Code sind englisch (tes-ez9); es steht nur noch ein
      deutsches Plan-Zitat in makro.go, weil es ein Zitat ist.
 
 ## Aufzeichnung und Wiedergabe (Konzept, 10.11.2026)
 
 Ziel: einen Vorgang aufzeichnen und spaeter wiederholen - nicht als
-Tastenrekorder, sondern ueber das, was chen ohnehin sieht und prueft.
+Tastenrekorder, sondern ueber das, was tes ohnehin sieht und prueft.
 
 Warum nicht Tasten und Klicks: UIA sieht keine Tastendruecke, ein Rekorder auf
 Tastenebene muesste Passwoerter, Chattexte und Titel mitlesen und beim
@@ -118,17 +118,17 @@ Stufe A - act-Zeilen (erledigt 10.11.2026)
   auch die Ablehnung protokolliert, nicht nur die Tat. Ausgabe wie alles andere
   mit --sink in eine Datei.
 
-Stufe B - Lesen statt abspielen (erledigt 10.11.2026, chen-5go mit chen-kbx,
-  chen-spd, chen-66z, chen-vnl, chen-m4m; alle zu)
+Stufe B - Lesen statt abspielen (erledigt 10.11.2026, tes-5go mit tes-kbx,
+  tes-spd, tes-66z, tes-vnl, tes-m4m; alle zu)
   Ein Agent liest das Protokoll und schreibt daraus ein kurzes Makro: die
   Schritte als dialogPress/press mit Zusicherung auf den Zielzustand. Kein
   neuer Abspielmotor noetig, die goja-Engine reicht. Das Protokoll ist Material,
   nicht Skript.
 
-Stufe C - eigene Schritte aufzeichnen (erledigt 12.11.2026, chen-jtb mit chen-6l8,
-  chen-udt, chen-05w, chen-7ek, chen-8oz; alle zu, Doku in
+Stufe C - eigene Schritte aufzeichnen (erledigt 12.11.2026, tes-jtb mit tes-6l8,
+  tes-udt, tes-05w, tes-7ek, tes-8oz; alle zu, Doku in
   docs/aufzeichnung-stufe-c.md)
-  Nicht chens Aktionen, sondern Martins Klicks und Tasten. Dafuer braucht es
+  Nicht tes Aktionen, sondern Martins Klicks und Tasten. Dafuer braucht es
   einen Eingabehaken, der Treffer auf Elemente abbildet, dazu einen Filter fuer
   Persoenliches. Erst sinnvoll, wenn Textschreiben entschieden ist.
 
@@ -139,7 +139,7 @@ Der kuerzeste Pfad
   zusaetzlich straffen, weil er das Ziel direkt ansteuern darf.
 
 Grenzen
-  Kein Textschreiben: chen tippt nicht. Ein Vorgang mit Eingabe ist nur bis
+  Kein Textschreiben: tes tippt nicht. Ein Vorgang mit Eingabe ist nur bis
   zum Feld aufzeichenbar.
   Persoenliches: Fenstertitel und Zellinhalte gehoeren nicht ungefiltert in ein
   Protokoll.
@@ -180,21 +180,21 @@ Offen
      - Ein Fenster nach vorn holen tut NVDA nicht: winUser.setForegroundWindow
        (source/winUser.py:554) wird nirgends aufgerufen; gesendet wird an
        api.getFocusObject().
-     Folge fuer chen: NVDA loest das Word-Tippen nicht mit einer Schnittstelle,
-     sondern tippt in den Fokus. Ein Tastaturweg in chen waere derselbe Weg:
+     Folge fuer tes: NVDA loest das Word-Tippen nicht mit einer Schnittstelle,
+     sondern tippt in den Fokus. Ein Tastaturweg in tes waere derselbe Weg:
      Fenster im Vordergrund, Unicode-Zeichen per SendInput, danach Kontrolle
      durch Lesen des Dokuments statt durch ValuePattern. Gebaut am 10.11.2026
-     als --send-text und typeKeys (Ticket chen-jzl): Fenster muss vorn sein,
+     als --send-text und typeKeys (Ticket tes-jzl): Fenster muss vorn sein,
      Fokus nicht im Passwortfeld, Text vorher/nachher lesbar, SendInput mit
      Unicode-Einheiten, Kontrolle mit Warteschleife. Belegt: Absage bei nicht
      vorn liegendem Fenster; Einsetzen im Word-Dokument von Martin mitgelesen
      (10.11.2026) - das Nachlesen des Textes kam dabei nicht hinterher, deshalb
      bleibt die automatische Bestaetigung im Ticket als offener Punkt.
   ValuePattern (Text schreiben) - entschieden und gebaut am 10.11.2026,
-     Ticket chen-raz: --type und typeInto, nur ueber ValuePattern, Wert wird
+     Ticket tes-raz: --type und typeInto, nur ueber ValuePattern, Wert wird
      zurueckgelesen, nie Passwort-/Geheimfelder, immer benanntes Feld und
      benanntes Fenster, immer --yes, nie Tastatureingabe
-  Erledigt am 09.11.2026: Erfolgskontrolle nach jeder Aktion. chen liest den
+  Erledigt am 09.11.2026: Erfolgskontrolle nach jeder Aktion. tes liest den
 Musterzustand vorher und nachher (Haken an/aus, auf/zu, ausgewaehlt) und
 vergleicht die Fensterlage (Anzahl und Titel). Gemeldet wird
 "Kontrolle: bestätigt - aus -> an" oder "Kontrolle: unbestätigt - ...".
@@ -222,7 +222,7 @@ Erledigt: --patterns nennt die Muster eines Elements, --default ruft die
             --yes, in Makros {yes:true} als dritter Parameter.
   Ablehnung endet mit Rückgabewert 3 und einem englischen Satz, was fehlt.
   Code und Ausgabe dieser Stufe sind englisch (policy.go), die älteren Texte
-  folgen mit chen-9vd.
+  folgen mit tes-9vd.
 
   Belegt am 09.11.2026 an der Buttonprobe und an zwei Dialogen:
     --toggle Testhaken            frei, bestätigt aus -> an
@@ -253,7 +253,7 @@ Testfälle
   3. Fall GuardX nachstellen: Fenster ohne Schaltfläche über WindowPattern.Close
      - bestanden am 09.11.2026 mit scripts/windows-probes/borderless.ps1: ein
      WinForms-Fenster ohne Rand, ohne Titelleiste und ohne Knopf im Baum.
-     chen --close "Probe ohne Rand" schloss es ueber WindowPattern.Close,
+     tes --close "Probe ohne Rand" schloss es ueber WindowPattern.Close,
      Kontrolle: bestätigt - Fenster weg: Probe ohne Rand.
 
 ## Aktionen ohne Vordergrund (Untersuchung, 10.11.2026)
@@ -261,7 +261,7 @@ Testfälle
 Anlass: jede Aktion auf ein Fenster, das nicht vorn ist, gilt heute als
 disruptiv und braucht --yes. Gefragt ist, wie viel davon wirklich nötig ist.
 
-Kernbefund: chen setzt den Vordergrund nie selbst. Es gibt keinen
+Kernbefund: tes setzt den Vordergrund nie selbst. Es gibt keinen
 SetForegroundWindow-Aufruf vor einer Aktion (actions.go, modeClose,
 dialogPress). Der Sprung nach vorn kommt vom Anbieter des Elements, also
 davon, wie das Zielprogramm sein Muster umsetzt. Die Politik prüft dagegen
@@ -310,7 +310,7 @@ Vorschlag, Messung zuerst:
        buttonprobe.ps1 starten, dann aus dem Terminal
        --toggle Testhaken, --press Zählen, --press Fertig, --close Buttonprobe
        borderless.ps1 für WindowPattern.Close auf ein Fenster ohne Knopf
-     chen gibt bei jeder Aktion "done. foreground was 0x..., now 0x..." aus;
+     tes gibt bei jeder Aktion "done. foreground was 0x..., now 0x..." aus;
      gleiche Handles heißen: nicht nach vorn geholt. Dazu die
      Bestätigungszeile, die zeigt, ob die Wirkung eingetreten ist.
   2. Politik nach Muster statt pauschal: ohne --yes freigeben, was in der
@@ -329,7 +329,7 @@ protokollieren. Dann entscheidet die Messung im Betrieb statt einer Stufe vorab.
 
 ### Gemessen am 10.11.2026
 
-Aufbau: Probefenster im Hintergrund, das Terminal blieb vorn; chen nennt bei
+Aufbau: Probefenster im Hintergrund, das Terminal blieb vorn; tes nennt bei
 jeder Aktion "foreground was ..., now ...", gleiche Handles heißen "nicht
 geholt". Neue Proben: treeprobe.ps1 (Liste und Baum), menuprobe.ps1
 (Menüleiste), choiceprobe.ps1 (Auswahlfeld und Liste); buttonprobe.ps1 hat
@@ -353,7 +353,7 @@ oder eine UWP-Oberfläche.
 
 Folgen für den Umbau (umgesetzt am 10.11.2026):
 
-  - Hintergrundpfad: ist das Zielfenster nicht vorn, versucht chen dieselbe
+  - Hintergrundpfad: ist das Zielfenster nicht vorn, versucht tes dieselbe
     Aktion über LegacyIAccessible.DoDefaultAction und prüft die Wirkung. Die
     act-Zeile nennt "via legacy layer". Erst wenn keine Wirkung eintritt, läuft
     das Muster mit Hochholen, und das braucht --yes. Makro dialogPress zieht
@@ -361,11 +361,11 @@ Folgen für den Umbau (umgesetzt am 10.11.2026):
     auf 1), Dialog-OK gedrückt ("window gone"), Vordergrund blieb jedes Mal das
     Terminal, ohne --yes.
   - Kontrolle nicht am Muster festmachen: erledigt, der Zustand wird typrichtig
-    gelesen (chen-e6q), deshalb meldet der Legacy-Weg jetzt "off -> on".
+    gelesen (tes-e6q), deshalb meldet der Legacy-Weg jetzt "off -> on".
   - Auswahl läuft ebenfalls: die alte Schicht hat Select an erster Stelle der
     Schnittstelle (Flag SELFLAG_TAKESELECTION = 2), DoDefaultAction an zweiter,
     belegt im mingw-w64-Header uiautomationclient.h. Ein früherer Versuch mit
-    Index 2 traf SetValue und ließ chen abstürzen - geratene Indizes sind
+    Index 2 traf SetValue und ließ tes abstürzen - geratene Indizes sind
     tabu, der Header ist die Quelle. Belegt: dreimal "not selected ->
     selected (legacy layer)", Vordergrund blieb das Terminal.
   - Ein Knopf, der nur im Fenster wirkt, lässt sich nicht bestätigen und meldet
@@ -386,7 +386,7 @@ Drei Fehler fielen beim Messen auf (eigene Tickets):
 
 ### Fokus zurückholen (gelöst am 10.11.2026)
 
-Gemessen mit einem Debug-Schalter (CHEN_DEBUG_RESTORE=1), der die Rückgabewerte
+Gemessen mit einem Debug-Schalter (TES_DEBUG_RESTORE=1), der die Rückgabewerte
 der Windows-Aufrufe ausgibt:
 
   SetForegroundWindow                     Rückgabe 0, GetLastError sagt "success"
@@ -399,7 +399,7 @@ Also: nicht die Sperrzeit und nicht die Reihenfolge war das Problem, sondern
 Windows verweigert den Vordergrundwechsel, bis der Prozess als Eingabe-Eigner
 gilt. Ein Alt-Tastendruck (keybd_event, VK_MENU) verschafft ihm das.
 
-chen versucht in dieser Reihenfolge (SetForegroundWindow, Attach an den
+tes versucht in dieser Reihenfolge (SetForegroundWindow, Attach an den
 Vordergrund-Thread, Alt plus SetForegroundWindow, SwitchToThisWindow) und
 wiederholt das bis zu zwei Sekunden, weil die Zielanwendung den Fokus nach dem
 Aufruf noch einmal holt. Der Wächter beobachtet den Wechsel bis zu 800 ms;
@@ -423,7 +423,7 @@ Makro-Funktion shot({in|pick, out}) mit demselben Rückgabewert wie die
 Kommandozeile (Pfad, Breite, Höhe, plausibel ja/nein). Sonst wäre das Prüfbild
 in einem Makro-Lauf nicht zu gebrauchen.
 
-Geplant: chen32.exe --shot [--in TITEL | --pick N] [--out PFAD] [--json]
+Geplant: tes32.exe --shot [--in TITEL | --pick N] [--out PFAD] [--json]
   - Ziel ist genau ein Fenster, per demselben Trefferweg wie die Aktionen.
   - Ausgabe als PNG (Go-Bildpaket, keine Fremdbibliothek), Standardname
     mit Fenstertitel und Zeitstempel unter /root/.hermes/cache/shots/.
@@ -464,21 +464,21 @@ einem Knopf, --dry-run), Makro aus einer Beispielliste erzeugt (5 Zeilen: 2
 bestaetigt, 1 verweigert, 1 Tippen, 1 toggle), Ausgabe als Datei, und das
 erzeugte Makro laeuft an - es scheitert erwartungsgemaess am ersten
 dialogPress, weil der Dialog nicht offen ist.
-Zusicherungen (chen-66z, gebaut am 10.11.2026): jeder Schritt bekommt zwei
+Zusicherungen (tes-66z, gebaut am 10.11.2026): jeder Schritt bekommt zwei
 assert: der Dialog ist vor dem Druecken da, und war er laut Protokoll danach
 verschwunden, ist er danach weg. Belegt: das erzeugte Makro bricht bei
 fehlendem Dialog vor dem Druecken ab ("assert: step 1: dialog in Fokusprobe
 missing before pressing OK") - es wird nichts gedrueckt.
-Ende-zu-Ende belegt (chen-vnl, 10.11.2026): Probe-Dialog Fokusprobe geoeffnet,
+Ende-zu-Ende belegt (tes-vnl, 10.11.2026): Probe-Dialog Fokusprobe geoeffnet,
 --report --press OK mit --act-log aufgezeichnet (eine bestaetigte Zeile,
 "gone: Fokusprobe"), per --macro-from-log das Makro erzeugt, Dialog neu geoeffnet
 (neue Prozessnummer 1948 statt 17320), Makro laufen lassen: erster assert fand
 den Dialog, dialogPress drueckte ueber die Legacy-Schicht, zweiter assert fand
 ihn nicht mehr, Fenster weg, Vordergrund blieb beim Terminal. Gegenprobe ohne
 Dialog: das Makro bricht am ersten assert ab und drueckt nichts.
-chen-m4m ist geschlossen: die Grenzen stehen im naechsten Abschnitt.
+tes-m4m ist geschlossen: die Grenzen stehen im naechsten Abschnitt.
 
-### Was das Protokoll traegt und was nicht (chen-m4m, 10.11.2026)
+### Was das Protokoll traegt und was nicht (tes-m4m, 10.11.2026)
 
 Traegt: Aktion, Ziel, Fenster, Prozessnummer, Elementpfad, Stufe, Ergebnis,
 Befund, Zeit. Aus diesen Feldern laesst sich ein Schritt wiederholen und
@@ -495,9 +495,9 @@ Traegt nicht, mit Absicht:
 Folge fuer den Nutzer: ein Makro aus dem Protokoll ist eine Folge von
 Zusicherungen und Druecken, kein Film. Was ein Mensch mit der Maus oder der
 Tastatur gemacht hat, ist darin nicht enthalten - dafuer gibt es seit
-12.11.2026 Stufe C (chen record, docs/aufzeichnung-stufe-c.md).
+12.11.2026 Stufe C (tes record, docs/aufzeichnung-stufe-c.md).
 
-## Aufzeichnung Stufe C: Umfang und Datenschutz (entschieden und gebaut, chen-6l8)
+## Aufzeichnung Stufe C: Umfang und Datenschutz (entschieden und gebaut, tes-6l8)
 
 Stufe C zeichnet eigene Klicks und Tasten auf. Der Eingabehaken ist global im
 Prozess, deshalb entscheidet nicht der Haken, sondern der Filter davor. So gebaut (der
@@ -505,7 +505,7 @@ Text darunter ist der Entwurf, an den sich der Bau haelt):
 
 Erlaubnisliste statt Weltblick
 - Aufgezeichnet wird nur, was in Fenstern passiert, deren Prozess und Titel auf
-  einer Erlaubnisliste stehen (Vorgabe: die Fenster, die chen ohnehin bedient).
+  einer Erlaubnisliste stehen (Vorgabe: die Fenster, die tes ohnehin bedient).
 - Alles andere wird verworfen, bevor es ins Protokoll kommt. Der Haken laeuft
   nur, solange die Aufzeichnung laeuft, und die beginnt und endet auf
   ausdruecklichen Befehl, mit sichtbarem Hinweis.
@@ -527,7 +527,7 @@ Was nie aufgezeichnet wird
 - Fenster ohne Titel und Fenster ausserhalb der Erlaubnisliste.
 
 Protokoll und Ablage
-- Gleiches Format wie Stufe B, Zusatzfeld source: "chen" oder "human". Ein
+- Gleiches Format wie Stufe B, Zusatzfeld source: "tes" oder "human". Ein
   Makro aus gemischten Quellen ist damit erklaerbar.
 - Ablage nur auf ausdruecklich genanntem Pfad, nie automatisch im Repo.
 - Eine Datei, Klartext, loeschbar; keine stillen Kopien.
@@ -544,25 +544,25 @@ Entschieden am 10.11.2026 (Martins Auftrag: "nimm deine Empfehlungen")
 
 ## Aufzeichnung Stufe C: Stand nach dem Eingabehaken (12.11.2026)
 
-`chen record --allow TEXT --for 30s --out datei.jsonl` (Commit 96087ae) zeichnet
+`tes record --allow TEXT --for 30s --out datei.jsonl` (Commit 96087ae) zeichnet
 Klicks und Aktions-Tasten auf. Gemessen an der Buttonprobe: Tasten kommen als
 Aktion mit Element und Fenster an, getippter Text nicht, nicht erlaubte Fenster
 werden verworfen (der Terminal blieb aussen vor). Der Mausweg ist seit 23:13 ebenfalls belegt: ein
 Klick auf den Knopf Zaehlen steht mit Element und Fenster im Protokoll, und der
 Zaehler der Probe sprang von 1 auf 2. Die Fehlschlaege davor kamen von der
-Bildschirmskalierung: 150 Prozent, PowerShell rechnet in virtuellen Pixeln, chen
+Bildschirmskalierung: 150 Prozent, PowerShell rechnet in virtuellen Pixeln, tes
 und der Haken in echten, Faktor glatt 1,5. Seit 23:25 wird jede Klickkoordinate nach dem
 Lauf ueber ElementFromPoint zum Element (Name, Rolle, Pfad), unlesbare Treffer
-bleiben als markierte Koordinate stehen (chen-05w). Details in chen-udt und
-chen-05w. Seit 23:57 schreibt die Aufzeichnung dasselbe Zeilenformat wie Stufe B (Zeit als
+bleiben als markierte Koordinate stehen (tes-05w). Details in tes-udt und
+tes-05w. Seit 23:57 schreibt die Aufzeichnung dasselbe Zeilenformat wie Stufe B (Zeit als
 RFC3339, Aktion, Ziel, Fenster, Prozess, Pfad, Stufe, Ergebnis, Befund) plus
 source, key, role, x, y, ms; Enter und Leertaste werden press, Tab und Pfeile
 navigate. Der Generator baut daraus ein lauffaehiges Makro: gemessen, Zaehler der
-Buttonprobe 2 -> 3 (chen-7ek). Offen bleibt, dass die Wirkungspruefung des
+Buttonprobe 2 -> 3 (tes-7ek). Offen bleibt, dass die Wirkungspruefung des
 Generators fuer Klicks die Fenstermenge vergleicht - das meldet einen falschen
 Verdacht, gedrueckt wird trotzdem.
 
-## Lesereihenfolge an echtem Office-Dialog (chen-pdi, 10.11.2026)
+## Lesereihenfolge an echtem Office-Dialog (tes-pdi, 10.11.2026)
 
 Gemessen am Word-Dialog Seite einrichten (Klasse bosa_sdm_msword, Kindfenster
 im Word-Fenster), mit --coords gelesen:
@@ -594,7 +594,7 @@ kein Menue zu sehen. Und der Befund nennt die Richtung verkehrt herum ("collapse
 ... collapsed -> expanded"). Beides steht als Ticket offen; fuer den Alltag
 taugt expand vorerst nicht, um ein Menue zu oeffnen.
 
-## Bildvergleich: erste Messungen (11.11.2026, chen-tpt)
+## Bildvergleich: erste Messungen (11.11.2026, tes-tpt)
 
 Zweck (Martins Klarstellung, 11.11.2026): nicht "sind zwei Fenster identisch",
 sondern beim Umbau eines Word-Dokuments von direkter Formatierung auf Vorlagen
@@ -626,7 +626,7 @@ Scrollposition, oder ein Durchgang Seite fuer Seite. Sonst meldet er "keine
 Unterschiede", obwohl sich die halbe Seite geaendert hat.
 
 Umgesetzt (11.11.2026): --shot --diff
-- Der Vergleich sitzt jetzt in chen (shotdiff.go), der Python-Prototyp ist
+- Der Vergleich sitzt jetzt in tes (shotdiff.go), der Python-Prototyp ist
   geloescht: zwei Fassungen derselben Regel laufen sonst auseinander.
 - Jede Aufnahme schreibt eine Notiz neben das Bild (Groesse, Lage des
   Dokumentkoerpers). Ohne sie waere ein spaeterer Vergleich blind, weil das
@@ -642,12 +642,12 @@ Umgesetzt (11.11.2026): --shot --diff
 
 Zoom nicht von selbst einstellen (gemessen 11.11.2026, 0:40)
 - Der Zoom-Dialog von Word ist lesbar ("Ganze Seite" als RadioButton), aber
-  chen bekommt ihn nicht bedient: --select auf den RadioButton scheitert mit
+  tes bekommt ihn nicht bedient: --select auf den RadioButton scheitert mit
   HRESULT 0x80020003 (Mitglied nicht gefunden), und bei zwei offenen Dokumenten
   meldet die Suche den RadioButton im falschen Word-Fenster. Ergebnis: der Zoom
   blieb bei 100 Prozent, "Ganze Seite" kam nicht zustande.
 - Folge fuer den Entwurf: den sichtbaren Ausschnitt stellt der Aufrufer her
-  (Agent oder Martin von Hand), chen macht nur die Aufnahme. Oder es wird
+  (Agent oder Martin von Hand), tes macht nur die Aufnahme. Oder es wird
   seitenweise verglichen, mit dem, was im Fenster steht.
 
 Machbarkeit gemessen (11.11.2026, umgesetzt in formats.go)
@@ -681,7 +681,7 @@ Antworten Martins (11.11.2026, Datei planung/fragen-formatpruefung-2026-11-11.tx
   muessen. Bei einem Befund: stehen bleiben und berichten.
 - Der Ausschnitt richtet sich nach der Aufgabe. "Alle Ueberschriften gleich
   formatiert" ist keine Frage an ein Seitenbild, "sieht die Seite aus wie vorher"
-  schon. Die Entscheidung darueber faellt der Aufrufer, nicht chen.
+  schon. Die Entscheidung darueber faellt der Aufrufer, nicht tes.
 - Erlaubte Aenderungen werden vorher angesagt, alles andere ist ein Befund.
 - Eigenes Kommando --formats fuer die Formatwerte je Absatz, nicht in --report.
 - Reihenfolge des Bauens: erst die Formatwerte, dann der Bildvergleich.
@@ -689,18 +689,18 @@ Damit ist der Vergleich ausdruecklich eine Pruefung zweier Staende zu einem
 gewaehlten Zeitpunkt, kein Waechter, der bei jedem Schritt mitlaeuft.
 
 Empfehlung fuer den naechsten Bau (11.11.2026)
-1. Bildvergleich in chen: --shot --diff REFERENZ [--crop x,y,w,h] mit dem
+1. Bildvergleich in tes: --shot --diff REFERENZ [--crop x,y,w,h] mit dem
    Prototyp scripts/shot-diff.py als Vorlage (Kacheln, Schwelle, ein Satz je
-   Region). Die Aufnahme bleibt die einzige Aufgabe von chen; dass das Fenster
+   Region). Die Aufnahme bleibt die einzige Aufgabe von tes; dass das Fenster
    ruhig und richtig gezoomt ist, stellt der Aufrufer her.
-   Gebaut (nachgesehen 13.11.2026): chen shot kennt --diff, --crop und
+   Gebaut (nachgesehen 13.11.2026): tes shot kennt --diff, --crop und
    Rueckgabewerte 0 gleich, 1 anders, 2 nicht vergleichbar, 3 Aufnahme
    gescheitert.
 2. Formatwerte je Absatz als eigener Bericht: Absatzliste mit Schrift, Groesse,
    Fett, Kursiv, Ausrichtung, Einzug und, wenn Word es hergibt, dem Namen der
    Formatvorlage. Das ist die eigentliche Antwort fuer den Umbau auf Vorlagen.
-   Teilweise gebaut (13.11.2026): chen attrs liest Ausrichtung und Einzuege
-   (chen-1v2), aber fuer die Zeile am Cursor oder die Auswahl, nicht als Liste
+   Teilweise gebaut (13.11.2026): tes attrs liest Ausrichtung und Einzuege
+   (tes-1v2), aber fuer die Zeile am Cursor oder die Auswahl, nicht als Liste
    ueber alle Absaetze. Der Bericht ueber alle Absaetze steht noch aus.
 3. Seitenweiser Durchgang als Ablauf, nicht als Werkzeug: Seite oben, Aufnahme,
    eine Seite weiter, Aufnahme - immer mit fester Scrollposition.
@@ -721,10 +721,10 @@ Folgerungen fuer den Bau
   Fenster (Zoom "Ganze Seite") oder seitenweise mit fester Scrollposition.
 - Der Vergleich bleibt Pruefung. Er oeffnet nichts, klickt nichts, tippt nichts.
 
-## attrs an markierter Auswahl (gemessen 11.11.2026, chen-ln0)
+## attrs an markierter Auswahl (gemessen 11.11.2026, tes-ln0)
 
 Word-Dokument mit drei Absaetzen, der mittlere gemischt (fett, kursiv, beides),
-Text von Hand markiert, chen32.exe --attrs "attrs-word":
+Text von Hand markiert, tes32.exe --attrs "attrs-word":
   text: "ist fettund kursivgemischt, dazu beideshintereinander."
   font: Calibri, size 14.0 pt, weight mixed, italic mixed, underline none
 Die gemischte Auswahl wird also richtig als "mixed" gemeldet, nicht als eine
@@ -735,12 +735,12 @@ Dabei zwei Fehler gefunden, beide behoben bzw. notiert:
   empty"). Jetzt gewinnt der groesste Text, also der Dokumentkoerper (behoben).
 - Der gelesene Text schien Leerzeichen an den Formatgrenzen zu verlieren
   ("fettund"). Nachgeprueft mit einer zweiten Datei und im Bild: der Fehler lag
-  in der Probedatei, nicht in chen. In RTF schluckt das Leerzeichen nach einem
+  in der Probedatei, nicht in tes. In RTF schluckt das Leerzeichen nach einem
   Steuerwort als Trenner; fuer ein echtes Leerzeichen braucht es zwei
-  ("\\b0  und"). Mit der richtigen Datei liest chen "fett und kursiv gemischt",
+  ("\\b0  und"). Mit der richtigen Datei liest tes "fett und kursiv gemischt",
   also vollstaendig. Die Tippkontrolle ist damit nicht betroffen.
 
-## Zwei Aufnahmen vergleichen (Diskussion, 10.11.2026, Ticket chen-tpt)
+## Zwei Aufnahmen vergleichen (Diskussion, 10.11.2026, Ticket tes-tpt)
 
 Entschieden am 10.11.2026 (Auftrag: "nimm deine Empfehlungen") - die Vorschlaege
 unter 1 bis 7 gelten damit als beschlossen: Text zuerst, dann Kacheln, Pixel nur
@@ -757,7 +757,7 @@ entschieden hat. Offene Punkte tragen das Wort "unsicher".
 
 1) Was gilt als Unterschied?
    Vorschlag: drei Stufen, in dieser Reihenfolge geprüft.
-   - Text: chen liest den Text über TextPattern (Word, Excel, WinForms) und
+   - Text: tes liest den Text über TextPattern (Word, Excel, WinForms) und
      vergleicht ihn. Das ist der belastbarste Vergleich und braucht kein Bild.
    - Fläche: nur wenn Text fehlt oder das Aussehen zählt (Layout, Grafik), wird
      das Bild in Kacheln geteilt und je Kachel die Farbe verglichen.
@@ -769,7 +769,7 @@ entschieden hat. Offene Punkte tragen das Wort "unsicher".
 2) Wieviel Toleranz?
    Vorschlag: je Kachel ein Schwellwert für die mittlere Farbabweichung
    (Startwert 8 von 255, unsicher), Kacheln mit weniger als 1 % abweichenden
-   Pixeln fallen weg. Ausgeblendet werden dürfen nur Flächen, die chen selbst
+   Pixeln fallen weg. Ausgeblendet werden dürfen nur Flächen, die tes selbst
    als unruhig kennt: Cursor, blinkende Einfügemarke, Auswahlhervorhebung.
    Unsicher: ob Schriftglättung bei anderer Bildschirmskalierung schon unter
    dieser Schwelle bleibt.
@@ -788,7 +788,7 @@ entschieden hat. Offene Punkte tragen das Wort "unsicher".
    vergleichbar: Fenster 1295x767 gegen 1600x900"), und der Vergleich wird
    nicht durchgeführt. Eine stille Normalisierung würde Unterschiede erfinden
    oder verstecken.
-   Unsicher: wie chen den Zoom zuverlässig liest; bei Word und Excel gibt es
+   Unsicher: wie tes den Zoom zuverlässig liest; bei Word und Excel gibt es
    dafür Wege, bei WinForms nicht.
 
 5) Ausgabe: Prozentsatz, Bild mit Markierungen, oder Sätze je Region?
@@ -852,7 +852,7 @@ MessageBox mit zwei Knöpfen: Text, Knöpfe, Vorgabe erkannt, dann per --press
 Abbrechen geschlossen, Fokus blieb.
 
 Befehl
-  chen32.exe --report [--json]
+  tes32.exe --report [--json]
 
 Inhalt je Dialog
   Titel, Prozess mit Pfad, Fensterklasse
@@ -868,7 +868,7 @@ Lesereihenfolge folgt jetzt der Lage auf dem Schirm statt dem Baum.
 Umgesetzt am 10.11.2026: --report --press NUMER|NAME liest die Dialoge und
 drückt in einem Aufruf. Gewählt wird entweder der Dialog über seine Nummer
 (dann sein Vorgabeknopf) oder der Knopf über seinen Namen; bei mehrdeutigem
-Namen verweigert chen mit Liste. Der Druck läuft durch modePress, also mit
+Namen verweigert tes mit Liste. Der Druck läuft durch modePress, also mit
 derselben Stufe, demselben Hintergrundpfad, derselben Kontrolle und derselben
 act-Zeile wie ein einzelnes --press. Belegt: WinForms-Dialog (OK und
 Schließen, Fenster weg), Word-Dialog (Fenster weg), Excel-Dialog (mit --yes
@@ -883,16 +883,16 @@ Offen
   IDL geprueft; 30099 ist die Auswahl-Eigenschaft der alten Schicht - daher kam
   die alte Fehlvermutung). Der MSAA-Zustand (0x100) wird von Word nicht gesetzt,
   gemessen an Druck- und OneDrive-Dialog. DM_GETDEFID funktioniert nur bei
-  echten #32770-Dialogen. Gebaut 13.11.2026 (chen-5xi, 1b48754): erst
+  echten #32770-Dialogen. Gebaut 13.11.2026 (tes-5xi, 1b48754): erst
   DM_GETDEFID, dann der Zustand, zuletzt der Name, und der Bericht schreibt die
   Herkunft dazu ([default by dialog id] / [default by state] / [default by
   name]). Gemessen an einer MessageBox Ja/Nein mit Vorgabeknopf 2: 'Nein
   [default by dialog id]' - die Namenstabelle haette Ja gesagt. Fuer
   bosa_sdm_* bleibt der Name.
   Lesereihenfolge statt Baumreihenfolge
-  eingebettete Office-Dialoge im Bericht: gemessen am 13.11.2026 (chen-7jq) -
+  eingebettete Office-Dialoge im Bericht: gemessen am 13.11.2026 (tes-7jq) -
   Word zeigt NUIDialog und bosa_sdm_msword eingebettet, der Bericht liest Texte,
-  Knoepfe und Felder. Seit 13.11.2026 findet act sie auch (chen-gn3): passt der
+  Knoepfe und Felder. Seit 13.11.2026 findet act sie auch (tes-gn3): passt der
   Fenstertitel nicht, wird der eingebettete Dialog gesucht und sein Titel gegen
   den Filter geprueft; der Pfad nennt dann den Dialog vor dem Programmfenster.
   Gemessen am Druckdialog: vorher notfound, nachher gefunden und gedrueckt.
@@ -923,13 +923,13 @@ Stand: gebaut am 09.11.2026 als --attrs [--pick N | TITEL]. Ohne Auswahl gilt
 die Zeile am Cursor (ExpandToEnclosingUnit), nicht das ganze Dokument. Geprüft
 an einem Word-Dokument: Schrift, Größe, Gewicht, kursiv, Unterstreichung.
 Abschnitts-Attribute wie Einzüge und Ausrichtung sind seit 13.11.2026 dabei
-(chen-1v2): 40009 Ausrichtung (left, centered, right, justified), 40010 bis
+(tes-1v2): 40009 Ausrichtung (left, centered, right, justified), 40010 bis
 40012 Einzüge in Punkten. Gemessen an einem Word-Dokument mit zentriertem
 Absatz und 36 pt Erstzeileneinzug: 'alignment: centered', 'indentFirstLine:
-36.0 pt'. Markierter Text als Ganzes ist gemessen (chen-ln0, 7a26319).
+36.0 pt'. Markierter Text als Ganzes ist gemessen (tes-ln0, 7a26319).
 
 Befehl
-  chen32.exe --attrs [--pick N | TITEL]
+  tes32.exe --attrs [--pick N | TITEL]
 
 Umsetzung wie bei NVDA: alle benötigten Attribut-IDs vorher sammeln und in
 einem Aufruf holen (GetAttributeValues), nicht einzeln fragen. Attribute:
@@ -955,7 +955,7 @@ Erledigt am 09.11.2026
   bleibt. Getestet an der Testkopie: ein Blatt, benutzter Bereich A1:AMJ1373.
 
 Erledigt am 09.11.2026: der Abgleich als scripts/compare-sheet.sh BEREICH [DATEI].
-chen liefert --excel --range --json, ebenezer liest dieselben Adressen über ein
+tes liefert --excel --range --json, ebenezer liest dieselben Adressen über ein
 Makro, verglichen werden die Anzeigetexte je Zelle. Belegt in beide
 Richtungen: unverändert "stimmen überein", nach einer Änderung an der Datei
 "A1 Schirm: Eiji, A, N / Datei: Geaendert um 20 Uhr".
@@ -971,12 +971,12 @@ aber die Tasten landen beim Terminal, das den Vordergrund zurückholt. Sicher
 ist der Weg über das laufende Excel-Objekt (GetActiveObject, Workbook.Save)
 mit vorheriger Prüfung des Mappennamens.
 
-Erledigt am 09.11.2026: Füll- und Schriftfarbe liest chen jetzt mit
+Erledigt am 09.11.2026: Füll- und Schriftfarbe liest tes jetzt mit
 (--excel --range zeigt "fill #BFBFBF font #000000"). Falle: Excel
 liefert die Farbe je nach Zelle als Double (VT_R8), nicht als Ganzzahl.
 
 Probe Zeilenkopie: Zeile 1 (A1 bis D1 mit Text, graue Füllung) mit ebenezer
-ans Tabellenende kopiert, in Excel geöffnet, mit chen beide Zeilen gelesen.
+ans Tabellenende kopiert, in Excel geöffnet, mit tes beide Zeilen gelesen.
 Ergebnis: Text und Zahlenformat stimmen überein, die graue Füllung fehlt in
 der Kopie. ebenezer bestätigt es an der Datei selbst: A1 "fill light blue",
 A1374 nur "align H=left".
@@ -986,15 +986,15 @@ für Zelle (yank/paste je Adresse) trägt Text und Zahlenformat, aber nicht die
 Füllfarbe.
 
 Erledigt am 09.11.2026: --excel --workbook NAME aktiviert eine genannte Mappe.
-Ohne das las chen bei mehreren offenen Dateien immer die zuletzt aktive
+Ohne das las tes bei mehreren offenen Dateien immer die zuletzt aktive
 (beobachtet: zwei Testdateien offen, gelesen wurde die aeltere).
 
 Erledigt: scripts/compare-sheet.sh prueft jetzt auch Zahlenformat, Fuellfarbe,
-Schriftfarbe und fett; dafuer liefert chen neben der Anzeige den Rohwert.
+Schriftfarbe und fett; dafuer liefert tes neben der Anzeige den Rohwert.
 Neu: scripts/compare-ranges.sh BEREICH1 BEREICH2 vergleicht Original gegen
 eingefuegte Zeile in derselben Mappe.
 
-Fund beim Zeilenvergleich: chen sieht auf H1 die graue Fuellung, ebenezer
+Fund beim Zeilenvergleich: tes sieht auf H1 die graue Fuellung, ebenezer
 nicht. Ursache ist kein Lesefehler, sondern das Zeilenformat: in der Datei
 steht die Fuellung am Zeilenkopf (<row r="1" s="3" customFormat="1">), nicht
 an H1. Ticket ebenezer-9dj.
@@ -1019,7 +1019,7 @@ Grenze, keine Aufgabe: --find findet keine Zellinhalte, weil Excel Zellen
 nicht als benannte Elemente in den Baum legt. Fuer Zellen gilt --excel.
 
 Belegt: der Fall "in Excel getippt, nicht gespeichert" ist geprüft. Martin
-schrieb "hier eintest" in H1160, chen meldete saved=no, der Abgleich zeigte
+schrieb "hier eintest" in H1160, tes meldete saved=no, der Abgleich zeigte
 "H1160 Schirm: hier eintest / Datei: (leer)". Dabei fiel ein Fehler auf:
 selbst gerechnete Adressen stimmten nicht, wenn der Bereich nicht bei A1
 beginnt (H1160 wurde als A1 gemeldet). Adressen kommen jetzt von Excel.
@@ -1027,14 +1027,14 @@ beginnt (H1160 wurde als A1 gemeldet). Adressen kommen jetzt von Excel.
 Testfälle
   1. Zelle mit Sonderformat (Datum, Währung, Prozent)
   2. fette Kopfzeile gegen normale Zeile
-  3. Änderung eintragen, nicht speichern, chen liest den neuen Stand und
+  3. Änderung eintragen, nicht speichern, tes liest den neuen Stand und
      ebenezer liest den alten - die Abweichung muss sichtbar werden
 
 ## Stufe 5 - Makros mit goja
 
 Stand 09.11.2026: die Engine steht und laeuft.
 
-  chen32.exe --macro skript.js
+  tes32.exe --macro skript.js
 
 Verben (bewusst nur Lesen und Dialoge, kein Schreiben):
   log(text)                     Ausgabe
@@ -1103,11 +1103,11 @@ Gewinn. Stand bis heute: main.go parst os.Args von Hand, 22 case-Zweige ab
 Zeile 378 in einer Datei mit 923 Zeilen, keine Unterbefehle, Hilfe als
 handgeschriebener Text.
 
-Zuschnitt (Ticket chen-adr, nachgeschaerft 12.11.2026): volle Umstellung in
+Zuschnitt (Ticket tes-adr, nachgeschaerft 12.11.2026): volle Umstellung in
 einem Zug, kein Kompatibilitaetspfad.
 
 Martin am 12.11.2026: "du kannst den ganzen dont-break-things-Gedanken aus dem
-Ticket werfen, wir sind hier derzeit die einzigen Consumer von chen, und wir
+Ticket werfen, wir sind hier derzeit die einzigen Consumer von tes, und wir
 kontrollieren alle Aufrufe". Also keine verborgenen Aliase, keine zwei
 Syntaxen nebeneinander. Die alten Schalter verschwinden.
 
@@ -1123,7 +1123,7 @@ find, report, press, toggle, select, expand, collapse, default, close, check,
 patterns, type, send-text, excel, word, attrs, formats, dump-attributes, shot,
 macro, macro-from-log, gui, version.
 
-Bleibt im selben Verzeichnis als package main statt eines cmd/-Pakets: chen hat
+Bleibt im selben Verzeichnis als package main statt eines cmd/-Pakets: tes hat
 20 Dateien im Wurzelverzeichnis, ein cmd/-Paket wuerde alle nach internal/
 zwingen, ohne Gewinn fuer ein Einzelbinary. Die Form folgt dem Vorbild, der Ort
 nicht.
@@ -1134,18 +1134,18 @@ Stand 12.11.2026, gebaut und geprobt:
   root.go (Befehlshaum, gemeinsame Schalter, UIA-Aufbau) und cmd_*.go je
   Befehl; main.go von 923 auf rund 200 Zeilen geschrumpft und enthaelt nur
   noch die geteilten Helfer. Alle 30 Unterbefehle sind angelegt, gui meldet
-  ehrlich "not built yet" (Ticket chen-dzx).
+  ehrlich "not built yet" (Ticket tes-dzx).
   Geprobt auf der Windows-Seite: version, --help, windows, focused, report,
   read, text, notifications, find, excel (ohne offenes Excel), unbekannter
   Befehl (Vorschlag "Did you mean read?"), gui (Fehlermeldung, Rueckgabe 1).
   Nicht geprobt: press und die anderen Aktionen an einem echten Dialog - der
   einzige offene Dialog war Martins Outlook-Erinnerung, die niemand druecken
   darf. Die Aktionspfade sind unveraendert, nur der Aufruf ist neu.
-  Der alte Einstieg "chen TITEL" ist keine Kurzform; cobra lehnt ein unbekanntes
-  erstes Wort ab, und das bleibt so (gemessen 15.11.2026, chen-rbz).
+  Der alte Einstieg "tes TITEL" ist keine Kurzform; cobra lehnt ein unbekanntes
+  erstes Wort ab, und das bleibt so (gemessen 15.11.2026, tes-rbz).
 
 Preis, der bewusst gezahlt wird: rund ein Megabyte mehr Binary durch cobra und
-pflag. Bei chen zaehlt Startzeit, nicht Groesse.
+pflag. Bei tes zaehlt Startzeit, nicht Groesse.
 
 ## WSL-Pfad gegen lokale Kopie (gemessen 12.11.2026)
 
@@ -1163,20 +1163,20 @@ Dialoge) dauert 160 bis 250 ms.
 
 Der Bericht war am Vormittag 2,4 bis 3,2 s lang - nicht wegen des Pfads,
 sondern weil Dialoge offen waren (Outlook-Erinnerung). Ohne Dialoge: 450 ms.
-Merke: die Report-Zeit misst die offenen Dialoge, nicht chen.
+Merke: die Report-Zeit misst die offenen Dialoge, nicht tes.
 
 Skripte: scripts/windows-probes/compare-paths.ps1 (Start und Baum) und
 compare-report.ps1 (Bericht, streng abwechselnd). Beide legen die Kopie in
 %TEMP% und loeschen sie wieder; es bleibt nichts auf C: liegen.
 
-## latency: Antwortzeit des Baums ueber Zeit (Ticket chen-q9f)
+## latency: Antwortzeit des Baums ueber Zeit (Ticket tes-q9f)
 
 Anlass: NVDA und Eingabe wirken am 12.11.2026 traege. Messung zeigte keinen
 CPU- und keinen Disk-Engpass, aber Outlooks UIA-Anbieter antwortete in 934 bis
 1500 ms (6 von 8 Laeufen ueber einer Sekunde), der Dialogbericht brauchte
 3,2 s, und die Fensterliste hatte einen Ausreisser von 3964 ms.
 
-Bauform siehe Ticket: `chen latency [--in FENSTER|--pick N] --interval 5
+Bauform siehe Ticket: `tes latency [--in FENSTER|--pick N] --interval 5
 --minutes 30 --out latency.jsonl`, ein Prozess, JSONL je Runde, keine
 Live-Ausgabe, am Ende eine Zeile mit p50/p95/max. Dazu ein Auswertungsskript,
 das zwei Laeufe vergleicht - damit laesst sich ein Neustart belegen statt
@@ -1185,7 +1185,7 @@ behaupten.
 ## Groesse und Startzeit (gemessen 12.11.2026)
 
 Gemessen auf der Windows-Seite ueber den UNC-Pfad, also mit der Ladezeit der
-Datei ueber \\wsl.localhost - das ist der Weg, auf dem chen wirklich startet
+Datei ueber \\wsl.localhost - das ist der Weg, auf dem tes wirklich startet
 (eine Kopie unter /mnt/c gibt es nicht, Martins Regel).
 
   ungestrippt  15.966.720 B = 15,23 MiB   version: Median 735 ms, min 549 ms
@@ -1207,7 +1207,7 @@ wenn beim Bauen ein Fehler zu suchen ist, bleibt der ungestrippte Build.
 Entschieden 12.11.2026: Strippen ist der Standard-Build. Begruendung von
 Martin: "wenn wir runtime debug brauchen, koennen wir immer noch go run etc
 verwenden". Also steht in README und Skill jetzt
-`go build -ldflags "-s -w" -o chen32.exe .`; der ungestrippte Bau bleibt die
+`go build -ldflags "-s -w" -o tes32.exe .`; der ungestrippte Bau bleibt die
 Ausnahme fuer eine Fehlersuche.
 
 Skript fuer die Messung: scripts/windows-probes/measure-start.ps1 PFAD LAEUFE
@@ -1216,8 +1216,8 @@ Windows die Skriptdatei).
 
 ## Proben-GUI aus goja (entschieden 12.11.2026)
 
-Martin, 12.11.2026: die goja-GUI ist ein eigener chen-Aufruf, nicht Teil des
-UIA-Laufs. chen ist klein genug fuer mehrere Aufrufe, jeder ein eigenes Exe.
+Martin, 12.11.2026: die goja-GUI ist ein eigener tes-Aufruf, nicht Teil des
+UIA-Laufs. tes ist klein genug fuer mehrere Aufrufe, jeder ein eigenes Exe.
 Damit bleiben Leser und Erzeuger getrennt.
 
 goja liegt schon im Haus (makro.go, macrogen.go, Version 06.08.2026). Die
@@ -1225,7 +1225,7 @@ Makro-Regeln gelten auch hier: kein Dateisystem in der Sandbox, keine Shell,
 LockOSThread, Zeitlimit je Schritt.
 
 Form: Fenster aus Primitives, nicht aus statischem Go. Umgesetzt am 12.11.2026
-als `chen gui DATEI.js` (cmd_gui.go, gui_script.go, gui_build.go).
+als `tes gui DATEI.js` (cmd_gui.go, gui_script.go, gui_build.go).
 
 Die Win32-Seite bleibt in Go, aber nicht handgeschrieben: sie steht auf
 github.com/lxn/walk (PoC in tools/go/walkpoc, Notiz docs/walk-poc-2026-11-12.md,
@@ -1257,7 +1257,7 @@ im Ergebnis (valueMap ueber getters), ein Skript kann also lesen, was in den
 Feldern stand. Offen bleibt nur, dass Rueckrufe selbst keine Werte uebergeben
 bekommen.
 Menueleiste, Werkzeugleiste und NotifyIcon werden angebunden (entschieden
-13.11.2026, Tickets chen-2vo und chen-lo5); WebView2 ausdruecklich nicht.
+13.11.2026, Tickets tes-2vo und tes-lo5); WebView2 ausdruecklich nicht.
 
 Grenzen: Nachrichtenschleife und UIA-Lauf nie im selben Prozess. Eine Probe im
 Vordergrund blockiert die Shell, also aus einem getrennten Aufruf starten.
@@ -1265,9 +1265,9 @@ Vordergrund blockiert die Shell, also aus einem getrennten Aufruf starten.
 Richtung (Martin, 13.11.2026): die GUI-Features sind von "wir stellen Win32-
 Elemente zum Testen dar" zu "verwendbare GUI" gewandert. Das Fenster ist das
 Ziel, nicht die Probe: es soll sich wie ein Programm verhalten, also Werte
-zurueckgeben, im Takt arbeiten und auf Ereignisse reagieren (Ticket chen-3lf, gebaut am 13.11.2026).
+zurueckgeben, im Takt arbeiten und auf Ereignisse reagieren (Ticket tes-3lf, gebaut am 13.11.2026).
 
-Takt und Ereignisse (gebaut 13.11.2026, chen-3lf, f72ab41): tick(ms, fn) ruft
+Takt und Ereignisse (gebaut 13.11.2026, tes-3lf, f72ab41): tick(ms, fn) ruft
 eine Skriptfunktion im Fenster-Thread, stopTick() beendet sie, Ueberlappung wird
 uebersprungen statt gestapelt; onEvent(fn) liefert die verdichteten
 Beobachterereignisse als {time, kind, window, detail} ins Skript; close() geht
@@ -1288,25 +1288,25 @@ Zusatz innerhalb 300 ms). Taktueberspringe und verworfene Ereignisse stehen als
 skippedTicks und droppedEvents im Ergebnis, nie nur im Log. Grenze: waehrend
 ein Takt laeuft, ist der Fenster-Thread und damit das Fenster blockiert.
 
-Menue, Werkzeugleiste, Statusbarbereiche, Tray (gebaut 13.11.2026, chen-2vo und
-chen-lo5, 4210246): window({menu: [...], toolbar: [...], statusBar: [{text,
+Menue, Werkzeugleiste, Statusbarbereiche, Tray (gebaut 13.11.2026, tes-2vo und
+tes-lo5, 4210246): window({menu: [...], toolbar: [...], statusBar: [{text,
 width, tooltip, onClick}], tray: {tooltip, onClick}}). Menuepunkte tragen Text,
 Kuerzel (Ctrl/Shift/Alt plus Buchstabe, Ziffer, F1-F24, Enter, Escape, Space,
 Tab, Delete, Pfeile), Haken, Untermenues, Trenner, deaktiviert und einen
 Rueckruf; unbekannte Kuerzel werden gemeldet, nicht geraten. Im UIA-Baum
 nachgewiesen: MenuBar mit Datei und Hilfe, ToolBar mit zwei Knoepfen und
 Trenner, StatusBar mit drei Bereichen. Nicht gemessen: das Ausloesen eines
-Punktes - chen act verweigert einen Druck im Hintergrund (consequential action)
+Punktes - tes act verweigert einen Druck im Hintergrund (consequential action)
 und nach vorn holen war ausgeschlossen. Das Tray-Symbol wird gezeichnet, weil
 das Shell-Symbol ueber NewIconFromSysDLL scheiterte; sichtbar geprueft ist es
 nicht, es sitzt im Ausblende-Bereich.
 
-Auftraege an act tragen nur bekannte Schluessel (chen-ykb, 13.11.2026): num,
+Auftraege an act tragen nur bekannte Schluessel (tes-ykb, 13.11.2026): num,
 action, element, window, value, yes, depth. Ein unbekannter Schluessel - etwa
 ein gemeinter Trockenlauf - wird abgelehnt und der Auftrag nicht ausgefuehrt,
 auf der Kommandozeile wie im GUI-Skript.
 
-Aufruf (entschieden 12.11.2026): `chen gui DATEI.js`. Kein zweites Exe, kein
+Aufruf (entschieden 12.11.2026): `tes gui DATEI.js`. Kein zweites Exe, kein
 eigener Unterbefehl-Name mit anderem Muster - gui ist ein Unterbefehl wie die
 anderen und wird vor dem UIA-Aufbau bedient, weil er keinen Baum braucht.
 
@@ -1319,11 +1319,11 @@ anderen und wird vor dem UIA-Aufbau bedient, weil er keinen Baum braucht.
 
 ## GUI im Vordergrund, Fremdprogramm im Hintergrund steuern (Plan, 12.11.2026)
 
-Der echte Anwendungsfall: die chen-GUI bleibt vorn und bedient Word/Excel
+Der echte Anwendungsfall: die tes-GUI bleibt vorn und bedient Word/Excel
 dahinter, ohne sie hochzuziehen. Drei Haende dafuer - UIA-Muster ohne Fokus,
 Legacy-Schicht als Rueckfall, COM fuer Inhalte (Word-Text, Excel-Zellen).
 Tastatur ist ausgeschlossen, weil sie Vordergrund verlangt. Browser sind der
-leichte Fall: chen spricht mit einem selbst gestarteten Chromium schon ueber
+leichte Fall: tes spricht mit einem selbst gestarteten Chromium schon ueber
 CDP (cmd_browser.go), das braucht keinen Fokus; Firefox bleibt vorerst
 Lesekanal, und Chromes eigenes Profil ist seit Chrome 136 fuer den Debug-Port
 gesperrt. Zuerst eine

@@ -1,4 +1,4 @@
-chen: zwei Entscheidungen, Stand 15.11.2026
+tes: zwei Entscheidungen, Stand 15.11.2026
 Kontext zum Lesen, keine Empfehlung. Beides steht im Umsetzungsplan als offene Frage.
 
 ENTSCHEIDUNG 1: Was bedeutet -d (--max-depth)
@@ -34,9 +34,9 @@ Der Vorschlag im Plan ist a.
 ENTSCHEIDUNG 2: Baum, Text und Bericht, drei Befehle oder einer
 
 Was heute gilt
-- chen read: Baum Zeile für Zeile, mit Tiefe, Zeitgrenze, optional Koordinaten und Lesereihenfolge.
-- chen text: Text über das TextPattern, der Weg für Terminals und Rich-Edit-Felder.
-- chen report: offene Dialoge mit Texten, Feldern, Knöpfen und Standardknopf, kann --json und --press.
+- tes read: Baum Zeile für Zeile, mit Tiefe, Zeitgrenze, optional Koordinaten und Lesereihenfolge.
+- tes text: Text über das TextPattern, der Weg für Terminals und Rich-Edit-Felder.
+- tes report: offene Dialoge mit Texten, Feldern, Knöpfen und Standardknopf, kann --json und --press.
 - Alle drei nehmen das Fenster per Titelteil oder --pick, dazu -d und -s. Die ersten Schritte sind gleich.
 
 Was gemeinsam ist
@@ -47,7 +47,7 @@ Was zur Wahl steht
 a) Drei Befehle bleiben.
    Vorteil: jede Frage hat ihren Namen, Skripte und Makros bleiben stabil, --json bleibt beim Bericht.
    Nachteil: drei Stellen mit denselben ersten Schritten, dreimal -d und -s erklärt.
-b) Ein Befehl mit Auswahl, etwa chen show --tree, --text, --dialogs.
+b) Ein Befehl mit Auswahl, etwa tes show --tree, --text, --dialogs.
    Vorteil: eine Stelle für Fenster und Grenzen, gleichbleibende Schalter, ein Ort für --json.
    Nachteil: die Aufrufschnittstelle ändert sich, Makros, Notizen und der Agent nutzen heute die drei Namen.
 c) Ein Befehl, der ohne Auswahl alles drei liefert.

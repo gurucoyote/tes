@@ -1,15 +1,15 @@
-# Umsetzungsplan: die Lehren aus agent-desktop in chen
+# Umsetzungsplan: die Lehren aus agent-desktop in tes
 
 Stand: 13. November 2026. Bezug: docs/agent-desktop-lehren-2026-11-13.md.
 Umsetzung: 15. November 2026 alle acht Phasen gebaut, zwei Nachträge dazu
-(chen-n75, chen-rbz). Die Zuordnung Plan zu Ticket steht im Abschnitt Tickets.
+(tes-n75, tes-rbz). Die Zuordnung Plan zu Ticket steht im Abschnitt Tickets.
 
 Dieser Plan setzt nur die Lehren um. Er berührt weder das Remote-Protokoll noch
 den Screenreader-Gedanken. Beides steht in eigenen Memos.
 
 ## Die Freiheit, die den Plan trägt
 
-chen ist ein Prototyp im Sinne der Nutzung. Es hängt keine Anwender-Abhängigkeit
+tes ist ein Prototyp im Sinne der Nutzung. Es hängt keine Anwender-Abhängigkeit
 daran, kein Workflow, kein zweites Werkzeug, keine Fassung, die jemand
 mitgeschrieben hat. Das ist ein Vorteil, und dieser Plan nutzt ihn.
 
@@ -18,7 +18,7 @@ Was daraus folgt:
 - Rückgabewerte dürfen sich ändern. 0 ok, 1 Fehler, 2 Argumente, 3 verweigert
   sind gewachsen, nicht entworfen.
 - Ausgabeformate dürfen sich ändern, auch das JSON. Es gibt keine Leser außer
-  chens eigenen Skripten, und die liegen im selben Verzeichnis.
+  tes eigenen Skripten, und die liegen im selben Verzeichnis.
 - Das Aufrufmodell darf sich ändern. Ein Befehl pro Vorgang ist eine Annahme,
   keine Notwendigkeit.
 - Aufräumen ist erlaubt. Vier Suchfunktionen mit vier Abbruchregeln und vier
@@ -34,7 +34,7 @@ fertigen Bibliothek der billigere Weg. Siehe docs/remote-desktop-protokoll-2026-
 
 ## Grundregeln jeder Phase
 
-- Bau: GOOS=windows GOARCH=386 go build -ldflags "-s -w" -o chen32.exe .
+- Bau: GOOS=windows GOARCH=386 go build -ldflags "-s -w" -o tes32.exe .
 - Geprüft wird mit Laufproben am echten Programm, nicht mit Unit-Tests.
 - Keine Probefenster ungefragt nach vorn holen.
 - Word und Excel nur mit Zustimmung, danach per PID beenden und prüfen, dass
@@ -97,7 +97,7 @@ Bauform:
   Die vier Aufrufer werden zu Prädikaten über diesem Lauf.
   
   Dazu ein session-struct mit cache, Zählern und Budget, statt Paketvariablen.
-  chen ist ein Prozess pro Vorgang; es braucht kein Singleton, nur eine
+  tes ist ein Prozess pro Vorgang; es braucht kein Singleton, nur eine
   Variable, die man herumreicht.
 
   So gebaut am 14.11.2026, mit einer Abweichung: das session-struct gibt es
@@ -111,7 +111,7 @@ Bauform:
   Stand der Prüfung: 14 Aufnahmen von Buttonprobe und Twins Zeile für Zeile
   gleich, dazu 29 Aufnahmen an sieben Probe-Fenstern (Auswahl, Baum, Menü,
   Vorgabe, Fokus, Twins, Haken) gegen ein aus HEAD gebautes Binary,
-  inklusive Knotenzahlen. Ticket chen-4xh.
+  inklusive Knotenzahlen. Ticket tes-4xh.
 
   Diese Phase ändert kein Verhalten. Das ist ihr einziger Zweck, und die
   Prüfung ist entsprechend streng.
@@ -154,7 +154,7 @@ Bauform:
 Verhalten, das Martin hört:
   Ein doppelter Name wird nicht mehr halb blind gedrückt, sondern verweigert,
   mit beiden Pfaden. Das nimmt ihm im Moment einen Knopfdruck weg und gibt ihm
-  dafür Verlässlichkeit. Weil nichts an chen hängt, ist das der richtige Tausch:
+  dafür Verlässlichkeit. Weil nichts an tes hängt, ist das der richtige Tausch:
   falsch drücken ist schlimmer als nachfragen.
 
 Kosten, und warum sie hier nicht bremsen:
@@ -208,7 +208,7 @@ Stand 14.11.2026: gebaut und geprüft.
   Der eindeutige Fall kostet also nichts, der doppelte wird schneller, weil die
   Suche beim zweiten Treffer aufhört.
 
-  Nebenbefund, behoben am 15.11.2026 (chen-t0x): die absoluten Zeiten waren
+  Nebenbefund, behoben am 15.11.2026 (tes-t0x): die absoluten Zeiten waren
   hoch, weil die Suche die Fenster in Indexreihenfolge abarbeitete und vor dem
   Zielfenster jedes fremde Fenster auf eingebettete Dialoge absuchte. Mit --in
   nimmt sie jetzt zuerst die Fenster, deren Titel passt, und öffnet die übrigen
@@ -252,7 +252,7 @@ Bauform:
   
   Hochstufungsregel: Scheitert eine späte Stufe, nachdem eine frühere gewirkt
   hat, ist das Ergebnis deliveredUnverified, nicht notDelivered. Genau hier
-  meldet chen heute falsch (offener Punkt P2 aus dem Hintergrund-Plan).
+  meldet tes heute falsch (offener Punkt P2 aus dem Hintergrund-Plan).
 
   Rückgabewerte, jetzt frei wählbar:
     0  ausgeführt und geprüft
@@ -260,7 +260,7 @@ Bauform:
     2  Argumente
     3  verweigert, nichts geliefert
     4  geliefert, ungeprüft
-    5  nicht gefunden (entschieden am 15.11.2026, chen-hdh: eigener Code,
+    5  nicht gefunden (entschieden am 15.11.2026, tes-hdh: eigener Code,
        damit ein Skript "nicht vorhanden" von "vorhanden, aber verweigert"
        unterscheiden kann)
   Der vierte Wert ist die Neuerung, die ohne die Freiheit nicht ginge. Er lässt
@@ -278,8 +278,8 @@ Gate:
   passwordprobe: Verweigerung vorher, unverändert.
   Die drei Fälle im JSONL gegengelesen.
 
-Gebaut am 15.11.2026 (Epic chen-j1c, Aufgaben chen-6j4, chen-141, chen-5xy,
-chen-gdu, chen-svt, Probe chen-ygb).
+Gebaut am 15.11.2026 (Epic tes-j1c, Aufgaben tes-6j4, tes-141, tes-5xy,
+tes-gdu, tes-svt, Probe tes-ygb).
 
 Abweichungen vom Entwurf, alle beim Bauen entschieden:
 
@@ -316,9 +316,9 @@ daneben weggelesen:
   passwordprobe, type mit --yes       exit 3, Verweigerungstext unveraendert
 
 Nicht in dieser Phase, eigenes Ticket: ein Name, der gar nicht gefunden wird,
-endet weiter mit 0 (chen-hdh). Das widerspricht der Tabelle oben.
+endet weiter mit 0 (tes-hdh). Das widerspricht der Tabelle oben.
 
-Nachtrag 15.11.2026 (chen-hdh): der Fall hat jetzt den eigenen Code 5.
+Nachtrag 15.11.2026 (tes-hdh): der Fall hat jetzt den eigenen Code 5.
 handleAction loggt ihn als result="not found" und endet mit 5, modeCheck
 ebenfalls (vorher 1), und der Tippweg unterscheidet ihn ueber ein NotFound-Feld
 (vorher haette er 3 gegeben). 3 bleibt der Verweigerung vorbehalten.
@@ -335,7 +335,7 @@ Bauform:
       Tiefengrenze, Geschwistergrenze) und dem Zweig, an dem es endete
     - JSON: complete, nodes, truncated, truncation_reason
     - Treffer: "nicht gefunden innerhalb des Budgets, Baum unvollständig" ist
-      etwas anderes als "nicht vorhanden". Heute sagt chen in beiden Fällen
+      etwas anderes als "nicht vorhanden". Heute sagt tes in beiden Fällen
       dasselbe, und das ist eine Lüge bei knappem Budget.
 
 Gate:
@@ -343,8 +343,8 @@ Gate:
   treeprobe mit --seconds 20: complete ja.
   find mit absichtlich kleinem Budget: "unvollständig", nicht "nicht gefunden".
 
-Gebaut am 15.11.2026 (Epic chen-3ne, Aufgaben chen-qq5, chen-aik, chen-res,
-chen-17a).
+Gebaut am 15.11.2026 (Epic tes-3ne, Aufgaben tes-qq5, tes-aik, tes-res,
+tes-17a).
 
 Abweichungen und Entscheidungen beim Bauen:
 
@@ -364,7 +364,7 @@ Abweichungen und Entscheidungen beim Bauen:
   kommt ein Objekt mit complete, truncated, truncation_reason, elements und
   dialogs. Das ist eine brechende Aenderung fuer Leser der alten Liste; sie
   muessen jetzt unter "dialogs" greifen. Grund: eine leere Liste aus einem
-  abgebrochenen Lauf sah aus wie "kein Dialog offen" (chen-res).
+  abgebrochenen Lauf sah aus wie "kein Dialog offen" (tes-res).
 
   Der Report zaehlt "elements" und nicht "nodes": er beschreibt Dialoginhalte,
   keinen Baum, deshalb waere ein Knotenzaehler dort eine andere Zahl unter
@@ -388,7 +388,7 @@ Ein echtes 1-Sekunden-Budget liess sich an den Probefenstern nicht erzeugen,
 sie sind mit 13 Knoten zu klein; gemessen wurde mit 0 Sekunden, was denselben
 Zweig nimmt.
 
-Nebenbefund, eigenes Ticket chen-5am: difference() verbindet Titel mit Komma,
+Nebenbefund, eigenes Ticket tes-5am: difference() verbindet Titel mit Komma,
 die Pruefung auf mehrere gleichzeitig verschwundene Fenster splittet aber auf
 "|" und greift deshalb nie.
 
@@ -397,7 +397,7 @@ die Pruefung auf mehrere gleichzeitig verschwundene Fenster splittet aber auf
 Ziel: Electron und Chromium verlieren nicht mehr eine Größenordnung an Tiefe.
 
 Bauform:
-  - Abstammung erkennen über die Fensterklasse des Ziels (chen liest die Klasse
+  - Abstammung erkennen über die Fensterklasse des Ziels (tes liest die Klasse
     schon, topOfClass in cmd_browser.go).
   - Zwei Tiefen: roh wie heute, logisch ohne leere Hüllen.
   - Leere Hülle: kind in {Group, Custom, Pane}, name leer, autoID leer. Nur
@@ -411,7 +411,7 @@ Gate:
   Gegenprobe Notepad und WinForms: Knotenzahl unverändert. Ohne diese
   Gegenprobe richtet die Regel Schaden an.
 
-Gebaut am 15.11.2026 (Epic chen-b9b, Aufgaben chen-y58, chen-peo, chen-q2v).
+Gebaut am 15.11.2026 (Epic tes-b9b, Aufgaben tes-y58, tes-peo, tes-q2v).
 
 Bauform, wie gebaut:
 
@@ -454,7 +454,7 @@ Nachtrag 15.11.2026: Edge ist gemessen und verhält sich wie Chrome, Seite ab
 -d 6 erreichbar, Knotenzahl sättigt, Klasse Chrome_WidgetWin_1. Einzelheiten in
 docs/edge-messung-2026-11-15.md. Zwei Grenzen bleiben: Electron ist auf diesem
 Rechner nicht installiert und weiter ungemessen, und ein Edge-Fenster, das noch
-nie im Vordergrund war, liefert den Seiteninhalt gar nicht - chen zeigt dann
+nie im Vordergrund war, liefert den Seiteninhalt gar nicht - tes zeigt dann
 eine leere Seite, ohne es zu sagen.
 
 ## Phase 6 — Leseausgänge sortieren
@@ -477,7 +477,7 @@ Gate:
   --patterns auf einem Knopf ohne Invoke: sofort endgültig, keine Wartezeit.
   legacyAction ohne Rückkehr: eigener Fall, kein Fehler.
 
-Gebaut am 15.11.2026 (Epic chen-c86, Aufgaben chen-l34, chen-p3x, chen-rjo).
+Gebaut am 15.11.2026 (Epic tes-c86, Aufgaben tes-l34, tes-p3x, tes-rjo).
 
 Bauform, wie gebaut:
 
@@ -543,7 +543,7 @@ Gate:
   Die Urteile aus Phase 3 bleiben gleich, die Ausgabe nennt zusätzlich die
   Stufe und unterscheidet "übergangen" von "versucht und gescheitert".
 
-Gebaut am 15.11.2026 (Epic chen-45u, Aufgaben chen-och, chen-4jf, chen-au8).
+Gebaut am 15.11.2026 (Epic tes-45u, Aufgaben tes-och, tes-4jf, tes-au8).
 
 Wie gebaut:
 
@@ -583,14 +583,14 @@ Ziel: Ein Budget als Wert statt drei Konstanten.
 
 Bauform: deadline und Schrittgrenze in das session-struct aus Phase 1. Durch
 den Lauf, die Suche und die Aktionsschleife gereicht. Kein context.Context;
-chen hat im UIA-Pfad keine Nebenläufigkeit, dort wäre Context nur Ballast.
+tes hat im UIA-Pfad keine Nebenläufigkeit, dort wäre Context nur Ballast.
 
 Begründung für die späte Stelle: Es bringt allein nichts Sichtbares. Es ist nur
 die Voraussetzung dafür, dass Phase 4 und 6 nicht an jeder neuen Stelle neu
 erfunden werden. Nach Phase 1 ist es billig, deshalb steht es am Ende und nicht
 am Anfang.
 
-So gebaut am 15.11.2026 (chen-ebg), mit zwei Abweichungen:
+So gebaut am 15.11.2026 (tes-ebg), mit zwei Abweichungen:
 
   Das session-struct gibt es nicht, siehe Phase 1. Das Budget braucht es auch
   nicht: es ist eine Datei budget.go mit einem Typ, der als Zeiger durch Lauf,
@@ -622,7 +622,7 @@ Zustand schon erreicht ist.
 ## Bewusst nicht in diesem Plan
 
 - Gespeicherte Bezüge über Aufrufgrenzen (@s3f:e4 mit Refmap-Datei). Wäre jetzt
-  billig, weil nichts am Aufrufmodell hängt, aber der Nutzen ist unklar: chens
+  billig, weil nichts am Aufrufmodell hängt, aber der Nutzen ist unklar: tes
   Bindung ist heute Name plus Fenster, und das trägt. Eigener Plan.
 - Architektur mit Kern und Adaptern. Siehe Remote-Memo.
 - GUI, goja, Aufzeichnung, Excel und Word über COM.
@@ -642,16 +642,16 @@ greift. Deshalb die Gegenprobe in einer nativen Anwendung als Pflichtgate.
 
 ## Offene Fragen
 
-1. Braucht chen nach dem Umbau noch getrennte Befehle für Baum, Text und
+1. Braucht tes nach dem Umbau noch getrennte Befehle für Baum, Text und
    Bericht, oder wird das ein Befehl mit Auswahl? "unsicher". Erst nach Phase 1
    entscheiden, weil dann sichtbar wird, wie viel gemeinsam ist.
-   Entschieden am 15.11.2026 (chen-rbz): ein Befehl mit Auswahl. chen read hat
-   drei Modi, --tree (Vorgabe), --text und --dialogs; chen text und chen report
+   Entschieden am 15.11.2026 (tes-rbz): ein Befehl mit Auswahl. tes read hat
+   drei Modi, --tree (Vorgabe), --text und --dialogs; tes text und tes report
    sind weg, ohne Alias, wie es die Regel verlangt. Flags, die zu einem anderen
    Modus gehören, werden mit Rückgabewert 2 abgelehnt.
 2. Ist die logische Tiefe das richtige Maß für --max-depth, oder braucht es
    zwei Schalter? Vorschlag: ein Schalter, logisch, rohe Tiefe als Sicherung.
-   Entschieden am 15.11.2026 (chen-rbz): ein Schalter, logisch. Die rohe Tiefe
+   Entschieden am 15.11.2026 (tes-rbz): ein Schalter, logisch. Die rohe Tiefe
    bleibt die interne Sicherung maxDepth plus 16 und bekommt keinen Schalter;
    seit es einen Befehl mit drei Modi gibt, wäre ein zweiter Tiefenbegriff an
    einer Stelle erklärt und damit billig, aber ein Begriff mehr, den man bei
@@ -660,8 +660,8 @@ greift. Deshalb die Gegenprobe in einer nativen Anwendung als Pflichtgate.
    anbieten, also eine Kopiervorlage statt einer Erfindung? Vorschlag: ja, aber
    erst wenn ein echter Fall es verlangt.
 
-Nebenbefund 15.11.2026, im selben Schritt erledigt: der Einstieg "chen TITEL",
-den der Plan als Kurzform für "chen read TITEL" nannte, war nie in Kraft -
+Nebenbefund 15.11.2026, im selben Schritt erledigt: der Einstieg "tes TITEL",
+den der Plan als Kurzform für "tes read TITEL" nannte, war nie in Kraft -
 cobra lehnt ein unbekanntes erstes Wort ab, bevor der Befehl läuft. Das bleibt
 so (Schutz vor einem Tippfehler, der sonst als Fenstersuche durchgeht), der tote
 Zweig in root.go ist weg, der Plan sagt jetzt die Wahrheit.
@@ -672,20 +672,20 @@ Alle Phasen sind gebaut, alle Tickets sind geschlossen. Die Wahrheit steht im bd
 nicht hier: bd list --status closed --no-daemon. Hier nur die Zuordnung, damit man
 vom Plan zum Ticket und zurück findet.
 
-  Phase 1  chen-4xh (ein Baumlauf, Zaehler statt Globals), chen-zsp (Zwillingsprobe)
-  Phase 2  chen-jyi (Praedikat mit Zaehlung, Mehrdeutigkeit verweigern)
-  Phase 3  chen-j1c (Epic), chen-6j4 (verdict.go), chen-141 (confirmAction),
-           chen-5xy (handleAction), chen-gdu (actlog), chen-svt (type)
-  Phase 4  chen-3ne (Epic), chen-qq5 (Abbruchgrund), chen-aik (find),
-           chen-res (report --json), chen-17a (Gate)
-  Phase 5  chen-b9b (Epic), chen-y58 (webhuellen.go), chen-peo (Tiefen),
-           chen-q2v (Gate Chrome gegen Notepad und WinForms)
-  Phase 6  chen-c86 (Epic), chen-l34 (readoutcome.go), chen-p3x (Einordnung),
-           chen-rjo (Gate)
-  Phase 7  chen-45u (Epic), chen-och (rungs.go), chen-4jf (handleAction),
-           chen-au8 (Gate)
-  Phase 8  chen-ebg (Zeitbudget)
-  danach   chen-n75 (Hinweis bei nicht gebauter Webseite), chen-rbz (ein Befehl
+  Phase 1  tes-4xh (ein Baumlauf, Zaehler statt Globals), tes-zsp (Zwillingsprobe)
+  Phase 2  tes-jyi (Praedikat mit Zaehlung, Mehrdeutigkeit verweigern)
+  Phase 3  tes-j1c (Epic), tes-6j4 (verdict.go), tes-141 (confirmAction),
+           tes-5xy (handleAction), tes-gdu (actlog), tes-svt (type)
+  Phase 4  tes-3ne (Epic), tes-qq5 (Abbruchgrund), tes-aik (find),
+           tes-res (report --json), tes-17a (Gate)
+  Phase 5  tes-b9b (Epic), tes-y58 (webhuellen.go), tes-peo (Tiefen),
+           tes-q2v (Gate Chrome gegen Notepad und WinForms)
+  Phase 6  tes-c86 (Epic), tes-l34 (readoutcome.go), tes-p3x (Einordnung),
+           tes-rjo (Gate)
+  Phase 7  tes-45u (Epic), tes-och (rungs.go), tes-4jf (handleAction),
+           tes-au8 (Gate)
+  Phase 8  tes-ebg (Zeitbudget)
+  danach   tes-n75 (Hinweis bei nicht gebauter Webseite), tes-rbz (ein Befehl
            mit drei Modi)
 
 Eine Abweichung vom Plan, bewusst: Phase 8 sollte das Zeitbudget in ein

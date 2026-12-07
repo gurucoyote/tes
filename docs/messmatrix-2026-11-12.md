@@ -1,21 +1,21 @@
 # Messmatrix: was zieht ein Fenster nach vorn
 
-Stand 12.11.2026, Ticket chen-hpl. Gemessen mit dem gebauten `chen32.exe` aus
+Stand 12.11.2026, Ticket tes-hpl. Gemessen mit dem gebauten `tes32.exe` aus
 diesem Verzeichnis, nicht mit einem Nachbau.
 
 ## Verfahren
 
 - Vordergrund gehalten von einem fremden Fenster (Windows Terminal,
   Handle 0x1904cc), Ziel jeweils verdeckt dahinter.
-- Vor und nach jeder Aktion den Vordergrund gelesen (`chen focused`) und das
-  Ziel gelesen (`chen read`), um die Wirkung unabhaengig von chens eigener
+- Vor und nach jeder Aktion den Vordergrund gelesen (`tes focused`) und das
+  Ziel gelesen (`tes read`), um die Wirkung unabhaengig von tes eigener
   Meldung zu pruefen.
 - Aktionen mit `--yes`, weil die Politik sie sonst verweigert.
 - Aufgeraeumt: Buttonprobe und Notepad geschlossen, kein Prozess offen.
 
 ## Ergebnis, gemessen
 
-| Anwendung | Element | Aktion | Weg | raised | Wirkung | chens Urteil | richtig? |
+| Anwendung | Element | Aktion | Weg | raised | Wirkung | tes Urteil | richtig? |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Buttonprobe (WinForms) | Testhaken | toggle | Legacy-Schicht | 0 | ja, off->on und on->off | confirmed | ja |
 | Buttonprobe | Knopf "Zaehlen" | press | Legacy-Schicht | 0 | ja, Zaehler 0->1 | not confirmed | NEIN |
@@ -42,17 +42,17 @@ geschuetzten Modus geoeffnet.
 
 | Anwendung | Element | Aktion | Weg | raised | Wirkung | Urteil | richtig? |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Chrome, chen-eigenes Profil | Start von `chen browser --toolbar` | - | - | 0 | Fenster da, Seite als Document/RootWebArea lesbar | - | ja |
-| Chrome | Knopf "Neu laden" in chens Leiste | Legacy + CDP | 0 | nicht lesbar | unverifiable | offen |
-| Chrome | Adresse tippen und "Oeffnen" | ValuePattern + CDP | 0 fuer Chrome; chens eigene Leiste kam nach vorn | ja, Fenstertitel wechselte auf "Internet Assigned Numbers Authority", gleicher Browserprozess | confirmed | ja |
+| Chrome, tes-eigenes Profil | Start von `tes browser --toolbar` | - | - | 0 | Fenster da, Seite als Document/RootWebArea lesbar | - | ja |
+| Chrome | Knopf "Neu laden" in tes Leiste | Legacy + CDP | 0 | nicht lesbar | unverifiable | offen |
+| Chrome | Adresse tippen und "Oeffnen" | ValuePattern + CDP | 0 fuer Chrome; tes eigene Leiste kam nach vorn | ja, Fenstertitel wechselte auf "Internet Assigned Numbers Authority", gleicher Browserprozess | confirmed | ja |
 | Firefox | Fenstertitel und Seite | UIA ueber MSAA-Proxy | 0 | NEIN: kein RootWebArea, kein Seiteninhalt (353 Knoten, nur Tabs, Menues, Panels) | nicht lesbar | nein |
 
 Was das fuer Browser heisst:
 
 - Der CDP-Weg ist der einzige, der ohne Vordergrund navigiert. Chrome bleibt
-  hinten, nur chens eigene Leiste kam einmal nach vorn (harmlos, aber es ist
+  hinten, nur tes eigene Leiste kam einmal nach vorn (harmlos, aber es ist
   ein Fokuswechsel, den der Waechter sehen muss).
-- Chrome liefert chen den Seitenbaum, Firefox nicht. Firefox faellt als
+- Chrome liefert tes den Seitenbaum, Firefox nicht. Firefox faellt als
   Lesequelle fuer den Plan aus, nicht nur als Steuerweg. Wer Firefox lesen
   will, braucht einen anderen Weg (Marionette/WebDriver oder das Warten auf
   Mozillas natives UIA).
@@ -77,8 +77,8 @@ Probe ging trotzdem von 0 auf 1 und von 1 auf 0. Wer sich auf das Urteil
 verlaesst, haelt eine gelungene Aktion fuer gescheitert. Repro:
 
     powershell -File scripts/windows-probes/buttonprobe.ps1   # im Hintergrund
-    ./chen32.exe press "Zählen" --in Buttonprobe --yes
-    ./chen32.exe read Buttonprobe --depth 2      # Zaehler steht auf 1
+    ./tes32.exe press "Zählen" --in Buttonprobe --yes
+    ./tes32.exe read Buttonprobe --depth 2      # Zaehler steht auf 1
 
 Das ist ein eigener Fehler, nicht Teil der Messmatrix.
 
@@ -87,10 +87,10 @@ Das ist ein eigener Fehler, nicht Teil der Messmatrix.
 Der Plan ging davon aus, dass die Politik Hintergrundaktionen generell sperrt.
 Das stimmt nicht mehr: `policy.go:33` kennt `stageBackground`, und die
 Aktionsschleife versucht im Hintergrund zuerst die Legacy-Schicht, prueft nach
-und meldet `stage=background`. `chen check` zeigt fuer ein verdecktes Ziel
+und meldet `stage=background`. `tes check` zeigt fuer ein verdecktes Ziel
 "window in front: false" und trotzdem "decision: allowed".
 
-Damit ist der Umbau in chen-b3p kleiner als geplant: es fehlt nicht die Stufe,
+Damit ist der Umbau in tes-b3p kleiner als geplant: es fehlt nicht die Stufe,
 sondern (a) die Freigabe je Muster aus dieser Tabelle, (b) ein `raised`-Vermerk
 in der act-Zeile, (c) der Fokuswaechter von 50 ms.
 
@@ -103,16 +103,16 @@ in der act-Zeile, (c) der Fokuswaechter von 50 ms.
 | click | `{"action":"click","element":"Learn more"}` | 0 | Knopf geklickt | 3-10 ms |
 | type | `{"action":"type","element":"#q","value":"hallo"}` | 0 | Feld haelt den Text | 9 ms |
 
-Der Browser laeuft mit einem festen Profil (`%TEMP%\chen-browser-profile`), weil
-der Aktor den Debug-Port nur dort findet. Nebenwirkung: nur ein chen-Browser
+Der Browser laeuft mit einem festen Profil (`%TEMP%\tes-browser-profile`), weil
+der Aktor den Debug-Port nur dort findet. Nebenwirkung: nur ein tes-Browser
 gleichzeitig. Firefox faellt aus: kein CDP, kein Seiteninhalt im Baum.
 
 ## Schreiben ueber COM (gemessen 12.11.2026, 20:58)
 
 | Anwendung | Aktion | Weg | raised | Wirkung | Urteil |
 | --- | --- | --- | --- | --- | --- |
-| Excel | `chen excel --set A1=42` | COM, Range.Value | 0 | ja, zurueckgelesen "42" | confirmed |
-| Word | `chen word --append "Text"` | COM, Range.InsertAfter | 0 | ja, Text im Dokument gefunden | confirmed |
+| Excel | `tes excel --set A1=42` | COM, Range.Value | 0 | ja, zurueckgelesen "42" | confirmed |
+| Word | `tes word --append "Text"` | COM, Range.InsertAfter | 0 | ja, Text im Dokument gefunden | confirmed |
 
 Damit ist der UIA-Weg fuer Zellen (ValuePattern, zieht hoch) ersetzt. Testdateien
 waren Kopien unter ~/.hermes/cache/scratch, ueber \\wsl.localhost geoeffnet und
@@ -122,7 +122,7 @@ ohne Speichern geschlossen.
 
 Alle Zeilen aus dem Ticket sind gemessen (Stand 12.11.2026, 20:28): WinForms,
 Notepad, Word, Excel, Chrome, Firefox. Offen bleibt nur die Dauer je Aktion;
-`chen latency` misst Baumlaeufe, nicht Aktionen, und der Aktor liefert `ms`
+`tes latency` misst Baumlaeufe, nicht Aktionen, und der Aktor liefert `ms`
 inzwischen selbst (1354 ms fuer einen Haken, 2674 ms fuer einen Knopf - die
 Zeit steckt im Fokuswaechter, der bis zu 800 ms wartet).
 
@@ -136,17 +136,17 @@ keine Geschmacksfrage, sondern gemessen:
 | Dauer je Runde ueber alle Fenster | 3-4 s | unter 1 ms |
 | Dialog aufgegangen bis Ereignis | bis 13 s | eine Runde (0,5 s) |
 | Fenster geschlossen bis Ereignis | kam nicht an | 1-2 s |
-| Ueber einen haengenden Zielprozess | blockiert (chen-blk) | unberuehrt |
+| Ueber einen haengenden Zielprozess | blockiert (tes-blk) | unberuehrt |
 
-Gemessener Lauf: `chen observe --debug --interval 500ms`, Dialog aufgegangen
-21:42:19, geschlossen per `chen press OK` (confirmed "window gone") 21:42:31,
+Gemessener Lauf: `tes observe --debug --interval 500ms`, Dialog aufgegangen
+21:42:19, geschlossen per `tes press OK` (confirmed "window gone") 21:42:31,
 verschwunden gemeldet 21:42:32.
 
-In `chen gui` erscheint dasselbe als Zeile unter dem Inhalt des Skripts,
+In `tes gui` erscheint dasselbe als Zeile unter dem Inhalt des Skripts,
 neueste zuerst, hoechstens vier Zeilen, gedrosselt (gleiches Ereignis je Fenster
 5 s einmal, hoechstens eins je 300 ms). Gemessen am Skriptfenster: "21:45:49
 dialog Pruefdialog11", nach dem Schliessen "21:46:02 vanished Pruefdialog11",
-ausgelesen mit `chen read "chen Fernbedienung"`.
+ausgelesen mit `tes read "tes Fernbedienung"`.
 
 Grenzen: nur sichtbare Fenster mit Titel werden gemeldet. Ereignisse, die
 schneller kommen als die Drosselung erlaubt, fallen weg - fuer eine Anzeige
@@ -167,7 +167,7 @@ Die beiden neuen Auftraege stehen in officeorder.go und werden wie die
 Browser-Auftraege im Aktor abgewickelt, sind also auch aus der GUI erreichbar.
 
 Grenze aus dem Lauf: ein Word, das sich nicht schliessen laesst, blieb danach
-offen - chen close meldete "not confirmed", COM Quit(0) half nicht, WINWORD
+offen - tes close meldete "not confirmed", COM Quit(0) half nicht, WINWORD
 liess sich nur mit einem harten Abbruch beenden.
 
 ## Fenstervergleich nach der Umstellung (gemessen 12.11.2026, 22:26)
@@ -175,7 +175,7 @@ liess sich nur mit einem harten Abbruch beenden.
 `windowSet` liest die Fensterliste jetzt ueber user32 (derselbe Weg wie der
 Beobachter), nicht mehr ueber den UIA-Baum. Grund: der UIA-Lauf bricht beim
 ersten Anbieter ab, der nicht antwortet, und die kurze Restliste sah dann aus
-wie "alles verschwunden" (chen-uqz). Eine leere Liste gilt jetzt als "keine
+wie "alles verschwunden" (tes-uqz). Eine leere Liste gilt jetzt als "keine
 Messung".
 
 | Probe | Urteil |
@@ -207,7 +207,7 @@ IsDialogMessage, die Aktion drueckt dann den Knopf mit dem Fokus (BM_CLICK).
 Verworfen: WH_GETMESSAGE-Hook (sah keinen einzigen Tastendruck) und das
 Beantworten von DM_GETDEFID (ohne Wirkung).
 
-Messwerkzeug dafuer: `chen focus <Titel>` holt ein Fenster wirklich nach vorn.
+Messwerkzeug dafuer: `tes focus <Titel>` holt ein Fenster wirklich nach vorn.
 Windows verweigert das Hochholen aus einem Hintergrundprozess, ohne diesen
 Umweg ist keine Tastaturmessung moeglich. Das Probefenster steht dabei wirklich
 im Vordergrund - Martin vorher ansagen.

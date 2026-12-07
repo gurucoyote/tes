@@ -3,14 +3,14 @@
 Stand: 13. November 2026. Bezug: docs/remote-desktop-protokoll-2026-11-13.md.
 
 Das ist das weitest gedachte Stück der Diskussion und ausdrücklich ein
-Gedankengang, kein Plan. Es beschreibt, was chen wäre, wenn es nicht nur ein
+Gedankengang, kein Plan. Es beschreibt, was tes wäre, wenn es nicht nur ein
 Werkzeug zum Lesen und Drücken ist, sondern die fremde Oberfläche zu Martin
 überträgt.
 
 ## Zuerst die Einordnung
 
 Was hier beschrieben wird, ist kein Screenreader über ein Netz. Es ist ein
-Anbieter für fremde Desktops: chen holt die Bedienungshilfen eines anderen
+Anbieter für fremde Desktops: tes holt die Bedienungshilfen eines anderen
 Systems herüber und macht sie hier zugänglich.
 
 Der Transport ist der kleinste Teil. Das Protokoll ist in einer Woche entworfen.
@@ -50,7 +50,7 @@ nicht in dieser Bibliothek:
   Textänderung, Eigenschaftsänderung, Kinder geändert).
 - macOS: ein Beobachter mit Benachrichtigungen für Fokus, Wert, Auswahl,
   Layout.
-- Windows: UIA-Ereignishandler, und die hat chen schon (events.go, mit
+- Windows: UIA-Ereignishandler, und die hat tes schon (events.go, mit
   Warteschlange und einem Zähler für verworfene Ereignisse).
 
 Folge für den Wirt: er braucht zwei Dinge, nicht eins. Die Bibliothek für "lies
@@ -63,12 +63,12 @@ Das ist mehr Arbeit als das Protokoll, und es ist der eigentliche Aufwand.
 
 Niemals synchron über das Netz vermitteln.
 
-Nicht: der Screenreader fragt nach dem Namen eines Elements, chen fragt im
-Container nach, chen antwortet. Das fühlt sich bei jedem Tastendruck nach
+Nicht: der Screenreader fragt nach dem Namen eines Elements, tes fragt im
+Container nach, tes antwortet. Das fühlt sich bei jedem Tastendruck nach
 Netzverzögerung an, und ein einzelner hängender D-Bus-Aufruf friert die
 Sprachausgabe ein.
 
-Sondern: chen hält ein lokales Schattenmodell des fremden Fensters, aktualisiert
+Sondern: tes hält ein lokales Schattenmodell des fremden Fensters, aktualisiert
 es aus dem Ereignisstrom und beantwortet alle Fragen aus dem Schatten. Das Netz
 trägt nur Änderungen und Aktionen.
 
@@ -85,23 +85,23 @@ bezahlt.
 
 ## Drei Produkte, die man verwechseln kann
 
-Erstens: chen spricht.
-  chen entscheidet, was gesagt wird, und schickt fertige Sätze über die Leitung
+Erstens: tes spricht.
+  tes entscheidet, was gesagt wird, und schickt fertige Sätze über die Leitung
   oder lässt sie hier sprechen. Klein, sofort nützlich. Nach meinem Wissen ist
   das der Weg, den die NVDA-Erweiterung für entfernte Sitzungen gegangen ist:
   übertragen werden Sprache und Braille, nicht der Baum. Ich habe das nicht
   nachgeprüft. Der Grund leuchtet aber ein: ein Baum ist teuer, und die
   Ausführlichkeit beim Empfänger ist eine andere.
 
-Zweitens: chen liefert den Baum, und Martin bedient den fremden Desktop mit
+Zweitens: tes liefert den Baum, und Martin bedient den fremden Desktop mit
 seinen eigenen Befehlen.
-  Dafür müsste chen sich gegenüber NVDA als Anbieter ausgeben. Das ist der
+  Dafür müsste tes sich gegenüber NVDA als Anbieter ausgeben. Das ist der
   größte Gewinn, weil zwanzig Jahre NVDA-Bedienung erhalten bleiben:
   Sprachauswahl, Ausführlichkeit, Braille, Tastenkürzel. Der Preis: die
   Schnittstelle ist COM-basiert und aus Go unfreundlich, und NVDA ruft sie
   synchron auf. Deshalb ist das Schattenmodell dort Pflicht und nicht Kür.
 
-Drittens: chen wird ein eigener Screenreader.
+Drittens: tes wird ein eigener Screenreader.
   Sprache, Unterbrechung, Fokusmodell, Tastatur, Braille, Einstellungen. Das
   sind Jahre. Der Grund, warum NVDA groß ist, ist nicht der Baum, es ist die
   Frage, was man NICHT sagt.
@@ -109,7 +109,7 @@ Drittens: chen wird ein eigener Screenreader.
 Empfehlung: eins, dann zwei. Drei nur, wenn eins und zwei nicht zufrieden
 stellen.
 
-## Was chen hier plötzlich zur Kernkompetenz macht
+## Was tes hier plötzlich zur Kernkompetenz macht
 
 Die Lesereihenfolge.
   Die Regel für den Word-Dialog - Spalten nach Überlappung, Tabelle zeilenweise,
@@ -119,7 +119,7 @@ Die Lesereihenfolge.
   dasselbe Problem wie damals bei Word, nur schlimmer.
 
 Das Urteilen, was man nicht sagt.
-  chen meldet "nicht bestätigt" statt Erfolg zu behaupten, verweigert bei
+  tes meldet "nicht bestätigt" statt Erfolg zu behaupten, verweigert bei
   Geheimfeldern, sagt "unbestätigt, weil innen nichts sichtbar wird". Das ist
   die Tugend, an der Screenreader am häufigsten scheitern: zu viel reden.
 
@@ -134,7 +134,7 @@ Das Zusammenfassen von Ereignissen.
 Sprachausgabe ist keine Warteschlange gleicher Posten. Ein Fokuswechsel
 unterbricht, eine Statusmeldung wartet.
 
-Wenn die Priorität nicht im Rahmen steht, erfindet chen später Notregeln, und
+Wenn die Priorität nicht im Rahmen steht, erfindet tes später Notregeln, und
 die kämpfen gegeneinander. Ein Feld mit drei Stufen reicht: unterbricht, spricht
 als Nächstes, spricht wenn Zeit ist.
 
@@ -155,7 +155,7 @@ Wie im Remote-Memo, hier mit anderer Folge:
 
 Kein Screenreader. Ein Spiegel.
 
-chen holt im Sekundentakt den Baum des aktiven Fensters vom Wirt, vergleicht ihn
+tes holt im Sekundentakt den Baum des aktiven Fensters vom Wirt, vergleicht ihn
 mit dem letzten Stand und sagt, was sich geändert hat: Fokus gewandert, Text
 dazugekommen, Dialog aufgegangen. Kein Ereigniskanal, kein strenges
 Schattenmodell, nur ein Vergleich.
@@ -191,7 +191,7 @@ Bis Stufe 3 dieser Idee würde ich nicht planen.
   Sitzungen Sprache und Braille überträgt statt des Baums. Nicht nachgeprüft.
 - Wie viel Verzögerung ein Schattenmodell im Sekundentakt für Sprache noch
   verträgt. Nicht gemessen.
-- Ob chens Lesereihenfolge auf einem fremden Baum ohne verlässliche Bildschirm-
+- Ob tes Lesereihenfolge auf einem fremden Baum ohne verlässliche Bildschirm-
   lage überhaupt greift. Auf einem Container ohne Bildschirm gibt es keine Lage.
   Dann müsste die Lesereihenfolge aus der Baumordnung kommen, und die ist bei
   Qt und GTK4 oft schlecht. Das ist der schwächste Punkt der ganzen Idee.

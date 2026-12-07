@@ -1,6 +1,6 @@
-# Rahmen v0 fuer chen und den Wirt
+# Rahmen v0 fuer tes und den Wirt
 
-Ziel: ein Format, das chens heutiges Aktor-JSON ersetzt und Baeume,
+Ziel: ein Format, das tes heutiges Aktor-JSON ersetzt und Baeume,
 Auftraege und Antworten ueber eine Leitung traegt. Grundlage:
 docs/remote-desktop-protokoll-2026-11-13.md:57-80, hier auf konkrete Felder
 gebracht. Noch nicht entschieden: Go-cgo oder Rust fuer den Wirt.
@@ -11,13 +11,13 @@ gebracht. Noch nicht entschieden: Go-cgo oder Rust fuer den Wirt.
   Nutzlast: ein JSON-Objekt
 
 Kein Zeilenumbruch als Trenner. Der Grund: Elementnamen enthalten Umbrueche,
-und chens heutiger Zeilenleser bricht daran (actorclient.go:61-68).
+und tes heutiger Zeilenleser bricht daran (actorclient.go:61-68).
 
 Obergrenze: 16 MiB je Rahmen. Ein groesserer Baum wird seitenweise geliefert
 (snapshot_id plus Seitennummer), nicht in einem Rahmen. Bilder gehen nie
 durch diesen Kanal (remote-desktop-protokoll:131-134).
 
-## Auftrag (chen -> Wirt)
+## Auftrag (tes -> Wirt)
 
   num        int      Korrelation, aufsteigend je Verbindung
   kind       string   attach | detach | status | snapshot | execute | find |
@@ -33,12 +33,12 @@ Regeln:
 - budget_ms ist ein Feld, kein Socket-Timeout. Ein erschoepftes Budget heisst
   "unvollstaendig"; eine geschlossene Verbindung heisst "unbekannt
   angekommen". Zwei Fehlerklassen, zwei Antworten.
-- refs sind undurchsichtige Zeichenketten, z.B. "@s8f3k2p9:e5". chen zerlegt
+- refs sind undurchsichtige Zeichenketten, z.B. "@s8f3k2p9:e5". tes zerlegt
   sie nie (Protokoll:71-73).
 - Fehler werden durchgereicht, samt disposition.retry und recovery.strategy.
-  Keine Uebersetzung in chens Verdict-Stufen (Protokoll:51-55).
+  Keine Uebersetzung in tes Verdict-Stufen (Protokoll:51-55).
 
-## Antwort (Wirt -> chen)
+## Antwort (Wirt -> tes)
 
   num        int
   ok         bool
@@ -50,17 +50,17 @@ Regeln:
              - truncation_reason string
   error      object   code, message, retry, strategy
 
-complete/truncated folgen dem Muster, das chen im Dialogbericht schon hat
+complete/truncated folgen dem Muster, das tes im Dialogbericht schon hat
 (report.go:612-622). Ein leerer Baum aus unvollstaendiger Beobachtung darf
 nicht wie "nichts da" aussehen.
 
-## Ereignis (Wirt -> chen, nach attach)
+## Ereignis (Wirt -> tes, nach attach)
 
   event      string   focus | value | selection | text | name | children |
                       window-opened | window-closed
   ref        string   betroffenes Element
   snapshot_id string  Stand, zu dem der ref gehoert
-  seq        int      steigend; chen verwirft Aelteres als ueberholt
+  seq        int      steigend; tes verwirft Aelteres als ueberholt
   priority   string   wie oben
   text       string   nur wenn der Empfaenger ihn braucht, nie der ganze Baum
 
@@ -71,7 +71,7 @@ als der gehaltene Stand wird verworfen und gezaehlt, nicht still.
 
 - Er entscheidet nicht, was gesagt wird.
 - Er uebersetzt keine Fehlercodes.
-- Er haelt keinen Schatten fuer den Client; der Schatten liegt bei chen
+- Er haelt keinen Schatten fuer den Client; der Schatten liegt bei tes
   (remote-screenreader:62-84).
 
 ## Pruefungen fuer v0

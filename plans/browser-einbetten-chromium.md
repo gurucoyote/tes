@@ -2,11 +2,11 @@
 
 Stand: 2026-11-16
 Kandidat: Chromium aus dem Windows-Playwright-Download (Rang 1 - empfohlener Erstweg)
-Ziel: Playwright-Chromium unter Windows beschaffen, in chen browser als echtes WS_CHILD-Kind eines walk.CustomWidget einbetten (ohne den bestehenden getrennten Modus --separate zu beschädigen), über CDP fokusfrei steuern und mit Martin eindeutig entscheiden, ob NVDA darin den Lesemodus erreicht.
+Ziel: Playwright-Chromium unter Windows beschaffen, in tes browser als echtes WS_CHILD-Kind eines walk.CustomWidget einbetten (ohne den bestehenden getrennten Modus --separate zu beschädigen), über CDP fokusfrei steuern und mit Martin eindeutig entscheiden, ob NVDA darin den Lesemodus erreicht.
 
 Legende der Belegstufen:
 - [A-Code]: Aus gelesener Datei im Projekt, mit Datei:Zeile.
-- [B-Messnotiz]: Aus vorhandener Messnotiz in docs/, README.md oder im Skill chen-development.
+- [B-Messnotiz]: Aus vorhandener Messnotiz in docs/, README.md oder im Skill tes-development.
 - [Win-Probe]: Nur durch einen Lauf auf Windows prüfbar; Befehl und Prüferwartung stehen beim Schritt.
 - Vermutung: Fachliche Annahme vor dem Download bzw. ohne außerprojektliche Lesefreigabe.
 
@@ -19,11 +19,11 @@ Legende der Belegstufen:
 - Erwartetes Windows-Binary-Muster nach Download über Windows-Node/Python:
   - %LOCALAPPDATA%\ms-playwright\chromium-<rev>\chrome-win\chrome.exe [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:49]
   - ODER in neueren Playwright-Revisionen:
-    %LOCALAPPDATA%\ms-playwright\chromium-<rev>\chrome-win64\chrome.exe (Vermutung; der Suchcode in chen muss beide Pfade abdecken).
+    %LOCALAPPDATA%\ms-playwright\chromium-<rev>\chrome-win64\chrome.exe (Vermutung; der Suchcode in tes muss beide Pfade abdecken).
   - Nicht verwechseln mit %LOCALAPPDATA%\ms-playwright\chromium_headless_shell-<rev>\...\headless_shell.exe (oder chrome-headless-shell.exe): Dieser zweite Ordner hat kein Desktop-Fenster (Vermutung analog zum Linux-Bestand in docs/planner-auftrag-browser-einbetten.md:33-34) und muss bei der Exe-Suche ignoriert werden.
 - 32/64-Bit-Verträglichkeit:
-  - chen32.exe wird als 32-Bit-Binary gebaut (GOARCH=386), weil Securepoint Antivirus Pro eigene 64-Bit-Go-Builds blockiert [B-Messnotiz: README.md:90-94, AGENTS.md:18].
-  - Playwright-Chromium auf Windows ist ein 64-Bit-Fremdbinary. Das Zusammenspiel 32-Bit-chen32.exe mit 64-Bit-Chromium über SetParent, SetWindowPos, GetWindowLongPtr/SetWindowLongPtr (Stilbits), UIA und TCP-Loopback-CDP ist bereits am installierten 64-Bit-Chrome und -Edge bewiesen [B-Messnotiz: cmd_browser.go:17-18, docs/edge-messung-2026-11-15.md:19-28]. Offen bleibt allein, ob Securepoint den Start der heruntergeladenen chrome.exe aus %LOCALAPPDATA%\ms-playwright zulässt [Win-Probe in Schritt 1].
+  - tes32.exe wird als 32-Bit-Binary gebaut (GOARCH=386), weil Securepoint Antivirus Pro eigene 64-Bit-Go-Builds blockiert [B-Messnotiz: README.md:90-94, AGENTS.md:18].
+  - Playwright-Chromium auf Windows ist ein 64-Bit-Fremdbinary. Das Zusammenspiel 32-Bit-tes32.exe mit 64-Bit-Chromium über SetParent, SetWindowPos, GetWindowLongPtr/SetWindowLongPtr (Stilbits), UIA und TCP-Loopback-CDP ist bereits am installierten 64-Bit-Chrome und -Edge bewiesen [B-Messnotiz: cmd_browser.go:17-18, docs/edge-messung-2026-11-15.md:19-28]. Offen bleibt allein, ob Securepoint den Start der heruntergeladenen chrome.exe aus %LOCALAPPDATA%\ms-playwright zulässt [Win-Probe in Schritt 1].
 
 
 ## 2. Unterschiede zwischen Playwright-Chromium und installiertem Chrome
@@ -36,19 +36,19 @@ Legende der Belegstufen:
 3. NVDA-Anwendungsmodul (wichtiges Detail):
    NVDA ordnet sein Anwendungsmodul (chrome) über den Prozessnamen chrome.exe und die Klasse Chrome_RenderWidgetHostHWND zu (Vermutung). Da das Playwright-Binary ebenfalls chrome.exe heißt (nicht chromium.exe und nicht headless_shell.exe), greift in NVDA dieselbe Unterstützung wie beim installierten Google Chrome - beim Umbau die Datei niemals umbenennen!
 4. Profil-Migrationsgefahr gegen installiertes Chrome:
-   Playwright lädt oft neuere Chromium-Meilensteine als das installierte Stable-Chrome. Teilen sich beide %TEMP%\chen-browser-profile (cmd_browser.go:129, browserorder.go:27 [A-Code]), migriert Playwright-Chromium die SQLite-Dateien im Profil nach oben, woraufhin ein späterer Lauf mit System-Chrome ein Fehlerfenster öffnet (Vermutung aus Chromium-Profilverhalten). Lösung: eigenes Standardprofil %TEMP%\chen-pw-chromium-profile bzw. aktive Port-Zeigerdatei (siehe Abschnitt 3).
+   Playwright lädt oft neuere Chromium-Meilensteine als das installierte Stable-Chrome. Teilen sich beide %TEMP%\tes-browser-profile (cmd_browser.go:129, browserorder.go:27 [A-Code]), migriert Playwright-Chromium die SQLite-Dateien im Profil nach oben, woraufhin ein späterer Lauf mit System-Chrome ein Fehlerfenster öffnet (Vermutung aus Chromium-Profilverhalten). Lösung: eigenes Standardprofil %TEMP%\tes-pw-chromium-profile bzw. aktive Port-Zeigerdatei (siehe Abschnitt 3).
 
 
-## 3. Einbett-Schritte, Steuerweg und Stellen im chen-Code
+## 3. Einbett-Schritte, Steuerweg und Stellen im tes-Code
 
 ### Was nachweislich bricht (aus Messungen belegt - im Code verboten)
 
 - Kein Zwischenfenster der Klasse STATIC zwischen walk.CustomWidget und Browser: verkürzt den UIA-Baum auf 18 bis 19 Knoten ohne RootWebArea [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:17-19, references/browser-einbetten.md:75-78].
 - Kein Entfernen von WS_CAPTION, WS_THICKFRAME oder WS_SYSMENU aus GWL_STYLE: Chromium verwirft das Fenster und baut es als Top-Level-Fenster neu; SetParent verliert die Bindung [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:20-21, cmd_browser.go:464-468].
 - Kein negativer Y-Versatz auf dem eingebetteten Browserfenster: Chromium korrigiert seine Geometrie selbst und verdoppelt die Höhe (1084 -> 2214 px) [B-Messnotiz: references/browser-einbetten.md:54-58, cmd_browser.go:211-214, 227-231]. Der kleine App-Titelbalken bleibt bei (0,0) sichtbar stehen.
-- Kein --overlay für Screenreader-Arbeit: GetParent bleibt 0, NVDA sieht die Seite im chen-Fensterbaum überhaupt nicht [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:22, references/browser-einbetten.md:122-130].
+- Kein --overlay für Screenreader-Arbeit: GetParent bleibt 0, NVDA sieht die Seite im tes-Fensterbaum überhaupt nicht [B-Messnotiz: docs/planner-auftrag-browser-einbetten.md:22, references/browser-einbetten.md:122-130].
 
-### Betroffene Stellen im chen-Code und nötige Änderungen
+### Betroffene Stellen im tes-Code und nötige Änderungen
 
 1. Exe-Suche für Playwright-Chromium ergänzen:
    - Stelle: cmd_browser.go:40-55, 82-97, 112-122, 663-714 [A-Code].
@@ -61,11 +61,11 @@ Legende der Belegstufen:
    - Stelle: cmd_browser.go:124-130, 156-176; browserorder.go:24-28, 54; cdp.go:47-78 [A-Code].
    - Problem:
      a) Vor browserProcess.Start() (cmd_browser.go:156) wird eine alte Datei DevToolsActivePort im Profilordner nicht gelöscht; cdpAttach (cdp.go:49-74) liest sonst sofort die Altdatei eines früheren Laufs.
-     b) browserorder.go:27 kennt nur den starren Pfad filepath.Join(os.TempDir(), "chen-browser-profile"). Nutzt Playwright-Chromium ein eigenes Profil (oder übergibt der Aufrufer --profile), findet chen act den Browser nicht mehr.
+     b) browserorder.go:27 kennt nur den starren Pfad filepath.Join(os.TempDir(), "tes-browser-profile"). Nutzt Playwright-Chromium ein eigenes Profil (oder übergibt der Aufrufer --profile), findet tes act den Browser nicht mehr.
    - Änderung:
-     - Für Playwright-Chromium Standardprofil filepath.Join(os.TempDir(), "chen-pw-chromium-profile") wählen (System-Browser behält "chen-browser-profile").
+     - Für Playwright-Chromium Standardprofil filepath.Join(os.TempDir(), "tes-pw-chromium-profile") wählen (System-Browser behält "tes-browser-profile").
      - Vor browserProcess.Start() in cmd_browser.go: os.Remove(filepath.Join(profile, "DevToolsActivePort")).
-     - Sobald cdpAttach erfolgreich war (oder beim Setzen von profile in cmd_browser.go), schreibt cmd_browser.go den aktiven Profilpfad atomar nach filepath.Join(os.TempDir(), "chen-browser-active-profile.txt") (und entfernt ihn in stopBrowser()). browserProfileDir() in browserorder.go:26-28 liest zuerst diese Datei (falls getrimmt vorhanden und Verzeichnis existiert) und fällt sonst auf filepath.Join(os.TempDir(), "chen-browser-profile") zurück. Damit funktioniert chen act sowohl mit Playwright-Chromium als auch mit --profile!
+     - Sobald cdpAttach erfolgreich war (oder beim Setzen von profile in cmd_browser.go), schreibt cmd_browser.go den aktiven Profilpfad atomar nach filepath.Join(os.TempDir(), "tes-browser-active-profile.txt") (und entfernt ihn in stopBrowser()). browserProfileDir() in browserorder.go:26-28 liest zuerst diese Datei (falls getrimmt vorhanden und Verzeichnis existiert) und fällt sonst auf filepath.Join(os.TempDir(), "tes-browser-profile") zurück. Damit funktioniert tes act sowohl mit Playwright-Chromium als auch mit --profile!
 
 3. STA-sichere Fenstersuche über Win32 statt UIA in Hintergrund-Goroutinen:
    - Stelle: cmd_browser.go:162, 170, 388-404, 486, 492, 506, 558-602 [A-Code].
@@ -77,7 +77,7 @@ Legende der Belegstufen:
 
 4. Web-Hüllen-Regel und Leer-Seiten-Hinweis für eingebettete Browser reparieren:
    - Stelle: cmd_read.go:244-245, 309, 324, 327; walker.go:69-70, 105, 119 [A-Code].
-   - Problem: Bei chen browser --embed heißt die Wurzelklasse des gelesenen Fensters Walk_MainWindow_Class (nicht Chrome_WidgetWin_1). Deshalb ist web := classIsChromium(rootNode.class) false, und chen read verliert im eingebetteten Browser die Web-Hüllen-Glättung aus Phase 5 sowie den Hinweis aus chen-n75 (pageNotExposed).
+   - Problem: Bei tes browser --embed heißt die Wurzelklasse des gelesenen Fensters Walk_MainWindow_Class (nicht Chrome_WidgetWin_1). Deshalb ist web := classIsChromium(rootNode.class) false, und tes read verliert im eingebetteten Browser die Web-Hüllen-Glättung aus Phase 5 sowie den Hinweis aus tes-n75 (pageNotExposed).
    - Änderung:
      - In printTree (cmd_read.go:259-337) und walkTree (walker.go:76-131) web bool als Parameter der inneren Funktion walk(..., web bool) mitführen: beim Betreten jedes Kindes childWeb := web || classIsChromium(nd.class) berechnen und für shell := childWeb && isEmptyWebShell(nd), pageNotExposed(child, nd, childWeb) sowie den rekursiven Abstieg walk(child, ..., childWeb) verwenden. Native Programme ohne eingebettetes Chromium-Kind ändern ihre Knotenzahl um null Knoten!
 
@@ -86,7 +86,7 @@ Legende der Belegstufen:
    - Problem: win.SetFocus(found) in focusRenderer (Zeile 539) wirkt aus einer freien Goroutine nicht über Prozessgrenzen hinweg auf chrome.exe; win.GetFocus() == found (Zeile 540) ist auf einem Thread ohne angeschlossene Input-Queue immer false.
    - Änderung:
      - In uia_shim.go dünnen Helfer elementSetFocus(e *wa.IUIAutomationElement) error ergänzen: ruft syscall.Syscall(e.VTable().SetFocus, 1, uintptr(unsafe.Pointer(e)), 0, 0) auf. UIA führt SetFocus über Cross-Process-COM im Zielprozess (chrome.exe) selbst aus!
-     - Fokus-Sicherheitsregel strikt einhalten [B-Messnotiz: AGENTS.md:21]: focusRenderer(mw, foreign) prüft ZUERST foregroundWindow() == uintptr(mw.Handle()). Liegt das chen-Fenster NICHT im Vordergrund, tut focusRenderer NICHTS (kein Fokusklau aus dem Hintergrund!). Liegt mw im Vordergrund (z. B. wenn Martin das Fenster aktiv nutzt oder den Knopf "Page" in Zeile 349 drückt), sucht ein kurzlebiger MTA-UIA-Aufruf (oder der bestehende UIA-Thread) über ElementFromHandle(renderHWND) das Chrome_RenderWidgetHostHWND bzw. darunter Document [id=RootWebArea] und ruft elementSetFocus darauf auf.
+     - Fokus-Sicherheitsregel strikt einhalten [B-Messnotiz: AGENTS.md:21]: focusRenderer(mw, foreign) prüft ZUERST foregroundWindow() == uintptr(mw.Handle()). Liegt das tes-Fenster NICHT im Vordergrund, tut focusRenderer NICHTS (kein Fokusklau aus dem Hintergrund!). Liegt mw im Vordergrund (z. B. wenn Martin das Fenster aktiv nutzt oder den Knopf "Page" in Zeile 349 drückt), sucht ein kurzlebiger MTA-UIA-Aufruf (oder der bestehende UIA-Thread) über ElementFromHandle(renderHWND) das Chrome_RenderWidgetHostHWND bzw. darunter Document [id=RootWebArea] und ruft elementSetFocus darauf auf.
      - Außerdem in cmd_browser.go:323 die deutsche Knopfbeschriftung "Neu laden" in "Reload" ändern (Sprachregel für Programm-UI in AGENTS.md).
 
 ### Steuerweg
@@ -95,7 +95,7 @@ Legende der Belegstufen:
   - Start mit --remote-debugging-port=0 (cmd_browser.go:152).
   - Anschluss über DevToolsActivePort -> HTTP GET http://127.0.0.1:PORT/json/list -> erstes Ziel vom Typ "page" -> direkter WebSocket-Handshake dialWS (cdp.go:47-141).
   - Befehle in der Werkzeugleiste: Page.navigate, history.back(), history.forward(), location.reload(), location.href (cmd_browser.go:264-331, cdp.go:261-327).
-  - Befehle aus chen act und chen gui (act({...})): navigate, click, type, text (browserorder.go:30-146), alle im Hintergrund ohne Vordergrundwechsel (raised: false) [B-Messnotiz: docs/messmatrix-2026-11-12.md:99-105].
+  - Befehle aus tes act und tes gui (act({...})): navigate, click, type, text (browserorder.go:30-146), alle im Hintergrund ohne Vordergrundwechsel (raised: false) [B-Messnotiz: docs/messmatrix-2026-11-12.md:99-105].
 
 
 ## 4. Umsetzungsreihenfolge mit Abnahmekriterium und Prüfbefehl
@@ -111,23 +111,23 @@ Legende der Belegstufen:
 - Abnahmekriterium:
   Mindestens ein Pfad der Form C:\Users\Spernau\AppData\Local\ms-playwright\chromium-<rev>\chrome-win*\chrome.exe wird ausgegeben, und --version druckt "Chromium ..." mit Exitcode 0 (kein Securepoint-Block).
 
-### Schritt 2: Playwright-Exe-Suche, Profil-/Port-Hygiene und Win32-waitForWindow in chen einbauen
+### Schritt 2: Playwright-Exe-Suche, Profil-/Port-Hygiene und Win32-waitForWindow in tes einbauen
 
 - Dateien: cmd_browser.go, browserorder.go.
 - Tun:
   1. Schalter --engine (system | playwright-chromium, Vorgabe system) und findPlaywrightChromiumExe() in cmd_browser.go ergänzen (ignoriert chromium_headless_shell-*, prüft chrome-win64\chrome.exe und chrome-win\chrome.exe, höchste Revision zuerst).
-  2. Vor browserProcess.Start() altes DevToolsActivePort löschen; aktiven Profilpfad in %TEMP%\chen-browser-active-profile.txt hinterlegen und in browserorder.go:browserProfileDir() auslesen.
+  2. Vor browserProcess.Start() altes DevToolsActivePort löschen; aktiven Profilpfad in %TEMP%\tes-browser-active-profile.txt hinterlegen und in browserorder.go:browserProfileDir() auslesen.
   3. waitForWindow auf Win32-EnumWindows (ohne STA-UIA-Zugriff aus Goroutinen) umstellen; 2-s-Schlaf vor embed() im --embed-Modus entfernen; Knopf "Neu laden" in "Reload" umbenennen.
-  4. Mit GOOS=windows GOARCH=386 go build -ldflags "-s -w" -o chen32.exe . bauen und gofmt -w prüfen.
+  4. Mit GOOS=windows GOARCH=386 go build -ldflags "-s -w" -o tes32.exe . bauen und gofmt -w prüfen.
 - Prüfbefehl (vorher Zahl alter Testprozesse prüfen; Start im Hintergrund beachten, Fokus darf sich nicht bewegen) [Win-Probe]:
   1. Lokalen HTTP-Server auf Port 8099 mit der Probeseite starten.
-  2. chen32.exe browser --engine playwright-chromium --embed --toolbar --url http://127.0.0.1:8099/probe.html --title "PW-Embed-Probe" im Hintergrund starten.
-  3. Win32-Geometrie messen (Skript aus dem Skill chen-development, NICHT über UIA-Koordinaten!):
-     /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w /root/.hermes/profiles/planner/skills/software-development/chen-development/scripts/window-geometry.ps1)" -Title "PW-Embed-Probe"
-     (Falls aus dem Standardprofil ausgeführt: Pfad unter /root/.hermes/skills/software-development/chen-development/scripts/window-geometry.ps1 verwenden.)
+  2. tes32.exe browser --engine playwright-chromium --embed --toolbar --url http://127.0.0.1:8099/probe.html --title "PW-Embed-Probe" im Hintergrund starten.
+  3. Win32-Geometrie messen (Skript aus dem Skill tes-development, NICHT über UIA-Koordinaten!):
+     /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w /root/.hermes/profiles/planner/skills/software-development/tes-development/scripts/window-geometry.ps1)" -Title "PW-Embed-Probe"
+     (Falls aus dem Standardprofil ausgeführt: Pfad unter /root/.hermes/skills/software-development/tes-development/scripts/window-geometry.ps1 verwenden.)
 - Abnahmekriterium:
   - window-geometry.ps1 zeigt unter dem host-Fenster ein Kind/Enkel mit class=Chrome_WidgetWin_1, dessen style das Bit WS_CHILD (0x40000000) trägt, dessen parent ungleich 0 (gleich dem CustomWidget-Handle) ist und dessen client-Größe mit der CustomWidget-Fläche übereinstimmt.
-  - chen32.exe windows zeigt genau EIN Top-Level-Fenster "PW-Embed-Probe" (kein zusätzliches freistehendes Chromium-Top-Level-Fenster).
+  - tes32.exe windows zeigt genau EIN Top-Level-Fenster "PW-Embed-Probe" (kein zusätzliches freistehendes Chromium-Top-Level-Fenster).
 
 ### Schritt 3: Vererbte Web-Hüllen-Glättung (classIsChromium) prüfen und CDP-Steuerung nachweisen
 
@@ -136,22 +136,22 @@ Legende der Belegstufen:
   childWeb := web || classIsChromium(nd.class) in printTree (cmd_read.go:259-337) und walkTree (walker.go:76-131) einbauen, neu bauen.
 - Prüfbefehl [Win-Probe]:
   1. Gegenprobe an nativen Fenstern (unveränderte Knotenzahl):
-     ./chen32.exe read Notepad 8
+     ./tes32.exe read Notepad 8
   2. Eingebettetes Fenster mit Standardtiefe 8 (OHNE Tiefe 30!) lesen:
-     ./chen32.exe read "PW-Embed-Probe" 8
-  3. Steuerung über chen act (CDP im Hintergrund, Vordergrund vorher und nachher mit ./chen32.exe focused prüfen):
-     printf '%s\n' '{"num":1,"action":"text"}' '{"num":2,"action":"type","element":"#eingabe","value":"Hallo Martin"}' '{"num":3,"action":"navigate","element":"http://127.0.0.1:8099/zweite.html"}' | ./chen32.exe act
+     ./tes32.exe read "PW-Embed-Probe" 8
+  3. Steuerung über tes act (CDP im Hintergrund, Vordergrund vorher und nachher mit ./tes32.exe focused prüfen):
+     printf '%s\n' '{"num":1,"action":"text"}' '{"num":2,"action":"type","element":"#eingabe","value":"Hallo Martin"}' '{"num":3,"action":"navigate","element":"http://127.0.0.1:8099/zweite.html"}' | ./tes32.exe act
 - Abnahmekriterium:
-  - ./chen32.exe read "PW-Embed-Probe" 8 enthält bereits bei Standardtiefe 8 die Werkzeugleisten-Knöpfe ("Back", "Forward", "Reload", Edit "Adresse", "Open", "Page") UND darunter Document "Einbettungsprobe" [id=RootWebArea] samt Überschrift "Einbettungsprobe" und Edit "Suchbegriff".
-  - Alle drei act-Antworten melden verdict:"confirmed" und raised:false; die Prozess-PID von chrome.exe bleibt vor und nach navigate identisch; ./chen32.exe focused zeigt unverändert Martins vorheriges Vordergrundfenster.
+  - ./tes32.exe read "PW-Embed-Probe" 8 enthält bereits bei Standardtiefe 8 die Werkzeugleisten-Knöpfe ("Back", "Forward", "Reload", Edit "Adresse", "Open", "Page") UND darunter Document "Einbettungsprobe" [id=RootWebArea] samt Überschrift "Einbettungsprobe" und Edit "Suchbegriff".
+  - Alle drei act-Antworten melden verdict:"confirmed" und raised:false; die Prozess-PID von chrome.exe bleibt vor und nach navigate identisch; ./tes32.exe focused zeigt unverändert Martins vorheriges Vordergrundfenster.
 
 ### Schritt 4: UIA-SetFocus für den Renderer einbauen und Wache bei Größenänderung prüfen
 
 - Dateien: uia_shim.go, cmd_browser.go.
 - Tun:
-  elementSetFocus über e.VTable().SetFocus in uia_shim.go ergänzen; focusRenderer so umbauen, dass es bei foregroundWindow() != uintptr(mw.Handle()) sofort abbricht (Hintergrundschutz!) und bei aktivem chen-Fenster den Fokus per UIA SetFocus auf Document [id=RootWebArea] bzw. Chrome_RenderWidgetHostHWND setzt.
+  elementSetFocus über e.VTable().SetFocus in uia_shim.go ergänzen; focusRenderer so umbauen, dass es bei foregroundWindow() != uintptr(mw.Handle()) sofort abbricht (Hintergrundschutz!) und bei aktivem tes-Fenster den Fokus per UIA SetFocus auf Document [id=RootWebArea] bzw. Chrome_RenderWidgetHostHWND setzt.
 - Prüfbefehl [Win-Probe]:
-  1. Negativprobe (Hintergrundschutz): Während das Terminal im Vordergrund ist, ./chen32.exe press "Page" --in "PW-Embed-Probe" ausführen -> Vordergrund bleibt beim Terminal (./chen32.exe focused unverändert).
+  1. Negativprobe (Hintergrundschutz): Während das Terminal im Vordergrund ist, ./tes32.exe press "Page" --in "PW-Embed-Probe" ausführen -> Vordergrund bleibt beim Terminal (./tes32.exe focused unverändert).
   2. Wache-Probe: Nach Navigation auf zweite.html erneut window-geometry.ps1 -Title "PW-Embed-Probe" aufrufen -> parent von Chrome_WidgetWin_1 ist weiterhin das CustomWidget, nicht 0.
 - Abnahmekriterium:
   Kein Fokusverlust im Hintergrund; nach Seitenwechsel bleibt Chrome_WidgetWin_1 WS_CHILD mit identischem Parent-Handle.
@@ -163,9 +163,9 @@ Legende der Belegstufen:
   2. Martin prüft mit NVDA:
      - Lässt sich die Seite im NVDA-Lesemodus lesen (Pfeil runter Zeile für Zeile, Taste H springt zur Überschrift "Einbettungsprobe", Taste E springt zum Feld "Suchbegriff", Enter/NVDA+Leertaste wechselt sauber in den Formularmodus und tippt)?
   3. Direkt im Anschluss dieselbe Probeseite im getrennten Modus starten:
-     ./chen32.exe browser --engine playwright-chromium --toolbar --url http://127.0.0.1:8099/probe.html --title "PW-Separate-Probe"
-     und Steuerung über ./chen32.exe act gegenprüfen.
-  4. Nach Abschluss ALLE Test-Browserprozesse gezielt über ihre PID bzw. CommandLine mit chen-pw-chromium-profile beenden (niemals taskkill /IM chrome.exe!) und prüfen, dass 0 Testfenster übrig sind.
+     ./tes32.exe browser --engine playwright-chromium --toolbar --url http://127.0.0.1:8099/probe.html --title "PW-Separate-Probe"
+     und Steuerung über ./tes32.exe act gegenprüfen.
+  4. Nach Abschluss ALLE Test-Browserprozesse gezielt über ihre PID bzw. CommandLine mit tes-pw-chromium-profile beenden (niemals taskkill /IM chrome.exe!) und prüfen, dass 0 Testfenster übrig sind.
 - Abnahmekriterium (binäre Architekturentscheidung):
-  - Fall A (Martin bestätigt NVDA-Lesemodus in "PW-Embed-Probe"): Das Ziel "echtes Kind im walk-Fenster + NVDA liest als Seite + chen steuert per CDP" ist vollständig erreicht.
-  - Fall B (Martin meldet auch nach UIA-SetFocus keinen Lesemodus, sondern nur Objekt-Navigation): --embed bleibt in cmd_browser.go als expliziter Spezialschalter dokumentiert ("für chen-Lesen und Sehende, ohne NVDA-Lesemodus"), und --separate mit --engine playwright-chromium bleibt die verbindliche Vorgabe für Screenreader-Arbeit.
+  - Fall A (Martin bestätigt NVDA-Lesemodus in "PW-Embed-Probe"): Das Ziel "echtes Kind im walk-Fenster + NVDA liest als Seite + tes steuert per CDP" ist vollständig erreicht.
+  - Fall B (Martin meldet auch nach UIA-SetFocus keinen Lesemodus, sondern nur Objekt-Navigation): --embed bleibt in cmd_browser.go als expliziter Spezialschalter dokumentiert ("für tes-Lesen und Sehende, ohne NVDA-Lesemodus"), und --separate mit --engine playwright-chromium bleibt die verbindliche Vorgabe für Screenreader-Arbeit.

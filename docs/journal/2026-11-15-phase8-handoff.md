@@ -1,4 +1,4 @@
-# Übergabe chen, 15.11.2026, 19:25, Phase 8
+# Übergabe tes, 15.11.2026, 19:25, Phase 8
 
 Diese Datei ersetzt die Übergabe docs/handoff-2026-11-15.md (19:15) als Einstieg.
 Wer neu anfängt, liest zuerst hier, dann den Umsetzungsplan
@@ -7,7 +7,7 @@ docs/umsetzungsplan-lehren-2026-11-13.md.
 ## Stand
 
 Alle Phasen 1 bis 8 sind gebaut. Getestet wird am echten Programm, nicht mit
-Unit-Tests. Bau: GOOS=windows GOARCH=386 go build -ldflags "-s -w" -o chen32.exe .
+Unit-Tests. Bau: GOOS=windows GOARCH=386 go build -ldflags "-s -w" -o tes32.exe .
 
 Urteile und Exitcodes:
 
@@ -20,8 +20,8 @@ Urteile und Exitcodes:
 
 ## Was in dieser Sitzung gebaut wurde
 
-Ein Befehl mit drei Modi (Ticket chen-rbz): chen read hat jetzt
---tree (Vorgabe), --text und --dialogs. chen text und chen report sind weg, ohne
+Ein Befehl mit drei Modi (Ticket tes-rbz): tes read hat jetzt
+--tree (Vorgabe), --text und --dialogs. tes text und tes report sind weg, ohne
 Alias. Flags, die zu einem anderen Modus gehören, werden mit Rückgabewert 2
 abgelehnt; --dialogs nimmt kein Fenster und kein --pick.
 
@@ -29,10 +29,10 @@ Prüfung: alter Stand aus HEAD gegen den neuen an Tree probe und Focus probe,
 Baum, Text, Dialoge samt --json und --states, alles Zeile für Zeile gleich.
 
 Dazu zwei Entscheidungen, beide im Plan nachgetragen: eine logische Tiefe bleibt
-der einzige Tiefenschalter (kein --raw-depth), und der Einstieg "chen TITEL" war
+der einzige Tiefenschalter (kein --raw-depth), und der Einstieg "tes TITEL" war
 nie in Kraft, weil cobra ein unbekanntes erstes Wort ablehnt.
 
-Phase 8, Zeitbudget als Wert (Ticket chen-ebg, Commit 030e70b):
+Phase 8, Zeitbudget als Wert (Ticket tes-ebg, Commit 030e70b):
 
   Neue Datei budget.go mit dem Typ budget: Zeitgrenze, Schrittgrenze, nil heißt
   "keine Grenze". Es gibt kein session-struct, siehe Abweichung in Phase 1; das
@@ -61,9 +61,9 @@ der Zustand schon erreicht ist.
 
 ## Nächstes
 
-Der Umsetzungsplan ist abgearbeitet: alle acht Phasen plus die Nachträge chen-n75
-und chen-rbz. Alle drei Planfragen sind beantwortet oder warten auf einen Fall:
-Frage 1 und Frage 2 wurden am 15.11.2026 mit chen-rbz entschieden, Frage 3 bleibt
+Der Umsetzungsplan ist abgearbeitet: alle acht Phasen plus die Nachträge tes-n75
+und tes-rbz. Alle drei Planfragen sind beantwortet oder warten auf einen Fall:
+Frage 1 und Frage 2 wurden am 15.11.2026 mit tes-rbz entschieden, Frage 3 bleibt
 offen bis ein echter Mehrdeutigkeitsfall auftritt. Kein offenes Ticket im bd,
 Arbeitsbaum sauber.
 
@@ -71,7 +71,7 @@ Arbeitsbaum sauber.
 
   Edge ist gemessen (docs/edge-messung-2026-11-15.md): Seite erreichbar ab -d 6
   wie in Chrome, Knotenzahl sättigt. Die Lücke am nie aktivierten Fenster ist
-  gebaut (chen-n75): chen hängt beim Document ohne Kinder eine Zeile an, die
+  gebaut (tes-n75): tes hängt beim Document ohne Kinder eine Zeile an, die
   "Seite leer" und "noch nicht im Vordergrund" unterscheidet. Electron ist nicht
   installiert und bleibt ungemessen.
   Der Mehrfachfall bei "mehrere Fenster auf einmal verschwunden" ist nicht
@@ -114,9 +114,9 @@ Leere, mit "yolo an" ging es sofort.
   --detach in das Scratch-Verzeichnis, dort aus HEAD bauen; das Original bleibt
   unberührt.
 
-  chen "TITEL" läuft nicht: cobra lehnt ein unbekanntes erstes Wort ab, bevor
+  tes "TITEL" läuft nicht: cobra lehnt ein unbekanntes erstes Wort ab, bevor
   RunE drankommt. Der Plan hatte die Kurzform jahrelang behauptet, sie war nie in
-  Kraft (gemessen 15.11.2026, chen-rbz). Wer sie wieder will, setzt Args auf
+  Kraft (gemessen 15.11.2026, tes-rbz). Wer sie wieder will, setzt Args auf
   cobra.ArbitraryArgs - und verliert die Fehlermeldung bei einem Tippfehler.
 
   Ein Commit, der seinen eigenen Hash in einer Datei nennt, ist nur per amend zu

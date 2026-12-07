@@ -1,20 +1,20 @@
-# Plan: chen-GUI im Vordergrund, Fremdprogramm im Hintergrund steuern
+# Plan: tes-GUI im Vordergrund, Fremdprogramm im Hintergrund steuern
 
 Stand: 12.11.2026. Ersetzt den frueheren Entwurf "GUI und Beobachter
 gleichzeitig"; der Beobachter ist darin jetzt eine Phase, nicht das Ziel.
 
 Tickets (angelegt 12.11.2026, bd in diesem Verzeichnis):
-Epic chen-mrp, Messmatrix chen-hpl (P0), Aktor chen-8x0 (P1), Politik
-chen-b3p (P2), Inhalte chen-bsm (P3), Browser chen-bx4 (P3b), GUI-Fernbedienung
-chen-p64 (P4), Beobachter chen-f2o (P5). Reihenfolge als Blockierung
+Epic tes-mrp, Messmatrix tes-hpl (P0), Aktor tes-8x0 (P1), Politik
+tes-b3p (P2), Inhalte tes-bsm (P3), Browser tes-bx4 (P3b), GUI-Fernbedienung
+tes-p64 (P4), Beobachter tes-f2o (P5). Reihenfolge als Blockierung
 eingetragen: P2 haengt an P0; P3, P3b und P5 an P1; P4 an P1, P2, P3, P3b.
 
 ## Zielbild
 
-Eine `chen gui`-Anwendung hat den Vordergrund und bleibt dort. Aus ihr heraus
+Eine `tes gui`-Anwendung hat den Vordergrund und bleibt dort. Aus ihr heraus
 werden Word und Excel gelesen und bedient, ohne dass deren Fenster nach vorn
 kommt: Zellen fuellen, Knoepfe druecken, Dialoge beantworten, Ergebnis
-zuruecklesen und in der GUI anzeigen. Der Nutzer hoert und tippt in chen, das
+zuruecklesen und in der GUI anzeigen. Der Nutzer hoert und tippt in tes, das
 andere Programm arbeitet still.
 
 ## Warum das nicht dasselbe ist wie "Aktion im Hintergrund"
@@ -22,15 +22,15 @@ andere Programm arbeitet still.
 - Korrektur 12.11.2026 (gemessen, docs/messmatrix-2026-11-12.md): die Politik
   sperrt Hintergrundaktionen NICHT mehr generell. `policy.go:33` kennt
   `stageBackground`, die Aktionsschleife versucht im Hintergrund zuerst die
-  Legacy-Schicht, prueft nach und meldet `stage=background`. `chen check`
+  Legacy-Schicht, prueft nach und meldet `stage=background`. `tes check`
   zeigt fuer ein verdecktes Ziel "window in front: false" und trotzdem
   "decision: allowed". Der frueher hier behauptete harte Stopp
   (policy.go:86-93) gilt nicht mehr fuer diesen Weg.
-- chen setzt den Vordergrund nie selbst. Wenn ein Fenster hochkommt, dann weil
+- tes setzt den Vordergrund nie selbst. Wenn ein Fenster hochkommt, dann weil
   der Anbieter des Elements es tut, also die Zielanwendung.
-- Die Frage ist damit nicht "darf chen im Hintergrund handeln", sondern
+- Die Frage ist damit nicht "darf tes im Hintergrund handeln", sondern
   "welches Muster holt bei diesem Programm das Fenster hoch, und woran erkennt
-  chen die Wirkung".
+  tes die Wirkung".
 
 ## Was gemessen ist (und wo die Notizen sich widersprechen)
 
@@ -71,16 +71,16 @@ Nicht geloest, und das ist der Knackpunkt:
 2. Legacy-Schicht als Rueckfallebene, wo das Muster hochzieht: erst
    DoDefaultAction, Wirkung pruefen, sonst aufgeben.
 3. COM fuer Inhalte, die die UI nicht hergibt: Excel-Zellen und Word-Text
-   ueber das Anwendungsmodell (chen hat fuer Excel appDispatch/oleutil und
+   ueber das Anwendungsmodell (tes hat fuer Excel appDispatch/oleutil und
    einen eigenen Word-Befehl). COM braucht weder Fokus noch Vordergrund.
 
 Ausgeschlossen: Tastatur. `--send-text` und jede SendInput-Variante setzen den
-Vordergrund voraus und sind mit "chen bleibt vorn" unvereinbar. Fuer Word
+Vordergrund voraus und sind mit "tes bleibt vorn" unvereinbar. Fuer Word
 heisst das: schreiben ueber COM, nicht ueber Tasten.
 
 ## Browser sind ein Sonderfall - und zwar der leichte
 
-chen startet heute schon einen Browser selbst (cmd_browser.go) und spricht
+tes startet heute schon einen Browser selbst (cmd_browser.go) und spricht
 dann mit ihm ueber das DevTools-Protokoll: eigenes Profil, `--app=<url>`,
 `--remote-debugging-port=0`, Anschluss ueber `DevToolsActivePort`, dazu
 `--force-renderer-accessibility` (ohne das baute Chromium seinen Baum erst auf
@@ -121,7 +121,7 @@ laufen ueber CDP, UIA liest und bedient nur die nativen Dialoge.
 - Nach jeder Aktion wird die Wirkung gelesen (Zustand, Wert, Fenstermenge) und
   in der act-Zeile vermerkt: Handle vorher/nachher plus `raised: true|false`.
   Eine Aktion ohne belegte Wirkung gilt als gescheitert.
-- Zieht ein Anbieter doch hoch: Fokuswaechter (50 ms) holt chen zurueck, die
+- Zieht ein Anbieter doch hoch: Fokuswaechter (50 ms) holt tes zurueck, die
   Zeile traegt `raised`, und die Politik lernt daraus. Der Alt-Trick ist die
   letzte Wahl, weil er die Programmumschaltung oeffnet.
 - Zwei Wahrheiten: nach einem COM-Schreibvorgang kann die UI abweichen.
@@ -149,13 +149,13 @@ Zeile: was, Ziel, Ergebnis, raised ja/nein, Dauer. Keine laufenden Zahlen.
 
 ### P0 - Messmatrix (entscheidend, etwa ein halber Tag)
 
-Wegwerf-Programm im Modul (`tmpbg/main.go`), nichts in chen. Fuer jede
+Wegwerf-Programm im Modul (`tmpbg/main.go`), nichts in tes. Fuer jede
 Kombination aus Anwendung und Aktion messen: Handle vorher/nachher, Wirkung,
 Dauer.
 
 - Anwendungen: Notepad, Word (Dokument), Excel (Mappe), WinForms-Probe
   (buttonprobe), Word-Dialog (bosa_sdm), Excel-Dialog, Chrome (eigenes Profil,
-  von chen gestartet), Firefox (nur Lesen).
+  von tes gestartet), Firefox (nur Lesen).
 - Aktionen: Toggle, Invoke/press, SelectionItem, ExpandCollapse,
   LegacyIAccessible.DoDefaultAction, ValuePattern.SetValue auf einer Zelle,
   WindowPattern.Close.
@@ -184,17 +184,17 @@ stimmen.
   Freigabe je Muster aus der Messmatrix statt pauschalem `--yes`, ein
   `raised`-Vermerk in der act-Zeile und der Fokuswaechter von 250 auf 50 ms.
 - Das Urteil nach der Aktion braucht drei Werte statt zwei (confirmed,
-  refuted, unverifiable), sonst meldet chen eine gelungene Knopf-Aktion als
-  Fehlschlag (gemessen, Ticket chen-9qs).
+  refuted, unverifiable), sonst meldet tes eine gelungene Knopf-Aktion als
+  Fehlschlag (gemessen, Ticket tes-9qs).
 - act-Zeile mit `raised` und Handle vorher/nachher; restoreFocus nur nach
   belegtem Hochzieher.
 
-Gate: Laufprobe gegen Notepad und Word, chen bleibt vorn, Log zeigt raised=nein.
+Gate: Laufprobe gegen Notepad und Word, tes bleibt vorn, Log zeigt raised=nein.
 
-Erledigt 12.11.2026 (Ticket chen-b3p, Commit cf3c471): `backgroundRelease` in
+Erledigt 12.11.2026 (Ticket tes-b3p, Commit cf3c471): `backgroundRelease` in
 policy.go nennt die Muster, die im Hintergrund ohne `--yes` handeln duerfen,
 jeweils mit Messbeleg; der Fokuswaechter hat jetzt 400 ms Deckel und 50 ms Takt;
-die act-Zeile und die CLI geben `raised` aus. chen-fif ist geschlossen: ein Fensterwechsel zaehlt nur bei verschwundenem Fenster
+die act-Zeile und die CLI geben `raised` aus. tes-fif ist geschlossen: ein Fensterwechsel zaehlt nur bei verschwundenem Fenster
 oder Dialog des Zielprogramms, negativ und positiv gemessen.
 
 ### P3 - Inhalte schreiben
@@ -219,7 +219,7 @@ Gegenprobe im Baum.
   der verhaelt sich ueber CDP wie Chrome, also derselbe Weg wie dort.
 
 Gate: eine Seite oeffnen, in ein Feld schreiben, Knopf druecken, Ergebnis
-lesen - chen bleibt vorn, `raised: 0` in jeder Zeile.
+lesen - tes bleibt vorn, `raised: 0` in jeder Zeile.
 
 ### P4 - GUI als Fernbedienung
 
@@ -227,7 +227,7 @@ lesen - chen bleibt vorn, `raised: 0` in jeder Zeile.
   Ergebniszeile, Verlauf.
 - Anzeige nur bei Ereignissen, keine Live-Zahlen.
 
-Nachtrag 13.11.2026: mit dem Takt (chen-3lf, tick und onEvent) sind laufende
+Nachtrag 13.11.2026: mit dem Takt (tes-3lf, tick und onEvent) sind laufende
 Anzeigen technisch möglich. "Keine Live-Zahlen" ist damit keine Grenze der GUI
 mehr, sondern eine Gestaltungsfrage - entschieden ist sie noch nicht. Fuer
 Martin gilt weiter, was er am 12.11. sagte: keine Anzeige, die endlos Zahlen
@@ -280,7 +280,7 @@ Gate: Ereignisse erscheinen, GUI bleibt vorn und fluessig.
    nach jeder Aktion?
    Vorschlag: Nachpruefung zuerst, Beobachter in P5.
 5. Browser: eigenes Profil oder dein laufendes Chrome mit Anmeldungen?
-   ENTSCHIEDEN 12.11.2026: eigenstaendiges Profil. chen startet den Browser
+   ENTSCHIEDEN 12.11.2026: eigenstaendiges Profil. tes startet den Browser
    selbst und steuert ihn ueber CDP; das echte Profil ist damit kein Thema
    mehr. `--profile` bleibt als Schalter, um ein anderes Verzeichnis zu
    waehlen (z.B. eines mit gespeicherten Anmeldungen fuer eine bestimmte
@@ -288,14 +288,14 @@ Gate: Ereignisse erscheinen, GUI bleibt vorn und fluessig.
 
 ## Vorgeschlagene Tickets (alle angelegt und am 12.11.2026 geschlossen)
 
-- chen-xxx P0: Messmatrix Hintergrundaktionen (Wegwerf-Programm, Tabelle).
-- chen-xxx P1: Aktor mit Auftrags-Schlange und Fenster-Sperre.
-- chen-xxx P2: Politikebene background, act-Zeile mit raised, Waechter 50 ms.
-- chen-xxx P3: Excel-Zelle und Word-Absatz schreiben, Gegenprobe im Baum.
-- chen-xxx P3b: Browser-Auftraege ueber CDP (navigieren, klicken, tippen,
+- tes-xxx P0: Messmatrix Hintergrundaktionen (Wegwerf-Programm, Tabelle).
+- tes-xxx P1: Aktor mit Auftrags-Schlange und Fenster-Sperre.
+- tes-xxx P2: Politikebene background, act-Zeile mit raised, Waechter 50 ms.
+- tes-xxx P3: Excel-Zelle und Word-Absatz schreiben, Gegenprobe im Baum.
+- tes-xxx P3b: Browser-Auftraege ueber CDP (navigieren, klicken, tippen,
   lesen), native Dialoge ueber UIA.
-- chen-xxx P4: GUI als Fernbedienung (Ziel, Auftrag, Ergebniszeile).
-- chen-xxx P5: Beobachter-Thread mit verdichteten Ereignissen.
+- tes-xxx P4: GUI als Fernbedienung (Ziel, Auftrag, Ergebniszeile).
+- tes-xxx P5: Beobachter-Thread mit verdichteten Ereignissen.
 
 Reihenfolge nach Nutzen: P0, P1, P2, P3, P4, P5. P0 zuerst, weil jede weitere
 Entscheidung auf ihrer Tabelle steht.

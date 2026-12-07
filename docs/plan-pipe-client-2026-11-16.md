@@ -1,7 +1,7 @@
-# Plan: Pipe-Client für Playwright-Firefox und Playwright-WebKit (chen)
+# Plan: Pipe-Client für Playwright-Firefox und Playwright-WebKit (tes)
 
 Stand: 2026-11-16. Autor: Hermes, aus dem playwright-core-Klon und eigenen Messungen.
-Ziel des Plans: eine belastbare Entscheidung, ob chen die beiden Engines ohne CDP
+Ziel des Plans: eine belastbare Entscheidung, ob tes die beiden Engines ohne CDP
 steuern kann, und wenn ja, mit welchem Aufbau.
 
 ## 1. Was gesichert ist
@@ -23,7 +23,7 @@ Transport (Quelle /root/traumtank/node_modules/playwright-core, heute gelesen):
 - Binaries: strings zeigen `WKInspectorInitializeRemoteInspectorPipe` in
   Playwright.exe und `juggler-pipe` in firefox.exe; keinen TCP-Schalter.
 
-chen heute:
+tes heute:
 - cdp.go (333 Zeilen) hat den ganzen Ablauf für CDP: dialWS, call(method, params)
   mit id-Zählung, writeFrame/readFrame. Das ist die Blaupause; nur der Transport
   ist ein anderer.
@@ -56,7 +56,7 @@ A) lpReserved2 selbst bauen (der getreue Weg)
 
 B) Prüfen, ob die Engines auch stdin/stdout lesen
    Wenn Juggler ohne fd 3 auf stdin zurückfällt, ist der ganze CRT-Zauber unnötig:
-   chen startet mit os/exec und redet über stdin/stdout.
+   tes startet mit os/exec und redet über stdin/stdout.
    Kosten: eine Stunde Test. Wahrscheinlichkeit: niedrig, aber der Test ist billig
    und würde den Plan halbieren.
 
@@ -68,7 +68,7 @@ C) TCP, falls Juggler es doch kann
 
 D) Node-Helfer als Vermittler (Rückfall, nicht Ziel)
    Ein kleines Node-Skript startet den Browser mit Playwright und reicht Befehle
-   über eine Pipe weiter. Funktioniert sicher, aber chen bekommt eine
+   über eine Pipe weiter. Funktioniert sicher, aber tes bekommt eine
    Node-Abhängigkeit und eine zweite Fehlerquelle. Nur wenn A, B und C scheitern.
 
 ## 4. Entscheidungstore, in dieser Reihenfolge
@@ -95,7 +95,7 @@ T2 (eine Stunde, GESCHEITERT 20:58): beide Engines lehnen stdin und
   Kriterium: irgendeine Antwort auf stdout. Bei nein: T3.
 
 T3 (ein Abend): lpReserved2-Prototyp in Go
-  Eigenes kleines Programm (nicht chen), das CreateProcessW mit lpReserved2 baut,
+  Eigenes kleines Programm (nicht tes), das CreateProcessW mit lpReserved2 baut,
   firefox startet und die ersten Bytes von fd 4 liest.
   Kriterium: ein vollständiges JSON-Objekt, oder die Handshake-Zeile.
   Bei Erfolg: T4. Bei Misserfolg: Weg D oder Abbruch.
@@ -131,26 +131,26 @@ Regeln, die der Umbau einhält (drei Schichten aus dem AGENTS.md):
 ## 6. Abnahme je Engine
 
 Für jede Engine drei Prüfungen, alle an einer lokalen Seite:
-1. Inhalt: chen read zeigt Überschrift und Eingabefeld aus der Seite.
-2. Navigation: Page.navigate auf eine zweite Seite, danach zeigt chen read die
+1. Inhalt: tes read zeigt Überschrift und Eingabefeld aus der Seite.
+2. Navigation: Page.navigate auf eine zweite Seite, danach zeigt tes read die
    neue Überschrift.
-3. Hintergrund: chen act text/type liefert confirmed mit raised false, der
+3. Hintergrund: tes act text/type liefert confirmed mit raised false, der
    Vordergrund bleibt beim Terminal.
 
 Zusätzlich bei WebKit: das Fenster (Titel "Playwright") lässt sich einbetten, und
-chen read sieht den Seitenbaum. Ist das nicht der Fall, ist WebKit für einen
+tes read sieht den Seitenbaum. Ist das nicht der Fall, ist WebKit für einen
 Screenreader-Nutzer wertlos, egal wie gut die Pipe läuft.
 
 ## 7. Risiken und Abbruchkriterien
 
 - Abbruch, wenn T1 bis T3 scheitern und Weg D nicht gewollt ist. Dann bleibt das
-  Ergebnis: beide Engines sind für chen nicht ohne Node erreichbar.
+  Ergebnis: beide Engines sind für tes nicht ohne Node erreichbar.
 - Risiko Ablösung: Wenn firefox.exe seinen Prozess ablöst, erbt der neue Prozess
   die fds nicht. Prüfen heißt: Handle des Pipe-Endes beim abgelösten Prozess
   suchen, nicht beim Launcher.
 - Risiko Virenscanner: Ein CreateProcessW mit selbstgebautem lpReserved2 kann
   Securepoint auf den Plan rufen. Vorher eine Probe mit harmlosem Zielprogramm.
-- Risiko Umfang: Juggler hat weniger Methoden als CDP. Was chen heute per
+- Risiko Umfang: Juggler hat weniger Methoden als CDP. Was tes heute per
   Runtime.evaluate macht, muss auf Page.navigate und Runtime.evaluate passen;
   fehlt eine Methode, ist die Engine nur teilweise steuerbar.
 

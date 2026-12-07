@@ -1,10 +1,10 @@
-# Planner-Empfehlungen: chen als Traeger des Remote-Screenreaders
+# Planner-Empfehlungen: tes als Traeger des Remote-Screenreaders
 
 Stand: 2026-11-16, zweite Fassung (vollstaendig).
-Auftrag: chen soll den angedachten Remote-Screenreader bzw. das Remoting
+Auftrag: tes soll den angedachten Remote-Screenreader bzw. das Remoting
 tragen koennen.
-Gelesen: Quellcode in /root/esar/tools/go/chen (Dateien unten einzeln belegt),
-chens docs/, und /root/esar/esar-planning/design-note.md,
+Gelesen: Quellcode in /root/esar/tools/go/tes (Dateien unten einzeln belegt),
+tes docs/, und /root/esar/esar-planning/design-note.md,
 control-protocol-v1.md, review-mode-v0.md.
 Arbeitsverzeichnis des Planner-Laufs: dieses Projekt (der Guard nennt es in
 jeder Ablehnung). Schreibrechte lagen nur hier und unter plans/.
@@ -14,13 +14,13 @@ gemessen. Wo eine Designnotiz eine Zahl nennt, steht das dabei.
 
 ## 1. Befund in drei Saetzen
 
-chen ist heute ein Windows-Lesegeraet: UIA-Baum, Textpattern, Dialogbericht,
+tes ist heute ein Windows-Lesegeraet: UIA-Baum, Textpattern, Dialogbericht,
 Aktionen ueber einen einzelnen Actor-Thread mit Nachlesen und Urteil.
 Remoting ist an zwei Stellen angedacht (CDP fuer Chrome, ein Wirt fuer
 Linux/macOS), aber es gibt weder eine entfernte Adresse noch einen Rahmen, der
 Baeume und Bezuege traegt; der einzige Netzcode ist ein WebSocket-Client auf
 127.0.0.1.
-Der Screenreader-Teil fehlt eine Ebene tiefer: chen kann Fokus und
+Der Screenreader-Teil fehlt eine Ebene tiefer: tes kann Fokus und
 Schreibmarke nicht als Zustand abfragen, gibt den Baum nicht strukturiert aus,
 kennt keine stabilen Bezuege ueber Aufrufgrenzen und verwirft Ereignisse, ohne
 sie zu zaehlen.
@@ -68,13 +68,13 @@ hier bestaetigt durch genau drei feste Adressen).
 
 Pruefung:
 - Chrome im Container mit --remote-debugging-port und veroeffentlichtem Port,
-  chen browser mit --remote HOST:PORT: Navigation und evalValue liefern.
+  tes browser mit --remote HOST:PORT: Navigation und evalValue liefern.
 - Gegenprobe ohne --remote: heutiges Verhalten gegen das lokale Profil
   unveraendert (Navigation, Zurueck, Vorwaerts, href).
 - Negativprobe: nicht erreichbarer Port endet mit klarer Meldung, nicht mit
   haengendem Lauf.
 
-### M2: Stabile Bezuege und strukturierte Baumausgabe in chen
+### M2: Stabile Bezuege und strukturierte Baumausgabe in tes
 
 Ziel: Ein Element ist ueber einen Aufruf hinweg wiederfindbar, und der Baum
 ist maschinenlesbar. Beides fehlt heute und blockiert jede ferne Aktion und
@@ -84,7 +84,7 @@ Beleg:
 - Die Knotenform traegt nur kind, name, autoID, class, pid, offscreen
   (main.go:35-42); line() macht daraus Text (main.go:44-60). Keine Kennung,
   keine Werte, keine Lage.
-- chen read kennt --json nur im Dialogs-Modus (cmd_read.go:98); readMode
+- tes read kennt --json nur im Dialogs-Modus (cmd_read.go:98); readMode
   verweigert --json ausserhalb von --dialogs (cmd_read.go:126-140). Der Baum
   wird ausschliesslich gedruckt (cmd_read.go:233-326, Ausgabe cmd_read.go:307
   und cmd_read.go:325).
@@ -99,7 +99,7 @@ Aufwand: 2-4 Tage. Die Baumform ist klein, die Refmap braucht Sorgfalt bei
 Wiederfinden und Verwerfen.
 
 Pruefung:
-- chen read Notepad --tree --json liefert je Knoten eine id und den
+- tes read Notepad --tree --json liefert je Knoten eine id und den
   Schnappschuss; zwei Laeufe auf unveraendertem Fenster liefern fuer denselben
   Knoten dieselbe id.
 - Nach dem Schliessen des Fensters liefert derselbe Bezug STALE_REF, nicht
@@ -111,13 +111,13 @@ Pruefung:
 
 ### M3: Rahmen mit Laenge und den vier fehlenden Feldern
 
-Ziel: Der Kanal zwischen chen und einem Wirt traegt Baeume, Auftraege und
+Ziel: Der Kanal zwischen tes und einem Wirt traegt Baeume, Auftraege und
 Antworten verlustfrei, mit Korrelation, Zeitbudget, Endpunkt-Charakter und
 spaeter Prioritaet.
 
 Beleg:
 - Der Aktorkanal ist zeilenbasiert: JSON plus '\n' schreiben
-  (actorclient.go:61-68), bis '\n' lesen (actorclient.go:68); chen act liest
+  (actorclient.go:61-68), bis '\n' lesen (actorclient.go:68); tes act liest
   Zeilen mit bufio.Scanner und 1-MB-Grenze (cmd_actor.go:40-41).
 - Auftrag und Antwort haben eine laufende Nummer (actor.go:26-36,
   actor.go:38-52), aber kein Zeitbudget, keinen Charakter und keine Prioritaet.
@@ -129,7 +129,7 @@ Beleg:
 - Fuer die Prioritaet gilt: drei Stufen, unterbricht / als Naechstes / wenn
   Zeit ist (docs/remote-screenreader-2026-11-13.md:132-139).
 
-Aufwand: 2-3 Tage fuer Rahmen und Felder in chen, ohne den Wirt. Der Wirt
+Aufwand: 2-3 Tage fuer Rahmen und Felder in tes, ohne den Wirt. Der Wirt
 selbst ist ein eigenes Programm und nicht Teil dieses Auftrags
 (docs/remote-desktop-protokoll-2026-11-13.md:187-198).
 
@@ -142,11 +142,11 @@ Pruefung:
   "Transportfehler"; eine geschlossene Verbindung liefert "unbekannt
   angekommen". Beides muss unterscheidbar sein
   (docs/remote-desktop-protokoll-2026-11-13.md:65-69).
-- Alle heutigen chen act-Aufrufe liefern dieselben Antworten wie vorher.
+- Alle heutigen tes act-Aufrufe liefern dieselben Antworten wie vorher.
 
 ### M4: Lesender Unterbefehl gegen eine Adresse
 
-Ziel: chen kann eine ferne Sitzung ansehen, bevor es sie anfasst:
+Ziel: tes kann eine ferne Sitzung ansehen, bevor es sie anfasst:
 Fensterliste, Baum, Bericht. Das ist der Punkt, an dem der Container-Fall ohne
 Risiko pruefbar wird.
 
@@ -166,7 +166,7 @@ AT-SPI in einem Container ueberhaupt antwortet, ist ungemessen
 Bestandteil von M4 und kann M4 beenden.
 
 Pruefung:
-- Im Container mit dbus, at-spi2-core, Xvfb und einem GTK-Programm: chen
+- Im Container mit dbus, at-spi2-core, Xvfb und einem GTK-Programm: tes
   liefert Fensterliste und Baum, ohne eine Aktion zu wagen.
 - Wenn der Bus die Anwendung nicht sieht, ist der Befund "Wirt fuer Container
   tot" und M4 wird fuer Container verworfen, nicht weggeredet.
@@ -207,7 +207,7 @@ Pruefung:
 
 ### M6: Fokus und Schreibmarke als abfragbarer Zustand
 
-Ziel: chen kann sagen, welches Element den Fokus hat und wo die Schreibmarke
+Ziel: tes kann sagen, welches Element den Fokus hat und wo die Schreibmarke
 steht, mit Zeile, Spalte und Wort. Ohne das ist der Screenreader blind.
 
 Beleg:
@@ -223,12 +223,12 @@ Beleg:
 - review-mode-v0 beschreibt genau die drei Operationen, die daraus folgen:
   screen-line, screen-word, screen-search (review-mode-v0.md:35-70).
 
-Aufwand: 2-3 Tage auf chens Seite; die ferne Seite liefert dieselben Daten
+Aufwand: 2-3 Tage auf tes Seite; die ferne Seite liefert dieselben Daten
 aus ihrem Baum (Fokus, TextRange, Rect).
 
 Pruefung:
 - In Notepad: Fokus ins Dokument, Schreibmarke in Zeile 3 hinter "Wort" ->
-  chen liefert Zeile 3, Spalte und "Wort".
+  tes liefert Zeile 3, Spalte und "Wort".
 - In einem Dialog mit zwei Eingabefeldern: Fokuswechsel meldet das richtige
   Feld, nicht nur das Fenster.
 - Ein Fenster ohne TextPattern (z.B. ein Menue) meldet "kein Text", nicht
@@ -256,7 +256,7 @@ Beleg:
   Netz, eingehende Ereignisse zusammenfassen, letzter Zustand gewinnt
   (docs/remote-screenreader-2026-11-13.md:62-84).
 
-Aufwand: 4-6 Tage. Das ist der teuerste Teil auf chens Seite, aber kleiner
+Aufwand: 4-6 Tage. Das ist der teuerste Teil auf tes Seite, aber kleiner
 als ein eigener Ereigniskanal zur Plattform, weil UIA die Handler schon hat
 (events.go:219-267, events.go:398-410).
 
@@ -298,7 +298,7 @@ Pruefung:
 
 ### M9: Prioritaet im Rahmen, dann Sprache (Stufe 1)
 
-Ziel: chen entscheidet, was gesagt wird, und schickt fertige Saetze. Der
+Ziel: tes entscheidet, was gesagt wird, und schickt fertige Saetze. Der
 Empfaenger behaelt seine Ausfuehrlichkeit. Das ist Stufe 1 der drei Produkte
 (docs/remote-screenreader-2026-11-13.md:86-110).
 
@@ -328,11 +328,11 @@ Pruefung:
   (events.go:219-267, events.go:398-410). Der teure Kanal gehoert auf die
   ferne Seite, nicht hierher.
 - Keine eigene Sperre: agent-desktop serialisiert ueber das Zustandsverzeichnis
-  (docs/remote-desktop-protokoll-2026-11-13.md:122-124); chens windowLocks
+  (docs/remote-desktop-protokoll-2026-11-13.md:122-124); tes windowLocks
   bleibt fuer den lokalen Prozess (actor.go:56-109).
 - Keine Bilder durch den Steuerkanal
   (docs/remote-desktop-protokoll-2026-11-13.md:131-134).
-- Keine Uebersetzung der agent-desktop-Fehlercodes in chens Stufen; sonst
+- Keine Uebersetzung der agent-desktop-Fehlercodes in tes Stufen; sonst
   driften zwei Vokabulare (ebd.:51-55).
 - Kein eigener Screenreader (Stufe 3), keine Panes, keine Mehrbenutzerrechte
   (design-note.md:80-90, docs/remote-screenreader-2026-11-13.md:104-110).
@@ -343,7 +343,7 @@ Pruefung:
   (docs/remote-desktop-protokoll-2026-11-13.md:214-215).
 - Ob AT-SPI im Container antwortet; ungemessen, entscheidet ueber M4
   (ebd.:200-210).
-- Ob chens Lesereihenfolge ohne Bildschirmlage greift. Sie haengt heute an
+- Ob tes Lesereihenfolge ohne Bildschirmlage greift. Sie haengt heute an
   Rechtecken (report.go:150-152, report.go:186-198); ohne Lage ist der
   schwaechste Punkt der Idee erreicht
   (docs/remote-screenreader-2026-11-13.md:194-197). Vorschlag: fuer M4/M8
@@ -388,7 +388,7 @@ Nicht gelesen (Zeit bzw. Planner-Sperre), jeweils mit moeglicher Wirkung:
   Terminalseite des Remote-Screenreaders vermutlich wichtiger als alles oben.
 - ptyshare selbst und /root/3rd/ai/agent-desktop: vom Planner-Guard
   abgelehnt (ausserhalb des Projekts, keine Lesefreigabe). Wenn ptyshare die
-  Sitzungsschicht schon hat, aendert das M8 und die Frage, ob chen sie
+  Sitzungsschicht schon hat, aendert das M8 und die Frage, ob tes sie
   tragen soll oder nur den Desktop-Teil.
 
 Diese Liste ist der Grund, warum die Reihenfolge ab M4 als vorlaeufig zu

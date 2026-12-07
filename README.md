@@ -1,4 +1,4 @@
-# chen
+# tes
 
 Benannt nach Raymond Chen, der seit Jahren aufschreibt, warum Windows sich so
 verhält, wie es sich verhält. Das Werkzeug macht dasselbe: nachlesen statt raten.
@@ -14,60 +14,60 @@ geprüft.
 
 ## Bauen und starten
 
-    GOOS=windows GOARCH=386 go build -ldflags "-s -w" -o chen32.exe .
-    ./chen32.exe                      # Fenster auflisten
-    ./chen32.exe windows              # dasselbe als Befehl
-    ./chen32.exe focused              # wo arbeitet der Nutzer gerade
-    ./chen32.exe read --pick 4        # Baum des Fensters Nr. 4
-    ./chen32.exe read --pick 4 6 30   # Tiefe 6, 30 s
-    ./chen32.exe read "Notepad"       # Baum per Titelteil
-    ./chen32.exe read --text --pick 4 # Text des Fensters Nr. 4
-    ./chen32.exe watch --pick 2 --interval 5 --rounds 16 --depth 12
-    ./chen32.exe notifications        # Dialoge, Tooltips, Toasts, Popups
-    ./chen32.exe find "Datei"         # Element mit diesem Namen suchen
-    ./chen32.exe excel                # laufende Excel-Mappe: aktive Zelle und Format
-    ./chen32.exe press OK             # Knopf mit genau diesem Namen drücken
-    ./chen32.exe press OK --dry-run   # nur zeigen, was getroffen würde
-    ./chen32.exe read --dialogs --press 1   # Dialog 1 aus dem Bericht: Vorgabeknopf drücken
-    ./chen32.exe read --dialogs --states    # je Knopf den MSAA-Zustand (Diagnose)
-    ./chen32.exe shot --in Word --out '\\wsl.localhost\golang\root\bild.png'
-    ./chen32.exe read --dialogs --press "Ja" # Knopf nach Namen, Bericht und Handlung in einem
-    ./chen32.exe toggle NAME          # Haken oder Umschalter betätigen
-    ./chen32.exe select NAME          # Eintrag auswählen
-    ./chen32.exe expand NAME          # aufklappen (collapse für zu)
-    ./chen32.exe close "Notepad"      # Fenster schließen, Fokus bleibt wo er war
-    ./chen32.exe excel --sheets       # Blätter mit benutztem Bereich
-    ./chen32.exe excel --range A1:D4  # Bereich: Anzeige, Zahlenformat, fett
-    ./chen32.exe excel --workbook NAME # bei mehreren offenen Mappen die gemeinte
+    GOOS=windows GOARCH=386 go build -ldflags "-s -w" -o tes32.exe .
+    ./tes32.exe                      # Fenster auflisten
+    ./tes32.exe windows              # dasselbe als Befehl
+    ./tes32.exe focused              # wo arbeitet der Nutzer gerade
+    ./tes32.exe read --pick 4        # Baum des Fensters Nr. 4
+    ./tes32.exe read --pick 4 6 30   # Tiefe 6, 30 s
+    ./tes32.exe read "Notepad"       # Baum per Titelteil
+    ./tes32.exe read --text --pick 4 # Text des Fensters Nr. 4
+    ./tes32.exe watch --pick 2 --interval 5 --rounds 16 --depth 12
+    ./tes32.exe notifications        # Dialoge, Tooltips, Toasts, Popups
+    ./tes32.exe find "Datei"         # Element mit diesem Namen suchen
+    ./tes32.exe excel                # laufende Excel-Mappe: aktive Zelle und Format
+    ./tes32.exe press OK             # Knopf mit genau diesem Namen drücken
+    ./tes32.exe press OK --dry-run   # nur zeigen, was getroffen würde
+    ./tes32.exe read --dialogs --press 1   # Dialog 1 aus dem Bericht: Vorgabeknopf drücken
+    ./tes32.exe read --dialogs --states    # je Knopf den MSAA-Zustand (Diagnose)
+    ./tes32.exe shot --in Word --out '\\wsl.localhost\golang\root\bild.png'
+    ./tes32.exe read --dialogs --press "Ja" # Knopf nach Namen, Bericht und Handlung in einem
+    ./tes32.exe toggle NAME          # Haken oder Umschalter betätigen
+    ./tes32.exe select NAME          # Eintrag auswählen
+    ./tes32.exe expand NAME          # aufklappen (collapse für zu)
+    ./tes32.exe close "Notepad"      # Fenster schließen, Fokus bleibt wo er war
+    ./tes32.exe excel --sheets       # Blätter mit benutztem Bereich
+    ./tes32.exe excel --range A1:D4  # Bereich: Anzeige, Zahlenformat, fett
+    ./tes32.exe excel --workbook NAME # bei mehreren offenen Mappen die gemeinte
     ./scripts/compare-ranges.sh A1:H1 A1374:H1374  # Original gegen Kopie
     ./scripts/compare-sheet.sh A1:D4                # Bildschirm gegen gespeicherte Datei
 
-Jeder Befehl kennt seine eigene Hilfe: ./chen32.exe press --help zeigt
-Argumente, Schalter und Beispiele. ./chen32.exe --help listet alle Befehle.
+Jeder Befehl kennt seine eigene Hilfe: ./tes32.exe press --help zeigt
+Argumente, Schalter und Beispiele. ./tes32.exe --help listet alle Befehle.
 Gemeinsame Schalter (--filter, --coords, --reading-order, --sink, --act-log)
 gelten vor jedem Befehl.
 
-Ein Befehl, drei Ansichten (15.11.2026): chen read liest den Baum (--tree, die
+Ein Befehl, drei Ansichten (15.11.2026): tes read liest den Baum (--tree, die
 Vorgabe), den Text (--text) oder die Dialoge (--dialogs). Die früheren Befehle
-chen text und chen report gibt es nicht mehr, auch nicht als Alias. Ein Schalter,
+tes text und tes report gibt es nicht mehr, auch nicht als Alias. Ein Schalter,
 der zu einem anderen Modus gehört, endet mit Rückgabewert 2 und nennt den
 Schalter, statt still etwas anderes zu tun.
 
 Eine Mappe, die aus WSL geöffnet wurde, landet in der geschützten Ansicht -
-dort erreicht chen das Excel-Objekt nicht. Einmal "Bearbeitung aktivieren"
-drücken, dann liest chen normal. compare-sheet übersetzt den Windows-Pfad
+dort erreicht tes das Excel-Objekt nicht. Einmal "Bearbeitung aktivieren"
+drücken, dann liest tes normal. compare-sheet übersetzt den Windows-Pfad
 (\\wsl.localhost\<distro>\...) selbst in den WSL-Pfad.
     ./scripts/compare-sheet.sh A1:D4      # Schirm gegen Datei (braucht ebenezer)
-    ./chen32.exe attrs                # Schrift der Zeile am Cursor oder der Auswahl
-    ./chen32.exe attrs --json         # dasselbe als JSON
-    ./chen32.exe excel --json         # aktive Zelle als JSON (ohne Bereich)
-    ./chen32.exe version              # Fassung (beim Bauen per -ldflags gesetzt)
-    ./chen32.exe notifications --sink dialoge.log   # Ausgabe in eine Datei statt auf den Schirm
-    ./chen32.exe read --dialogs       # offene Dialoge: Text, Knöpfe, Vorgabeknopf
-    ./chen32.exe read --dialogs --json # dasselbe als JSON für den Agenten
-    ./chen32.exe patterns NAME        # welche Muster ein Element anbietet
-    ./chen32.exe default NAME         # Vordergrundaktion der alten Schicht
-    ./chen32.exe gui probe.js         # Fenster aus einem Skript bauen (siehe unten)
+    ./tes32.exe attrs                # Schrift der Zeile am Cursor oder der Auswahl
+    ./tes32.exe attrs --json         # dasselbe als JSON
+    ./tes32.exe excel --json         # aktive Zelle als JSON (ohne Bereich)
+    ./tes32.exe version              # Fassung (beim Bauen per -ldflags gesetzt)
+    ./tes32.exe notifications --sink dialoge.log   # Ausgabe in eine Datei statt auf den Schirm
+    ./tes32.exe read --dialogs       # offene Dialoge: Text, Knöpfe, Vorgabeknopf
+    ./tes32.exe read --dialogs --json # dasselbe als JSON für den Agenten
+    ./tes32.exe patterns NAME        # welche Muster ein Element anbietet
+    ./tes32.exe default NAME         # Vordergrundaktion der alten Schicht
+    ./tes32.exe gui probe.js         # Fenster aus einem Skript bauen (siehe unten)
 
 Jede Aktion schreibt ausserdem eine Protokollzeile, die mit "act: " beginnt:
 was getan wurde, an welchem Element in welchem Fenster, unter welcher Stufe,
@@ -102,12 +102,12 @@ holt ein Fenster nach vorn, ohne dass --yes es verlangt.
 
 ## Fenster bauen: gui FILE.js
 
-Die Gegenrichtung zum Lesen: `chen gui` baut aus einem JavaScript ein echtes
+Die Gegenrichtung zum Lesen: `tes gui` baut aus einem JavaScript ein echtes
 Win32-Fenster. Damit kann eine Probe ihren eigenen Dialog erzeugen, statt
 PowerShell und WinForms zu starten.
 
-  ./chen32.exe gui scripts/gui-beispiel.js &
-  ./chen32.exe read "chen gui Beispiel"
+  ./tes32.exe gui scripts/gui-beispiel.js &
+  ./tes32.exe read "tes gui Beispiel"
 
 Das Skript beschreibt das Fenster als Baum aus Objekten, ein Aufruf, ein Fenster:
 
@@ -157,7 +157,7 @@ schreibt auf stdout, `close()` schließt das Fenster, `messageBox(text, title?)`
 zeigt eine native Meldung, `act({action: "press", element: "OK", window: "..."})`
 gibt einen Auftrag an den Aktor (Antwort mit verdict, finding, path, raised, ms).
 
-Takt und Fensterereignisse (chen-3lf, seit 13.11.2026):
+Takt und Fensterereignisse (tes-3lf, seit 13.11.2026):
 
   tick(500, () => log("runde"))   // läuft im Fenster-Thread, stopTick() beendet
   onEvent((e) => log(e.kind, e.window))
@@ -180,13 +180,13 @@ Ein Ereignis bekommt den Wert seines Elements als Argument:
 
   lineEdit({name: "pfad", text: "C:\\Temp", onTextChanged: (v) => log("neu: " + v)})
 
-Am Ende des Laufs schreibt chen eine Zeile und, mit `--result`, eine Datei:
+Am Ende des Laufs schreibt tes eine Zeile und, mit `--result`, eine Datei:
 
-  chen-gui-result {"values":{"pfad":"C:\\Temp","groesse":{"index":1,"text":"mittel"}},"result":{"knopf":"OK"}}
+  tes-gui-result {"values":{"pfad":"C:\\Temp","groesse":{"index":1,"text":"mittel"}},"result":{"knopf":"OK"}}
 
 Ein Element mit `name` bekommt außerdem diesen Namen als zugänglichen Namen am
 Fenster, über MSAA-Annotation. NVDA liest dann "pfad, Edit" statt nur "Edit",
-und `chen type --field pfad` sowie `chen press` finden das Feld. Ohne Namen
+und `tes type --field pfad` sowie `tes press` finden das Feld. Ohne Namen
 bleibt es beim nackten Control.
 
 Werte: Textfelder ihren Text, checkBox true/false, comboBox und listBox
@@ -197,26 +197,26 @@ nach dem Schließen sind die Steuerelemente weg und antworten leer (gemessen
 Drei Dinge, die man wissen muss:
 
 - Blockierend: das Fenster hält den Prozess, bis es geschlossen wird. Also im
-  Hintergrund starten und in einem zweiten chen-Aufruf lesen. Ein Message-Loop
+  Hintergrund starten und in einem zweiten tes-Aufruf lesen. Ein Message-Loop
   und ein UIA-Lauf im selben Prozess würden um denselben Thread streiten.
 - `onTextChanged` feuert schon beim Aufbau, weil das Setzen des Starttextes ein
   Änderungsereignis auslöst. Wer das nicht will, prüft im Skript auf den Wert.
 - Leertaste drückt den Knopf, der den Fokus hat, und NVDA-Auslösen ebenfalls.
-  Enter tut es seit 12.11.2026 auch (chen-84u): eine eigene Tastenaktion läuft
+  Enter tut es seit 12.11.2026 auch (tes-84u): eine eigene Tastenaktion läuft
   vor der Windows-Dialogroutine und schickt BM_CLICK an den fokussierten Knopf.
   Gemessen mit Fokus auf "Erster": Log "triggered: focus=0x9308d4
   class=\"Button\"" und der Knopf handelte. Ausserhalb des Fensters bleibt Enter
-  das, was Windows daraus macht; der Weg gilt nur für chens eigene Fenster.
+  das, was Windows daraus macht; der Weg gilt nur für tes eigene Fenster.
 - Unter der Haube steht github.com/lxn/walk, also echte Controls:
   SysTreeView32, SysListView32, SysHeader32, Button, ComboBox,
   msctls_statusbar32. Nur die sind für NVDA und den UIA-Baum brauchbar.
   Selbst gezeichnete Flächen wären unsichtbar.
 
 Die Common-Controls-6-Ressource muss eingebettet sein, sonst bricht der Start
-mit "TTM_ADDTOOL failed" ab. `scripts/build-chen.sh` erzeugt sie aus
-`scripts/chen.exe.manifest` und baut gestrippt.
+mit "TTM_ADDTOOL failed" ab. `scripts/build-tes.sh` erzeugt sie aus
+`scripts/tes.exe.manifest` und baut gestrippt.
 
-Gegenprobe: `scripts/gui-smoke.sh` baut das Beispielfenster und prüft mit chen
+Gegenprobe: `scripts/gui-smoke.sh` baut das Beispielfenster und prüft mit tes
 selbst, ob Baum, Liste, Kopfzeile, Statuszeile und Knöpfe als echte Controls
 im Baum stehen.
 
@@ -284,7 +284,7 @@ Drei Eigenheiten, die man beim Auswerten kennen muss:
 Anlass: das Add-on copyTrim sollte beim Kopieren aus dem Terminal die Leerzeichen am
 Zeilenende entfernen. Der kopierte Text lag noch in einem unbenannten Notepad-Fenster.
 
-    ./chen32.exe read --text --pick 4 5 20
+    ./tes32.exe read --text --pick 4 5 20
 
 Ergebnis: 5 Zeilen, 0 Zeilen mit Leerzeichen am Ende, Einrückung der Zeile mit dem
 Statusbalken unverändert (zwei führende Leerzeichen). Damit ist der Trim unabhängig
@@ -332,9 +332,9 @@ einer Zugriffsverletzung ab; deshalb die Abfrage über Windows direkt.
 
 ## formats: Formatwerte je Absatz
 
-    ./chen32.exe formats "stylprobe"          # Absatzliste mit Werten
-    ./chen32.exe formats --pick 8 --json
-    ./chen32.exe dump-attributes --pick 8 --para 3   # Diagnose
+    ./tes32.exe formats "stylprobe"          # Absatzliste mit Werten
+    ./tes32.exe formats --pick 8 --json
+    ./tes32.exe dump-attributes --pick 8 --para 3   # Diagnose
 
 Je Absatz: Textanfang, Lage [links,oben BreitexHöhe], Schrift, Größe, fett,
 kursiv, unterstrichen, Name der Formatvorlage, Zeilenabstand.
@@ -355,8 +355,8 @@ sein sollen, entscheidet der Aufrufer (entschieden 11.11.2026).
 
 ### Grundlinie: einen Stand festhalten und gegen ihn vergleichen
 
-    ./chen32.exe formats "alt.rtf" --save alt-format.json
-    ./chen32.exe formats "neu.rtf" --against alt-format.json
+    ./tes32.exe formats "alt.rtf" --save alt-format.json
+    ./tes32.exe formats "neu.rtf" --against alt-format.json
 
 --save schreibt die Absatzliste in eine Datei, und zwar nur auf ausdrücklichen
 Aufruf: eine Grundlinie, die sich selbst erneuert, taugt nicht als Bezug.
@@ -377,8 +377,8 @@ den Umbau auf Vorlagen passt das, weil dort die Zahl der Absätze gleich bleibt.
 
 ## shot: Aufnahme und Vergleich zweier Stände
 
-    ./chen32.exe shot --in "alt.rtf" --out alt.png
-    ./chen32.exe shot --in "neu.rtf" --diff alt.png --crop-body
+    ./tes32.exe shot --in "alt.rtf" --out alt.png
+    ./tes32.exe shot --in "neu.rtf" --diff alt.png --crop-body
 
 Die Aufnahme schreibt neben das Bild eine kleine Notiz (alt.png.json) mit Größe
 und der Lage des Dokumentkörpers im Bild. Der Vergleich braucht beides, und das
@@ -402,19 +402,19 @@ verschiedene Bildgrößen nach dem Schnitt), 3 Aufnahme gescheitert.
 Grenzen, gemessen 11.11.2026: verglichen wird nur, was im Fenster sichtbar ist;
 ein geänderter Absatz unterhalb der Seitenkante erscheint nicht. Fenster mit
 gleichem Zoom und ohne Markierung sind Voraussetzung, und den Zoom stellt der
-Aufrufer, nicht chen.
+Aufrufer, nicht tes.
 
 ## attrs: Formatierung lesen
 
-    ./chen32.exe attrs "attrs-word"        # Fenster mit markiertem Text
-    ./chen32.exe attrs --pick 3 --json
+    ./tes32.exe attrs "attrs-word"        # Fenster mit markiertem Text
+    ./tes32.exe attrs --pick 3 --json
 
 Ohne Auswahl wächst der Bereich auf die Zeile unter dem Cursor. In Word nimmt
 --attrs den Bereich mit dem meisten Text, also den Dokumentkörper, nicht das
 Suchfeld im Menüband (vorher kam dort ein leerer Bereich heraus). Eine gemischte
 Auswahl meldet sich als "mixed", nicht als eine Schrift.
 
-Seit 13.11.2026 liest attrs auch die Absatzwerte (chen-1v2): alignment
+Seit 13.11.2026 liest attrs auch die Absatzwerte (tes-1v2): alignment
 (left, centered, right, justified), indentFirstLine, indentLeading und
 indentTrailing in Punkten. Gemessen an einem Word-Dokument mit zentriertem
 Absatz und 36 pt Erstzeileneinzug: "alignment: centered", "indentFirstLine:
@@ -427,12 +427,12 @@ Zellen formatieren) als Kindfenster der Klasse bosa_sdm_*, nicht als eigenes
 Fenster und nicht als NUIDialog. Der Bericht liest sie mit (seit 10.11.2026);
 vorher meldete er "no dialog open", während Seite einrichten offen war.
 
-Im mehrspaltigen Dialog Seite einrichten liest chen:
+Im mehrspaltigen Dialog Seite einrichten liest tes:
   text: Seitenränder, Bundstegposition:, Ausrichtung, Seiten, Mehrere Seiten:,
         Vorschau, Übernehmen für:
   fields: Oben:, Unten:, Links:, Rechts:, Bundsteg:
   buttons: Direkthilfe, Schließen, Als Standard festlegen, OK, Abbrechen
-Die Felder heißen bei Word alle "RichEdit Control"; chen nennt sie nach der
+Die Felder heißen bei Word alle "RichEdit Control"; tes nennt sie nach der
 Beschriftung links daneben. Doppelte Beschriftungen (Text und Steuerelement mit
 gleichem Namen auf einer Zeile) fallen weg.
 
@@ -440,7 +440,7 @@ gleichem Namen auf einer Zeile) fallen weg.
 
 Das Windows-11-Notepad öffnet seinen Speichern-Dialog nicht mehr als eigenes
 Fenster der Klasse #32770, sondern als XAML-Popup im App-Fenster: ein Kind der
-Klasse Popup mit einer Frage als Text und den Knöpfen. chen erkennt solche
+Klasse Popup mit einer Frage als Text und den Knöpfen. tes erkennt solche
 Popups seit 12.11.2026, wenn sie mindestens zwei Knöpfe und einen Text von
 mindestens acht Zeichen tragen; Menüs und Tooltips fallen damit raus.
 Der Titel kommt aus der Frage, weil das Popup selbst keinen hat:
@@ -460,7 +460,7 @@ Fokuswechsel haben bei UIA einen eigenen Anmeldeweg
 (IID c270f6b5-5c69-4290-9745-7a7f97169468). Als gewöhnliches Ereignis
 angemeldet antwortet UIA mit E_INVALIDARG, mit der falschen IID mit
 E_NOINTERFACE (beides 12.11.2026 gemessen).
-UIA meldet Fokus nur desktopweit; chen behält mit --pick die Meldungen des
+UIA meldet Fokus nur desktopweit; tes behält mit --pick die Meldungen des
 überwachten Prozesses und verwirft die übrigen.
 
 Mit --pick endet der Lauf, sobald das überwachte Fenster verschwindet, und
@@ -473,37 +473,37 @@ Die Nummer ist nur ein Schnappschuss: während ein Programm startet, verschieben
 sich die Fensternummern, und ein Mitschnitt landet dann am falschen Fenster
 (gemessen 12.11.2026 mit Outlook, zweimal). Titelteil und pid:N bleiben stabil:
 
-    ./chen32.exe events --pick Posteingang 600
-    ./chen32.exe events --pick pid:7200 600
+    ./tes32.exe events --pick Posteingang 600
+    ./tes32.exe events --pick pid:7200 600
 
 Schließt das gebundene Fenster, während das Programm ein anderes behält,
 schaltet der Lauf auf dieses Fenster um und schreibt window-changed. Erst wenn
 das Programm kein Fenster mehr hat, kommt window-gone.
 
-## Browser im Fenster: chen browser
+## Browser im Fenster: tes browser
 
 Startet einen Chromium-Browser mit eigenem Profil und legt sein Fenster in ein
-chen-Fenster. Zwei Betriebsarten, weil Chromium sie erzwingt:
+tes-Fenster. Zwei Betriebsarten, weil Chromium sie erzwingt:
 
-    ./chen32.exe browser --url https://example.org --overlay
-    ./chen32.exe browser --url file:///C:/Temp/probe.html
-    ./chen32.exe browser --url ... --exe "C:\...\msedge.exe"
-    ./chen32.exe browser --attach 13584 --title "Fenster"
+    ./tes32.exe browser --url https://example.org --overlay
+    ./tes32.exe browser --url file:///C:/Temp/probe.html
+    ./tes32.exe browser --url ... --exe "C:\...\msedge.exe"
+    ./tes32.exe browser --attach 13584 --title "Fenster"
 
 getrennt, die Vorgabe: das Browserfenster bleibt ein eigenes Fenster, die Leiste
-steht daneben in einem eigenen chen-Fenster und steuert über das DevTools
+steht daneben in einem eigenen tes-Fenster und steuert über das DevTools
 Protokoll. Für NVDA ist das der einzige Weg, der sich wie eine Webseite verhält:
 Lesemodus, Formularfelder, Tab-Navigation. Belegt 12.11.2026 am Seitenbaum mit
 Document [id=RootWebArea] und daran, dass die Seite im eigenen Fenster als
 Dokument vorgelesen wird.
 
 eingebettet, mit --embed: das Browserfenster wird echtes Kind der Fläche, Titel
-und Leiste in einem Fenster. Der Seiteninhalt ist für chen lesbar, 209 bis 626
+und Leiste in einem Fenster. Der Seiteninhalt ist für tes lesbar, 209 bis 626
 Knoten je Seite, aber NVDA kommt nur über Objekt-Navigation an die Seite heran
 und bietet keinen Lesemodus. Zweimal von Martin bestätigt (12.11.2026), deshalb
 nicht mehr die Vorgabe.
 
-Der Grund ist Chromium, nicht chen: den Baum des Seiteninhalts gibt es nur für
+Der Grund ist Chromium, nicht tes: den Baum des Seiteninhalts gibt es nur für
 ein oberstes Fenster seines Prozesses frei. Drei Versuche halfen nicht:
 --force-renderer-accessibility, --disable-features=CalculateNativeWinOcclusion
 und eine eigene Zugriffsanfrage an das Renderer-Fenster. Mit --frame bleibt der
@@ -517,7 +517,7 @@ Fenster geht an den Browser, Tastatur und Screenreader arbeiten wie gewohnt
 
 ### Beispiel: Browser-Oberfläche mit Leiste
 
-    ./chen32.exe browser --toolbar --url file:///C:/Temp/probe.html --title "chen Browser"
+    ./tes32.exe browser --toolbar --url file:///C:/Temp/probe.html --title "tes Browser"
 
 Oben eine Leiste mit Zurück, Vorwärts, Neu laden, einem Adressfeld (zugänglicher
 Name "Adresse") und Öffnen, darunter die Browserfläche. Enter im Adressfeld
@@ -527,11 +527,11 @@ der Seiteninhalt lesbar bleibt.
 Zurück, Vorwärts, Neu laden und Öffnen gehen über das DevTools-Protokoll, also
 über die Seite selbst: die Sitzung bleibt erhalten, es wird nichts neu gestartet.
 Der Browser bekommt dafür --remote-debugging-port=0, die Nummer steht in
-DevToolsActivePort im Profilordner, und chen spricht die Seite direkt an
+DevToolsActivePort im Profilordner, und tes spricht die Seite direkt an
 (cdp.go, ein kleiner WebSocket-Client ohne fremde Bibliothek). Fällt der Port
-aus, weicht chen auf Neustart aus, dann gehen Eingaben in Formularen verloren.
+aus, weicht tes auf Neustart aus, dann gehen Eingaben in Formularen verloren.
 
-Gemessen 12.11.2026: Öffnen wechselte von "chen Einbettungsprobe" auf "Zweite
+Gemessen 12.11.2026: Öffnen wechselte von "tes Einbettungsprobe" auf "Zweite
 Seite" bei unveränderter Prozessnummer (24756), Zurück wieder zurück, ebenfalls
 ohne Neustart; das Fenster blieb an seinem Platz (Bildschirm 58,127 bei Fenster
 51,51).
@@ -541,9 +541,9 @@ ohne Neustart; das Fenster blieb an seinem Platz (Bildschirm 58,127 bei Fenster
 Ein Sensor für das Gefühl "es hängt", ohne tickende Zahlen auf dem Schirm.
 Ein Prozess, viele Runden, keine Zeile je Runde, am Ende eine einzige:
 
-    ./chen32.exe latency --in Outlook --interval 5 --minutes 30 --out latency.jsonl
-    ./chen32.exe latency --pick pid:7200 --interval 10 --minutes 60 --out latency.jsonl
-    ./chen32.exe latency --rounds 5 --interval 1 --out probe.jsonl
+    ./tes32.exe latency --in Outlook --interval 5 --minutes 30 --out latency.jsonl
+    ./tes32.exe latency --pick pid:7200 --interval 10 --minutes 60 --out latency.jsonl
+    ./tes32.exe latency --rounds 5 --interval 1 --out probe.jsonl
 
 Jede Runde läuft den UIA-Baum des Zielfensters ab (Tiefe über --depth, Vorgabe 6)
 und schreibt eine JSON-Zeile mit Uhrzeit, Fenstertitel, Prozessnummer, Knotenzahl
@@ -568,7 +568,7 @@ langsamste, weil der Cache noch kalt ist (gemessen 12.11.2026: 228 ms, danach
 
 Name, Value und ToggleState. Nur Name war zu wenig: Tippen in ein Feld ändert
 Value, ein Haken ändert ToggleState, und beides blieb stumm (gemessen 12.11.2026
-an einem chen-gui-Fenster: 0 Ereignisse beim Tippen, seit dem Abonnement von
+an einem tes-gui-Fenster: 0 Ereignisse beim Tippen, seit dem Abonnement von
 30045 und 30086 kommen `property 30045: Edit "feld"` und
 `property 30086: CheckBox "haken"`).
 
@@ -586,7 +586,7 @@ Der ganze Ablauf sieht dann so aus:
 
 ## Geometrie im Baumdruck: --coords
 
-    ./chen32.exe read --text --pick 2 --reading-order --coords
+    ./tes32.exe read --text --pick 2 --reading-order --coords
 
 Hängt an jede Zeile Lage und Größe des Elements: [links,oben breitexhoehe].
 Damit lässt sich die Lesereihenfolge gegen die wirkliche Lage prüfen; ohne
@@ -609,7 +609,7 @@ Kombinationsfelder, nicht zum Öffnen von Word-Menüs.
 Jede Aktion schreibt ihre Zeile als Text. Mit --act-log daneben auch als
 JSON-Zeile, eine pro Aktion, angehängt, nie überschrieben:
 
-    ./chen32.exe read --dialogs --press OK --act-log /root/.hermes/cache/acts.jsonl
+    ./tes32.exe read --dialogs --press OK --act-log /root/.hermes/cache/acts.jsonl
 
 Eine Zeile trägt Zeit, Aktion, Ziel, Fenster, Prozess, Elementpfad, Stufe,
 Ergebnis und Befund. Sie trägt keinen eingetippten Text (nur die Zeichenzahl),
@@ -618,8 +618,8 @@ des Bildschirms.
 
 Aus dem Protokoll wird ein Makro:
 
-    ./chen32.exe macro-from-log /root/.hermes/cache/acts.jsonl --out neu.js
-    ./chen32.exe macro aus-neu.js
+    ./tes32.exe macro-from-log /root/.hermes/cache/acts.jsonl --out neu.js
+    ./tes32.exe macro aus-neu.js
 
 Nur bestätigte Schritte kommen hinein, in ihrer Reihenfolge, jeder mit Fenster
 und Ziel, und jeder mit zwei Zusicherungen: der Dialog muss vor dem Drücken da
@@ -628,19 +628,19 @@ Fehlt der Dialog, bricht das Makro ab, ohne zu drücken. Was nicht abspielbar is
 fehlen: Tippen (der Text wird nie protokolliert), Tastatureingaben und Aktionen,
 für die es noch keine Makrofunktion gibt.
 
-## Aufträge an den Aktor: chen act
+## Aufträge an den Aktor: tes act
 
-`chen act` nimmt Aufträge als JSON-Zeilen von stdin, eine Antwortzeile je
+`tes act` nimmt Aufträge als JSON-Zeilen von stdin, eine Antwortzeile je
 Auftrag:
 
-    printf '%s\n' '{"num":1,"action":"toggle","element":"Testhaken","window":"Buttonprobe"}' | ./chen32.exe act
+    printf '%s\n' '{"num":1,"action":"toggle","element":"Testhaken","window":"Buttonprobe"}' | ./tes32.exe act
 
 Ein Auftrag kennt nur diese Schlüssel: num, action, element, window, value, yes,
 depth. Im GUI-Skript kommt `then` dazu (eine Funktion, die die Antwort
 bekommt, damit der Auftrag neben der Fensterschleife läuft); er geht nicht an
 den Aktor. Jeder andere Schlüssel wird abgelehnt ("act: bad order: json: unknown
 field ...") und nichts ausgeführt - seit 13.11.2026, weil ein gemeinter
-Trockenlauf sonst wirklich gedrückt hätte (chen-ykb). Einen Trockenlauf-Schalter
+Trockenlauf sonst wirklich gedrückt hätte (tes-ykb). Einen Trockenlauf-Schalter
 gibt es im Auftrag nicht.
 
 Aktionen im Fenster: toggle, select, expand, collapse, press, default, close.
@@ -649,20 +649,20 @@ excel-set. Antwort: verdict, finding, path, raised, ms, bei Fehlern error.
 verdict ist confirmed, not confirmed, unverifiable, refused, notfound oder error.
 
 Gefunden wird wie im Bericht, also auch in eingebetteten Dialogen: passen
-Fenster- und Dialogtitel nicht zusammen, sucht chen im eingebetteten Dialog und
-prüft dessen Titel gegen den Fensterfilter (chen-gn3, gemessen 13.11.2026 am
+Fenster- und Dialogtitel nicht zusammen, sucht tes im eingebetteten Dialog und
+prüft dessen Titel gegen den Fensterfilter (tes-gn3, gemessen 13.11.2026 am
 Word-Druckdialog). Die Stufe entscheidet weiter über die Ausführung: folgenreiche
 Namen wie Abbrechen oder Speichern bleiben "locked" und brauchen --yes, auch im
 Dialog.
 
-## Eigene Eingaben aufzeichnen: chen record
+## Eigene Eingaben aufzeichnen: tes record
 
-Stufe C zeichnet Martins Klicks und Tasten auf, nicht chens Aktionen. Nur
+Stufe C zeichnet Martins Klicks und Tasten auf, nicht tes Aktionen. Nur
 Fenster, deren Prozess und Titel auf der Erlaubnisliste stehen, werden gesehen;
 Tasten kommen als Aktion ins Protokoll (Enter, Leertaste, Tab, Escape, Pfeile),
 nie als Zeichen; in Passwortfeldern pausiert die Aufzeichnung.
 
-    ./chen32.exe record --allow Notepad --for 30s --out /root/.hermes/cache/record.jsonl
+    ./tes32.exe record --allow Notepad --for 30s --out /root/.hermes/cache/record.jsonl
 
 Die Datei hat dasselbe Zeilenformat wie --act-log (Stufe B), ein aufgezeichneter
 Klick wird nach dem Lauf per UIA zum Element (Name, Rolle, Pfad). Aus ihr wird
@@ -671,12 +671,12 @@ in docs/aufzeichnung-stufe-c.md.
 
 ## Tippen: --type (strengste Stufe)
 
-    ./chen32.exe type "Meier" --field "Name" --in "Tableprobe" --yes
-    ./chen32.exe type "Meier" --field "Name" --in Word --dry-run   # nur prüfen
-    ./chen32.exe type "Meier" --field "id:Body" --in Word --yes    # Feld über AutomationId
+    ./tes32.exe type "Meier" --field "Name" --in "Tableprobe" --yes
+    ./tes32.exe type "Meier" --field "Name" --in Word --dry-run   # nur prüfen
+    ./tes32.exe type "Meier" --field "id:Body" --in Word --yes    # Feld über AutomationId
 
 Tippen ist die strengste Stufe (stage type) und läuft nur über ValuePattern;
-den Wert liest chen danach zurück und vergleicht ihn. Verweigert wird, ohne
+den Wert liest tes danach zurück und vergleicht ihn. Verweigert wird, ohne
 Ausnahme und auch mit --yes:
 
 - ein Feld ohne Namen oder ein Aufruf ohne benanntes Fenster (--in oder --pick)
@@ -688,7 +688,7 @@ Ausnahme und auch mit --yes:
 Der eingetippte Text erscheint nie in der Ausgabe, nur die Zeichenzahl, das
 Feld, das Fenster und das Ergebnis. Ohne --dry-run verlangt jeder Aufruf --yes.
 
-Ist der Name der einer Beschriftung, nimmt chen das Feld rechts daneben, wenn
+Ist der Name der einer Beschriftung, nimmt tes das Feld rechts daneben, wenn
 genau eines in Frage kommt; bei mehreren Kandidaten wird verweigert. Ein Name
 mit id: davor trifft die AutomationId statt des Namens.
 
@@ -700,13 +700,13 @@ bricht das Makro mit einem Fehler ab.
 
 Für Fenster ohne ValuePattern, vor allem Word-Dokumente:
 
-    ./chen32.exe send-text "Hallo" --in "Dokument1 - Word" --yes
-    ./chen32.exe send-text "Hallo" --in Notepad --dry-run --yes
+    ./tes32.exe send-text "Hallo" --in "Dokument1 - Word" --yes
+    ./tes32.exe send-text "Hallo" --in Notepad --dry-run --yes
 
 --send-text geht über die Tastatur, deshalb gelten strengere Bedingungen als bei
 --type:
 
-- Das Fenster muss schon im Vordergrund sein. chen holt es nicht nach vorn,
+- Das Fenster muss schon im Vordergrund sein. tes holt es nicht nach vorn,
   sondern verweigert und nennt das Fenster, das gerade vorn ist.
 - Der Fokus darf nicht in einem Passwortfeld stehen (geprüft am Fensterstil).
 - Das Fenster muss Text über TextPattern lesbar machen, sonst wäre das Ergebnis
@@ -746,7 +746,7 @@ Anbieter seine Elemente ausgibt. Die Regel:
 Der Baumausdruck folgt standardmäßig weiter der Anbieterreihenfolge; mit
 --reading-order sortiert er die Geschwister nach derselben Regel:
 
-    ./chen32.exe read --text --pick 10 --reading-order
+    ./tes32.exe read --text --pick 10 --reading-order
 
 Gemessen am 10.11.2026 mit scripts/windows-probes/columnprobe.ps1 (zwei
 versetzte Spalten, rechte zuerst angelegt): Der Anbieter lieferte rechts vor
@@ -757,13 +757,13 @@ zeilenweise: Beschriftung, Feld, nächste Zeile.
 
 ## Prüfbild eines Fensters: --shot
 
-    ./chen32.exe shot [--in TITEL | --pick N] [--out PFAD] [--json]
+    ./tes32.exe shot [--in TITEL | --pick N] [--out PFAD] [--json]
 
 Ein Bild, um zu prüfen, ob ein Dokument so aussieht wie erwartet. Kein
 Steuerweg: Aktionen laufen über UIA, nie über Pixel.
 
 Aufgenommen wird mit PrintWindow und PW_RENDERFULLCONTENT, das Fenster wird
-dafür nicht nach vorn geholt. chen prüft danach, ob das Bild etwas trägt
+dafür nicht nach vorn geholt. tes prüft danach, ob das Bild etwas trägt
 (nicht leer, nicht einfarbig, Größe passt) und sagt es: "plausible" oder
 "not plausible" mit Begründung. Ohne --out landet das Bild im temporären
 Ordner des Windows-Benutzers; für ein Bild, das bleiben soll, einen Pfad nach
@@ -778,7 +778,7 @@ war nicht nötig.
 
 ## Vorgabeknopf im Bericht
 
-Drei Quellen, in dieser Reihenfolge (seit 13.11.2026, chen-5xi):
+Drei Quellen, in dieser Reihenfolge (seit 13.11.2026, tes-5xi):
 
 1. Der Dialog selbst: DM_GETDEFID liefert die Knopfnummer, bei echten
    Dialogfenstern (#32770) verlässlich. Der Bericht markiert den Knopf mit
@@ -795,13 +795,13 @@ Gemessen am 10.11.2026 an einer MessageBox mit Vorgabe "Nein": Nein trägt
 0x100 und wird erkannt, "Ja" trägt es nicht und wird nicht mehr fälschlich
 markiert. Erneut gemessen am 13.11.2026 mit derselben Vorgabe: "Nein [default
 by dialog id]", also über die Nummer des Dialogs - die Namensliste hätte hier
-"Ja" gesagt. chen read --dialogs --press drückt genau diesen Knopf. --states zeigt den
+"Ja" gesagt. tes read --dialogs --press drückt genau diesen Knopf. --states zeigt den
 Zustand jedes Knopfes zur Kontrolle.
 
 ## Ereignisse statt Polling: --events
 
-    ./chen32.exe events --pick 2 60
-    ./chen32.exe events --filter Fokusprobe --sink /pfad/events.jsonl 60
+    ./tes32.exe events --pick 2 60
+    ./tes32.exe events --filter Fokusprobe --sink /pfad/events.jsonl 60
 
 Mit --sink gehen die Ereignisse als JSON-Zeilen in eine Datei, die ein Agent
 mitliest, statt selbst nach Dialogen zu suchen. Je Zeile ein Ereignis, sofort
@@ -822,7 +822,7 @@ es 252 Zeilen in 30 Sekunden Lärm); mit --pick auf ein Fenster kommen sie dazu.
 --filter TEXT engt auf Titel oder Prozess ein und wirkt auf die Dialoge.
 
 Die Datei wird angehängt, nie überschrieben; für Dauerbetrieb einen Pfad unter
-/root/.hermes/cache/events/ nehmen und alte Dateien selbst entsorgen. chen
+/root/.hermes/cache/events/ nehmen und alte Dateien selbst entsorgen. tes
 schreibt nie unter /mnt/c und rät keinen Pfad.
 
 
@@ -867,7 +867,7 @@ Vier Dinge, die man dafür wissen muss:
   für den Browser. Was es nicht gibt: Scrollen (kein ScrollPattern) und Ziehen
   und Ablegen. Tastatur an ein fremdes Fenster geht nur über --send-text, und
   das verlangt, dass das Fenster schon im Vordergrund ist; im Hintergrund tippt
-  chen nur über ValuePattern, COM oder CDP.
+  tes nur über ValuePattern, COM oder CDP.
 - Der Toast-Zweig ist am 09.11.2026 gegen eine selbst ausgelöste Benachrichtigung
   geprüft: Titel und Text kommen vollständig aus dem Baum. Der Toast lebt nur wenige
   Sekunden; wer ihn lesen will, muss den Aufruf im selben Zug machen oder die
@@ -880,7 +880,7 @@ Vier Dinge, die man dafür wissen muss:
 - Keine Stale-Ref-Prüfung: ein Knoten, den ich halte, kann veralten, während ich den
   Baum abarbeite.
 
-Nach jeder Aktion folgt eine Kontrolle: chen liest den Zustand nach (Haken,
+Nach jeder Aktion folgt eine Kontrolle: tes liest den Zustand nach (Haken,
 auf/zu, Auswahl) und vergleicht die Fensterlage. Ausgabe "Kontrolle:
 bestätigt ..." oder "Kontrolle: unbestätigt ...".
 
@@ -893,7 +893,7 @@ Bestätigungspolitik für Aktionen, fünf Stufen:
   bound       Drücken, Schließen, Vordergrundaktion nur mit --in oder in Dialogen
   locked      Namen mit Folge (speichern, löschen, senden, beenden, abbrechen)
               brauchen --yes, auch im Dialog
-  background  Das Zielfenster liegt nicht vorn: chen versucht die Aktion zuerst
+  background  Das Zielfenster liegt nicht vorn: tes versucht die Aktion zuerst
               über die alte Schicht (LegacyIAccessible), die das Element ändert,
               ohne das Fenster zu holen. Belegt am 10.11.2026 an einem Haken,
               einem Knopf (Zähler) und am OK eines Dialogs.

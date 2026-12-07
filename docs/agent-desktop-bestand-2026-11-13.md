@@ -10,9 +10,9 @@ Ort: /root/3rd/ai/agent-desktop, Zweig main, Stand b43ac4f.
 Dieses Memo ist die Bezugsgröße für drei weitere:
 
   docs/agent-desktop-lehren-2026-11-13.md
-      Was davon für chen zu übernehmen ist, nach Nutzen geordnet.
+      Was davon für tes zu übernehmen ist, nach Nutzen geordnet.
   docs/remote-desktop-protokoll-2026-11-13.md
-      Wie chen fremde Systeme erreicht (Wirt, FFI, Transport).
+      Wie tes fremde Systeme erreicht (Wirt, FFI, Transport).
   docs/remote-screenreader-2026-11-13.md
       Die weiter gedachte Idee: fremde Desktops wie ein Screenreader.
 
@@ -27,10 +27,10 @@ Gesamt rund 340.000 Zeilen Rust, verteilt auf:
   ffi        162 Dateien    11.438 Zeilen
   CLI        103 Dateien    14.379 Zeilen
 
-Zum Vergleich chen: 57 Go-Dateien, 14.465 Zeilen.
+Zum Vergleich tes: 57 Go-Dateien, 14.465 Zeilen.
 
 Das ist der erste ehrliche Satz: agent-desktop ist kein kleiner Nachbar von
-chen. Es ist ein Produkt mit drei Plattformen, C-ABI und eigener Doku-Seite.
+tes. Es ist ein Produkt mit drei Plattformen, C-ABI und eigener Doku-Seite.
 
 ## Aufbau
 
@@ -59,7 +59,7 @@ macOS-Adapter an der AX-Schnittstelle.
 ## Das eigentliche Kapital: das Vokabular
 
 Wichtiger als der Trait ist CONCEPTS.md. Dort steht, was ein Element ist, was
-ein Beweis ist und was ein Fehlschlag bedeutet. Die Punkte, die chen direkt
+ein Beweis ist und was ein Fehlschlag bedeutet. Die Punkte, die tes direkt
 betreffen:
 
 Evidence Tri-State
@@ -104,7 +104,7 @@ Actionability Battery
   überhaupt erreichbar" an fünf Punkten, der Mauspfad fragt "erreicht genau
   dieser eine Punkt das Ziel".
 
-## Was gemessen wurde und chens Erfahrung deckt
+## Was gemessen wurde und tes Erfahrung deckt
 
 Diese Zeilen stammen aus probes/windows/FINDINGS.md und sind mit Zeilen-IDs
 zitierbar:
@@ -126,7 +126,7 @@ A21-6
   SetForegroundWindow gelang in fünf Versuchen null Mal beim ersten Versuch,
   auch beim zweiten nicht. Folge: endliches Budget von zwei Versuchen, Erfolg
   wird durch Nachlesen bestätigt, nicht durch den Rückgabewert. Der
-  Alt-Tastendruck-Trick, den chen benutzt, wird hier bewusst nicht verwendet.
+  Alt-Tastendruck-Trick, den tes benutzt, wird hier bewusst nicht verwendet.
 
 A24-16
   Widerlegt die eigene frühere Annahme: Fensteraktivierung über eine
@@ -152,7 +152,7 @@ Wichtig, damit das Bild nicht schief wird:
   Projekts (AGENTS.md): jeder Fehler muss über die gemeinsamen Verträge der
   Plattform wirken, nie über Anwendungsnamen.
 
-Chens Stufe 3 und 4 (Word-Formatwerte, Excel-über-COM) sind damit ein
+tes Stufe 3 und 4 (Word-Formatwerte, Excel-über-COM) sind damit ein
 Vorsprung, den diese Bibliothek nicht hat.
 
 ## Die Ereignisse, die es gibt
@@ -181,7 +181,7 @@ docs/remote-screenreader-2026-11-13.md.
 ## Die C-Bibliothek
 
 Die FFI (crates/ffi) ist eine cdylib für den Aufruf im selben Prozess: C, C++,
-Python über ctypes, Go über cgo, Swift, Node. Sie ist der Grund, warum chen
+Python über ctypes, Go über cgo, Swift, Node. Sie ist der Grund, warum tes
 fremde Systeme nicht selbst nachbauen muss.
 
   ABI-Hauptversion 7, Handshake über ad_init(7)
