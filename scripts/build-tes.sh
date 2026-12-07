@@ -25,11 +25,14 @@ else
 	exit 1
 fi
 
-LDFLAGS="-H windowsgui=false"
+VERSION=$(cat VERSION 2>/dev/null | tr -d '[:space:]')
+[ -n "$VERSION" ] || VERSION=dev
+
+LDFLAGS="-X main.buildVersion=$VERSION"
 case "$1" in
 --debug) ;;
-*) LDFLAGS="-s -w" ;;
+*) LDFLAGS="$LDFLAGS -s -w" ;;
 esac
 
 GOOS=windows GOARCH=386 CGO_ENABLED=0 go build -ldflags "$LDFLAGS" -o tes32.exe .
-ls -l tes32.exe | awk '{printf "tes32.exe  %d bytes\n", $5}'
+ls -l tes32.exe | awk '{printf "tes32.exe  %d bytes  version %s\n", $5, "'"$VERSION"'"}'

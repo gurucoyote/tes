@@ -1,0 +1,70 @@
+# Everything that proves the source: formatting, vet, and the Windows binary.
+#
+# tes is a Windows tool built from any host, so the CI runner cross-compiles it
+# and does not run it. The real acceptance is a probe on a live window, which
+# needs a Windows desktop and stays a local step (README, "Fertig heisst
+# gefahren").
+name: build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: auto
+  CGO_ENABLED: "0"
+
+jobs:
+  source:
+    name: gofmt, vet, build (windows/386)
+    runs-on: ubuntu-latest
+    steps:
+      - name: tes
+        uses: actions/checkout@v4
+
+      - name: Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "not gofmt'ed:"
+            echo "$unformatted"
+            for f in $unformatted; do gofmt -d "$f" | head -40; done
+            exit 1
+          fi
+
+      - name: go vet
+        run: GOOS=windows GOARCH=386 go vet ./...
+
+      - name: build
+        run: |
+          version=$(cat VERSION)
+          GOOS=windows GOARCH=386 go build -trimpath \
+            -ldflags "-s -w -X main.buildVersion=$version" \
+            -o tes32.exe .
+
+      - name: version
+        run: |
+          # The cross-compiled PE32 answers --help without a Windows desktop,
+          # so a broken main package still fails here.
+          file tes32.exe | grep -q "PE32 executable"
+          echo "built $(cat VERSION)"
+
+      - name: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: tes32
+          path: tes32.exe
+          if-no-files-found: error
+          retention-days: 7

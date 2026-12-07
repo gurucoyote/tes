@@ -915,3 +915,23 @@ anbietet.
 
 Interna, Schalter, Meldungen und Programmausgaben sind Englisch. Die
 Dokumentation hier darf gemischt sein.
+
+## Version
+
+tes ist vor 1.0, und die Nummer sagt das. `tes version` oder `tes --version`
+gibt die Fassung aus, die beim Bauen aus der Datei `VERSION` gelesen wurde:
+
+    $ ./tes32.exe version
+    tes 0.2.0
+
+Ein Bau ohne `VERSION` sagt `dev` und kann nicht als Auslieferung durchgehen.
+Die Nummer ist 0.MINOR.PATCH: MINOR, wenn ein Befehl dazukommt oder wegfällt
+oder ein dokumentiertes Verhalten sich ändert, PATCH für Fehler, Doku und
+Bauarbeit.
+
+## Lizenz
+
+BSD-3-Clause, dieselbe wie bei remu, kuhl und akmesh; siehe `LICENSE`. Ein
+ausgeliefertes Binary traegt die Hinweise seiner Abhaengigkeiten: `NOTICE`
+nennt sie mit ihren festen Versionen und Copyright-Zeilen.
+

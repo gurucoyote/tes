@@ -51,9 +51,10 @@ subcommand shows its own arguments and examples.`
 
 func newRootCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "tes",
-		Short: "Read and operate Windows windows through UI Automation",
-		Long:  rootLong,
+		Use:     "tes",
+		Short:   "Read and operate Windows windows through UI Automation",
+		Long:    rootLong,
+		Version: buildVersion,
 		Example: `  tes                          list the open windows
   tes read "Notepad"           tree of a window, by title part
   tes read --pick 3 6          tree of window 3, depth 6
@@ -117,6 +118,7 @@ func newRootCmd() *cobra.Command {
 	pf.StringVar(&actLogPath, "act-log", "", "write one JSON line per action to FILE")
 	pf.StringVar(&sinkPath, "sink", "", "append the output to FILE")
 
+	cmd.SetVersionTemplate("tes {{.Version}}\n")
 	cmd.AddCommand(
 		newWindowsCmd(),
 		newReadCmd(),

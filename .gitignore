@@ -1,1 +1,7 @@
+# Built binaries are never tracked. The build writes tes32.exe (32-bit on
+# purpose, see README); probes and experiments may leave other executables.
 *.exe
+*.test
+
+# Local measurement output.
+/tmp/
