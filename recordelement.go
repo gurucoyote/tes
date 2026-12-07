@@ -2,7 +2,7 @@
 
 package main
 
-// Turning a click coordinate into the element that was hit (chen-05w).
+// Turning a click coordinate into the element that was hit (tes-05w).
 //
 // The hook only knows the coordinate: it runs inside the input path of every
 // program and must not block, and UI Automation can block for seconds on a

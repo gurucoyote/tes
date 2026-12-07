@@ -578,8 +578,8 @@ func modeEvents(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 // --- Sink: the same events as JSON lines in a file -------------------------
 //
 // One line per event, written at once and unbuffered, so a reader sees it while
-// chen still runs and a crash costs at most the line in flight. Keys are
-// English like the rest of chen's output.
+// tes still runs and a crash costs at most the line in flight. Keys are
+// English like the rest of tes's output.
 
 var sinkFile *os.File
 
@@ -678,7 +678,7 @@ func windowVanished(handle uintptr, title string, root *wa.IUIAutomationElement,
 func pollDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	seen map[string]*dialog, pid int32) {
 	// The polling round has no budget of its own: the event stream runs until
-	// it is stopped, so nil is right here (Phase 8, chen-ebg).
+	// it is stopped, so nil is right here (Phase 8, tes-ebg).
 	list, _ := collectDialogsOwned(root, walker, 8, nil, pid)
 	now := map[string]*dialog{}
 	filter := strings.ToLower(strings.TrimSpace(eventFilter))

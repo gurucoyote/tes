@@ -6,7 +6,7 @@ package main
 // Word document, one cell in the running Excel.
 //
 // These exist so the GUI can do the whole job through act({...}) instead of
-// having to call a second command (chen-p64's acceptance in chen-mrp). The
+// having to call a second command (tes-p64's acceptance in tes-mrp). The
 // window itself is never touched, which is why raised stays false: COM talks to
 // the program, not to its window.
 //

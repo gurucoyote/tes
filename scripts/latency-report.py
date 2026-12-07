@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report for the JSON lines of `chen latency`.
+"""Report for the JSON lines of `tes latency`.
 
 One statement per line, because the reader is a screen reader. No tables, no
 bars, no live updates.

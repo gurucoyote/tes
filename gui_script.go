@@ -2,7 +2,7 @@
 
 package main
 
-// The script side of chen gui: a small object tree in JavaScript, read into
+// The script side of tes gui: a small object tree in JavaScript, read into
 // guiSpec values. Nothing here knows about walk; gui_build.go turns the spec
 // into widgets. Keeping the two apart means the script rules (what a key is
 // called, what types it takes) can be read without the Win32 noise.

@@ -2,10 +2,10 @@
 
 package main
 
-// chen focus brings a window to the front on purpose.
+// tes focus brings a window to the front on purpose.
 //
 // It exists for measurements, not for steering: a keyboard path can only be
-// tested when the window really has the foreground (chen-84u). It is the same
+// tested when the window really has the foreground (tes-84u). It is the same
 // routine that puts the focus back after an action, so the ways through
 // Windows' foreground protection are the measured ones.
 
@@ -22,9 +22,9 @@ func newFocusCmd() *cobra.Command {
 		Short: "Bring a window to the front and say whether it worked",
 		Long: `Bring the named window to the front. The title is matched case-insensitively as
 a part of the title; an exact match wins over a part of it. This is meant for
-measurements - steering a program is what chen act is for, and that never moves
+measurements - steering a program is what tes act is for, and that never moves
 a window.`,
-		Example: `  chen focus "chen Enterprobe"`,
+		Example: `  tes focus "tes Enterprobe"`,
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			if len(args) == 0 {

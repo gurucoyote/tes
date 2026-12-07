@@ -22,8 +22,8 @@ before every COM call, a time limit per step, no file system and no shell in
 the sandbox.
 
 A macro that changes Excel cells is deliberately not offered.`,
-		Example: `  chen macro scripts/dialog-cleanup.js
-  chen macro probe.js --json`,
+		Example: `  tes macro scripts/dialog-cleanup.js
+  tes macro probe.js --json`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			modeMacro(uiaRoot, uiaWalker, args[0], macroJSON)
@@ -43,7 +43,7 @@ Only steps with result "confirmed" are taken, each own step gets an assert
 before and after, steps that cannot be replayed stay as a comment.
 
 Texts are never logged, so the macro never carries them.`,
-		Example: `  chen macro-from-log log.jsonl --out cleanup.js`,
+		Example: `  tes macro-from-log log.jsonl --out cleanup.js`,
 		Args:    cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			modeMacroFromLog(args[0], macroOut)

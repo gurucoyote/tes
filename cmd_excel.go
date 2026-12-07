@@ -25,25 +25,25 @@ func newExcelCmd() *cobra.Command {
 		Short: "Read the open Excel workbook",
 		// The reader reaches Excel over COM and finds the window over Win32;
 		// it never touches the UIA tree, so it must not pay for the UIA start
-		// (chen-edx, review A2).
+		// (tes-edx, review A2).
 		Annotations: map[string]string{"noUIA": "true", "needsCOM": "true"},
 		Long: `Read sheets, cells and formats from the Excel window that is open. Cells are
 not named elements in the UI Automation tree, so --find and --check cannot
 see them; this is the way to them.
 
 A workbook that Excel opened through \\wsl.localhost\... sits in protected
-view. chen then reports "application reached via grid window EXCEL7" and
+view. tes then reports "application reached via grid window EXCEL7" and
 reads no cells; press "Bearbeitung aktivieren" once to leave protected view.
 
 With more than one workbook open, name the one you mean: --workbook TEXT.
 Without it, --sheets, --names and --range answer for the workbook that Excel has
 in front; a cell without a range comes from that window's active cell too, so it
 is not meaningful while Excel sits behind another window.`,
-		Example: `  chen excel
-  chen excel --sheets
-  chen excel --range A1:D20 --workbook Timeline
-  chen excel --range A1:D20 --json
-  chen excel --set A1=42`,
+		Example: `  tes excel
+  tes excel --sheets
+  tes excel --range A1:D20 --workbook Timeline
+  tes excel --range A1:D20 --json
+  tes excel --set A1=42`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			if excelSet != "" {
@@ -72,10 +72,10 @@ func newWordCmd() *cobra.Command {
 		Short:       "Read the open Word document",
 		Long: `Read the document body of the open Word window: paragraphs, styles and font.
 The body is an Edit element with the AutomationId "Body"; it offers no
-ValuePattern, so writing goes through "chen send-text".`,
-		Example: `  chen word
-  chen word --json
-  chen word --append "Notiz von chen"`,
+ValuePattern, so writing goes through "tes send-text".`,
+		Example: `  tes word
+  tes word --json
+  tes word --append "Notiz von tes"`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			if wordAppend != "" {

@@ -30,8 +30,8 @@ also with --yes. A named window is mandatory; there is no keyboard path here.
 
 If the hit carries the name of a label, the field to its right is taken.
 Prefix the name with "id:" to match the AutomationId.`,
-		Example: `  chen type "Berlin" --field Straße --in "Adresse"
-  chen type "42" --field id:quantity --in "Bestellung" --yes`,
+		Example: `  tes type "Berlin" --field Straße --in "Adresse"
+  tes type "42" --field id:quantity --in "Bestellung" --yes`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			scope := typeIn
@@ -56,11 +56,11 @@ func newSendTextCmd() *cobra.Command {
 		Use:   "send-text TEXT",
 		Short: "Send keystrokes into the window that is already in front",
 		Long: `Send text as keystrokes, for windows without a ValuePattern (Word documents,
-terminals). The window must already be in front; chen never pulls it forward.
+terminals). The window must already be in front; tes never pulls it forward.
 
 Word and other programs process keys with a delay, so check the result by
 reading the window, not immediately after the call.`,
-		Example: `  chen send-text "Hallo Welt" --in "Bericht.docx" --yes`,
+		Example: `  tes send-text "Hallo Welt" --in "Bericht.docx" --yes`,
 		Args:    cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			scope := sendIn

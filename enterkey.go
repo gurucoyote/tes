@@ -2,7 +2,7 @@
 
 package main
 
-// Enter presses the focused button in a chen gui window (chen-84u).
+// Enter presses the focused button in a tes gui window (tes-84u).
 //
 // Space and NVDA's activate already worked; Enter did not. The reason sits in
 // walk's message loop: it calls IsDialogMessage, and that call asks the window
@@ -25,8 +25,8 @@ import (
 	"github.com/lxn/walk"
 )
 
-// installEnterKey makes Enter press the focused button in a chen gui window
-// (chen-84u).
+// installEnterKey makes Enter press the focused button in a tes gui window
+// (tes-84u).
 //
 // Space and NVDA's activate already worked; Enter did not. walk's message loop
 // hands every keydown to IsDialogMessage, which asks the window for its default
@@ -70,9 +70,9 @@ const bmClick = 0x00F5
 
 // enterLog writes what the Enter path does into a file in the temp directory.
 // The GUI is a Windows program started from WSL: its stderr never reaches the
-// shell, so a file is the only place to see this (chen-84u).
+// shell, so a file is the only place to see this (tes-84u).
 func enterLog(line string) {
-	path := filepath.Join(os.TempDir(), "chen-enter.log")
+	path := filepath.Join(os.TempDir(), "tes-enter.log")
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {
 		return

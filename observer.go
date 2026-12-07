@@ -8,15 +8,15 @@ package main
 //
 // It reads through user32 only (EnumWindows, titles, classes, process ids) and
 // keeps no COM object of its own. Two reasons, both measured on 12.11.2026:
-// the same data through UIA took three to four seconds per round (chen-29t), so
+// the same data through UIA took three to four seconds per round (tes-29t), so
 // a closed dialog was reported thirteen seconds late; and reading through UIA
-// hangs entirely while another program is stuck in a modal dialog (chen-blk).
+// hangs entirely while another program is stuck in a modal dialog (tes-blk).
 // Win32 asks the window manager, not the program, and answers in well under a
 // millisecond.
 //
 // It shares the window locks with the actor, so a window that is being worked
 // on is skipped instead of read half-way. Where the actor is a separate process
-// (chen gui), there is nothing to share and the observer passes no locks.
+// (tes gui), there is nothing to share and the observer passes no locks.
 
 import (
 	"fmt"
@@ -152,13 +152,13 @@ func (o *observer) post(before, after windowSnapshot) {
 }
 
 // windowsThroughWin32 lists the visible top-level windows with the plain Win32
-// calls. Measured 12.11.2026 (chen-29t): reading name, class and handle of every
+// calls. Measured 12.11.2026 (tes-29t): reading name, class and handle of every
 // window through UIA took three to four seconds per round, so a closed dialog
 // was reported thirteen seconds late - useless for "a dialog just opened".
 // EnumWindows answers in well under a millisecond and is the source these three
 // fields come from anyway.
 // windowsThroughWin32 lists the visible top-level windows with the plain Win32
-// calls. Measured 12.11.2026 (chen-29t): reading name, class and handle of every
+// calls. Measured 12.11.2026 (tes-29t): reading name, class and handle of every
 // window through UIA took three to four seconds per round, so a closed dialog
 // was reported thirteen seconds late - useless for "a dialog just opened".
 // EnumWindows answers in well under a millisecond and is the source these three

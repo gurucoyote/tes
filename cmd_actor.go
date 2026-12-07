@@ -2,7 +2,7 @@
 
 package main
 
-// chen act runs orders from standard input and answers one JSON line each.
+// tes act runs orders from standard input and answers one JSON line each.
 // It is the testable face of the actor: the GUI uses the same actor object
 // directly, this command only speaks JSON to it.
 
@@ -29,7 +29,7 @@ func newActCmd() *cobra.Command {
 			"  {\"num\":2,\"action\":\"type\",\"element\":\"Feld\",\"window\":\"Title\",\"value\":\"text\",\"yes\":true}\n" +
 			"Without a window, type, click, navigate and text go to the browser page.\n\n" +
 			"Example:\n" +
-			"  echo '{\"num\":1,\"action\":\"press\",\"element\":\"OK\",\"window\":\"Setup\",\"yes\":true}' | chen act",
+			"  echo '{\"num\":1,\"action\":\"press\",\"element\":\"OK\",\"window\":\"Setup\",\"yes\":true}' | tes act",
 		RunE: func(c *cobra.Command, args []string) error {
 			a := newActor()
 			if err := a.start(); err != nil {
@@ -50,7 +50,7 @@ func newActCmd() *cobra.Command {
 				var req actRequest
 				// Unknown keys are refused, not ignored: a misspelled switch
 				// used to act for real (dryRun was ignored and a button in a
-				// Word dialog was really pressed, chen-ykb, 13.11.2026).
+				// Word dialog was really pressed, tes-ykb, 13.11.2026).
 				dec := json.NewDecoder(bytes.NewReader(line))
 				dec.DisallowUnknownFields()
 				if err := dec.Decode(&req); err != nil {

@@ -2,7 +2,7 @@
 
 package main
 
-// The walk side of chen gui: guiSpec values become declarative widgets.
+// The walk side of tes gui: guiSpec values become declarative widgets.
 // Everything here is Win32 underneath, so the UIA proxy exposes real controls
 // and NVDA reads the same roles it reads in Office or Explorer.
 
@@ -49,7 +49,7 @@ type guiState struct {
 
 	// ticks and eventFns are what the script asked for before the window
 	// existed: callbacks that repeat, and callbacks for observer events
-	// (chen-3lf). stopTicks ends the repeating ones.
+	// (tes-3lf). stopTicks ends the repeating ones.
 	ticks     []tickSpec
 	eventFns  []goja.Callable
 	stopTicks func()
@@ -132,7 +132,7 @@ func buildAndRun(state *guiState) error {
 		Layout:   VBox{},
 		Children: children,
 	}
-	// Menu, toolbar, status bar sections (chen-2vo, chen-lo5). All of them
+	// Menu, toolbar, status bar sections (tes-2vo, tes-lo5). All of them
 	// real Win32 elements, so NVDA finds them in the tree.
 	ui.MenuItems = b.menuItems(state.root.menu)
 	if len(state.root.toolbar) > 0 {
@@ -203,7 +203,7 @@ func buildAndRun(state *guiState) error {
 		mw.Synchronize(func() { mw.Close() })
 	}
 
-	// Enter presses the focused button (chen-84u). The hook must live on the
+	// Enter presses the focused button (tes-84u). The hook must live on the
 	// thread that runs the message loop, and that is this one.
 	if err := installEnterKey(mw); err != nil {
 		fmt.Fprintf(os.Stderr, "enter key: %v\n", err)
@@ -245,7 +245,7 @@ func (s *guiState) finish() error {
 			return fmt.Errorf("write result: %w", err)
 		}
 	}
-	fmt.Fprintf(os.Stdout, "chen-gui-result %s\n", enc)
+	fmt.Fprintf(os.Stdout, "tes-gui-result %s\n", enc)
 	return nil
 }
 
@@ -556,7 +556,7 @@ func tableColumns(titles []string) []TableViewColumn {
 	return cols
 }
 
-// tableModel and treeModel are the two data shapes sqlite-free chen needs.
+// tableModel and treeModel are the two data shapes sqlite-free tes needs.
 type tableModel struct {
 	walk.TableModelBase
 	rows [][]string

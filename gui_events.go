@@ -2,11 +2,11 @@
 
 package main
 
-// Showing the observer in the GUI (chen-f2o).
+// Showing the observer in the GUI (tes-f2o).
 //
 // What the observer reports goes into one label at the bottom of the window,
 // newest line first. Four lines are enough: the label is a glance at what
-// happens behind the window, not a log file. chen observe is the log.
+// happens behind the window, not a log file. tes observe is the log.
 //
 // The events arrive on the observer's own goroutine, so every change of the
 // label is handed to the window thread with Synchronize. Without that the label
@@ -53,7 +53,7 @@ func startEventDisplay(mw *walk.MainWindow, label *walk.Label, deliver func(obse
 		// The old path ran every event through condense, which drops anything
 		// that comes within 300 ms of the last one sent - also events of a
 		// different window. That is a silent loss nobody asked for, and it got
-		// worse while the window was busy (chen-3lf, 13.11.2026). Now only
+		// worse while the window was busy (tes-3lf, 13.11.2026). Now only
 		// true repeats are dropped (same kind, window and detail within the
 		// quiet time), and everything else is queued for the window thread.
 		seen := map[string]time.Time{}

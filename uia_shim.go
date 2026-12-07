@@ -39,7 +39,7 @@ func elementFromHandle(a *wa.IUIAutomation, hwnd uintptr) (*wa.IUIAutomationElem
 // focusElementInFront puts the keyboard focus onto a window of another process.
 // Win32 SetFocus acts only inside the calling thread's input queue, so it does
 // nothing to a chrome.exe window; UIA runs SetFocus inside the target process
-// itself (measured 16.11.2026, chen-kjy). A short-lived multi-threaded UIA
+// itself (measured 16.11.2026, tes-kjy). A short-lived multi-threaded UIA
 // instance keeps this off the UI thread's apartment.
 func focusElementInFront(hwnd uintptr) bool {
 	runtime.LockOSThread()

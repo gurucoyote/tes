@@ -30,7 +30,7 @@ var (
 // processNameCache holds one answer per PID. A window list asks for the same
 // PID once per window, and every miss opens the process and queries its image
 // name - on a desktop with many terminals that was the same process opened
-// twenty times in one scan (chen-edx, review G5).
+// twenty times in one scan (tes-edx, review G5).
 var processNameCache = map[int32]string{}
 
 // processName returns the file name of the process for a PID.
@@ -295,7 +295,7 @@ func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		// window is drawn as a child of class #32770 and is neither a
 		// top-level window nor a NUIDialog; without this the report said "no
 		// dialog open" and a press reported "no dialog of this program"
-		// (measured 16.11.2026, chen-35x).
+		// (measured 16.11.2026, tes-35x).
 		if nd.class == "#32770" || nd.class == "NUIDialog" || nd.class == "NetUINetUIDialog" ||
 			strings.HasPrefix(nd.class, "bosa_sdm") {
 			child.AddRef()
@@ -333,7 +333,7 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 		fmt.Println(w.header())
 		// One budget for the whole listing: the same value answers "may I
 		// open the next window" and "may I descend into this one"
-		// (Phase 8, chen-ebg).
+		// (Phase 8, tes-ebg).
 		dumpCompact(w.elem, walker, maxDepth, b, "    ")
 		fmt.Println()
 		return true
@@ -374,7 +374,7 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	scope := parseWindowScope(onlyIn)
 	// The budget carries both limits of a search: the time, and the step
 	// limit. A step is a match, so "50 is enough" is a budget value now and
-	// not a second condition inside the visitor (Phase 8, chen-ebg).
+	// not a second condition inside the visitor (Phase 8, tes-ebg).
 	b := newBudget(seconds).withSteps(50)
 	matches := 0
 	var st walkStats
@@ -412,7 +412,7 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	})
 	if matches == 0 {
 		// A walk that ran out of budget saw only part of the tree, so "not
-		// found" would be a claim it cannot support (chen-aik).
+		// found" would be a claim it cannot support (tes-aik).
 		if st.cut > 0 || budgetEnded {
 			fmt.Printf("no element %q found so far, but the walk was incomplete: %d nodes seen, then the budget ended it. Raise --seconds or --depth and look again.\n", name, st.nodes)
 		} else if onlyIn != "" {

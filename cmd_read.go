@@ -15,7 +15,7 @@ import (
 
 // Options of the read command. One command, three modes: the tree, the text and
 // the dialogs. They share the window choice, the depth and the time limit, so
-// they share one set of flags (decided 15.11.2026, chen-rbz).
+// they share one set of flags (decided 15.11.2026, tes-rbz).
 //
 // The flags are package level so the root command can reach runRead without
 // arguments gymnastics.
@@ -52,7 +52,7 @@ three modes, one set of window and time flags:
   --dialogs   every open dialog with its texts, fields and buttons, in reading
               order (top to bottom, then left to right, 8 pixel tolerance)
 
-Depth and seconds are positional after the window: "chen read Notepad 6 25"
+Depth and seconds are positional after the window: "tes read Notepad 6 25"
 reads six levels deep with a 25 second time limit. WINDOW may be omitted when
 --pick is given.
 
@@ -63,19 +63,19 @@ the state bits of every button, for diagnosing the default button
 (STATE_SYSTEM_DEFAULT is 0x100). Word's classic dialogs (class bosa_sdm_*) are
 child windows of the document window and are collected too; a duplicate label is
 dropped. --json prints the report as one object.`,
-		Example: `  chen read Notepad
-  chen read Notepad --text
-  chen read "datei.xlsx - Excel" 10 30
-  chen read --pick 3 --depth 6 --coords
-  chen read --dialogs
-  chen read --dialogs --json
-  chen read --dialogs --press "Nicht speichern" --yes --dry-run
-  chen read --text hermes 8 40`,
+		Example: `  tes read Notepad
+  tes read Notepad --text
+  tes read "datei.xlsx - Excel" 10 30
+  tes read --pick 3 --depth 6 --coords
+  tes read --dialogs
+  tes read --dialogs --json
+  tes read --dialogs --press "Nicht speichern" --yes --dry-run
+  tes read --text hermes 8 40`,
 		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			mode, err := readMode(len(args) > 0)
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "chen read: %s\n", err)
+				fmt.Fprintf(os.Stderr, "tes read: %s\n", err)
 				os.Exit(2)
 			}
 			switch mode {
@@ -208,7 +208,7 @@ func runDialogs() {
 	modeReport(uiaRoot, uiaWalker, readDepth, readSeconds, readJSON)
 }
 
-// runRead prints the tree. It is also the path for "chen WINDOW".
+// runRead prints the tree. It is also the path for "tes WINDOW".
 func runRead(args []string) error {
 	title, index, depth, seconds, err := readArgs(args)
 	if err != nil {
@@ -244,12 +244,12 @@ func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun
 	rootNode, _ := cachedNode(target)
 	// web is inherited down the tree: an embedded Chromium child sits under a
 	// walk main window, so a test at the root alone kept the web shell rule off
-	// in --embed mode (chen-7jj, 16.11.2026).
+	// in --embed mode (tes-7jj, 16.11.2026).
 	web := classIsChromium(rootNode.class)
 	rawCap := maxDepth + 16
 	// stopped aborts the whole walk (budget, sibling limit). A depth limit is
 	// NOT a stop: it ends its own branch only, so a shallow Ribbon or title
-	// bar no longer hides the document body behind it (chen-69d, review A1).
+	// bar no longer hides the document body behind it (tes-69d, review A1).
 	stopped := false
 	releaseFrom := func(children []*wa.IUIAutomationElement, from int) {
 		if from < 0 {
@@ -267,7 +267,7 @@ func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun
 		if depth > maxDepth || rawDepth > rawCap {
 			// The depth limit is a cut like any other. It used to end the
 			// branch silently, so a tree that stopped at -d 3 looked complete
-			// (Phase 4, chen-qq5).
+			// (Phase 4, tes-qq5).
 			cut(fmt.Sprintf("depth limit %d reached", maxDepth), via)
 			return
 		}
@@ -308,7 +308,7 @@ func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun
 			if nd, err := cachedNode(child); err == nil {
 				// An empty web shell holds no information, only depth:
 				// it is not counted and does not deepen the indent
-				// (Phase 5, chen-peo).
+				// (Phase 5, tes-peo).
 				shell := web && isEmptyWebShell(nd)
 				if !shell {
 					run.nodes++

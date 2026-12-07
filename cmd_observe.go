@@ -2,9 +2,9 @@
 
 package main
 
-// chen observe shows what happens in the windows that are not in front: a
+// tes observe shows what happens in the windows that are not in front: a
 // dialog opening in Excel, a window disappearing, a program starting.
-// It is the command line face of the observer; chen gui shows the same events.
+// It is the command line face of the observer; tes gui shows the same events.
 
 import (
 	"encoding/json"
@@ -28,8 +28,8 @@ are merged, so a busy window does not drown the output.
 
 The observer runs on its own thread with its own automation object and skips a
 window the actor is working on. It never brings a window to the front.`,
-		Example: `  chen observe
-  chen observe --for 20s`,
+		Example: `  tes observe
+  tes observe --for 20s`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			locks := &windowLocks{}

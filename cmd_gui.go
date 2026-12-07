@@ -3,10 +3,10 @@
 package main
 
 // The gui command builds probe windows from a JavaScript file. It is the
-// opposite side of the reader: chen creates real Win32 controls, another chen
+// opposite side of the reader: tes creates real Win32 controls, another tes
 // call reads them back.
 //
-// Since chen-p64 one process may hold both: the window thread keeps the message
+// Since tes-p64 one process may hold both: the window thread keeps the message
 // loop, and the actor runs on its own apartment thread, so a script can work on
 // another program behind its own window through act({...}). Two loops on one
 // thread would still fight, which is why the actor has a thread of its own.
@@ -31,7 +31,7 @@ func newGuiCmd() *cobra.Command {
 		Short:       "Build a usable window from a script",
 		Annotations: map[string]string{"noUIA": "true"},
 		Long: `Build a real Win32 window from a JavaScript file: a window that stays usable
-while chen works on programs behind it. It started as a way to make probe
+while tes works on programs behind it. It started as a way to make probe
 windows without PowerShell; it is now meant to be a program one can work with.
 
 The script calls window({...}) with children; every child is an element like
@@ -47,12 +47,12 @@ shows a native message box.
 
 act({action, element, window, value, yes}) hands one order to the actor, which
 works on its own apartment thread; it returns {verdict, finding, raised, ms}.
-So a window can stay in front while chen presses a button in a program behind it.
+So a window can stay in front while tes presses a button in a program behind it.
 
 The window stays open until it is closed, so the process blocks. Start it next
 to a reader call, not inside one.`,
-		Example: `  chen gui probe.js
-  chen gui probe.js &   # then: chen read "Probe"`,
+		Example: `  tes gui probe.js
+  tes gui probe.js &   # then: tes read "Probe"`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			return runGUIScript(args[0], guiResultPath)
@@ -66,7 +66,7 @@ var guiResultPath string
 
 // postClose asks the window to close with a posted message. Safe from any
 // thread, including the window thread itself, where Synchronize would wait for
-// the call it is already in (chen-3lf).
+// the call it is already in (tes-3lf).
 func postClose(mw *walk.MainWindow) {
 	procPostMessageW.Call(uintptr(mw.Handle()), 0x0010, 0, 0) // WM_CLOSE
 }
@@ -95,7 +95,7 @@ func runGUIScript(path, resultPath string) error {
 
 	// The window keeps the message loop on this thread; every order goes to a
 	// helper process, because a UIA client next to a message loop in one
-	// process found nothing (chen-p64, measured). The window stays in front
+	// process found nothing (tes-p64, measured). The window stays in front
 	// while the helper works on another program behind it.
 	client, err := startActorClient()
 	if err != nil {
@@ -110,7 +110,7 @@ func runGUIScript(path, resultPath string) error {
 			panic(vm.NewGoError(fmt.Errorf("act expects an object like {action: \"press\", element: \"OK\", window: \"Setup\"}")))
 		}
 		// Unknown keys are refused here too: a misspelled switch would
-		// otherwise act for real (chen-ykb, 13.11.2026).
+		// otherwise act for real (tes-ykb, 13.11.2026).
 		// then belongs to the script side only: it keeps the order from
 		// blocking the window thread. It never reaches the actor.
 		known := map[string]bool{"action": true, "element": true, "window": true, "value": true, "yes": true, "depth": true, "then": true}
@@ -133,7 +133,7 @@ func runGUIScript(path, resultPath string) error {
 		// With then the order runs beside the message loop and the window stays
 		// responsive; without it the call waits here, as a script may wish.
 		// Waiting on the window thread makes the window look dead to every
-		// other reader - measured 12.11.2026, where a 10 s order let chen
+		// other reader - measured 12.11.2026, where a 10 s order let tes
 		// report the window as gone.
 		var then goja.Callable
 		if v := jsProp(obj, "then"); v != nil && !goja.IsUndefined(v) && !goja.IsNull(v) {
@@ -173,7 +173,7 @@ func runGUIScript(path, resultPath string) error {
 
 	// tick(ms, fn) repeats fn in the window thread; onEvent(fn) receives the
 	// observer's events as {time, kind, window, detail}. Both are what makes
-	// the window work like a program instead of a form (chen-3lf).
+	// the window work like a program instead of a form (tes-3lf).
 	vm.Set("tick", func(call goja.FunctionCall) goja.Value {
 		ms := call.Argument(0).ToInteger()
 		if ms < int64(minTick/time.Millisecond) {
@@ -235,7 +235,7 @@ func runGUIScript(path, resultPath string) error {
 
 	vm.Set("messageBox", func(call goja.FunctionCall) goja.Value {
 		text := call.Argument(0).String()
-		title := "chen gui"
+		title := "tes gui"
 		if len(call.Arguments) > 1 && !goja.IsUndefined(call.Argument(1)) {
 			title = call.Argument(1).String()
 		}

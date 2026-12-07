@@ -1,10 +1,10 @@
-# Compare the startup of chen from the WSL share (\\wsl.localhost, 9p) with a
+# Compare the startup of tes from the WSL share (\\wsl.localhost, 9p) with a
 # local copy on NTFS. The copy is temporary and removed at the end.
 # Alternating rounds, so the load of the machine hits both paths the same way.
 # Usage: powershell -ExecutionPolicy Bypass -File compare-paths.ps1
 
-$unc = '\\wsl.localhost\golang\root\esar\tools\go\chen\chen32.exe'
-$local = Join-Path $env:TEMP 'chen32-local-test.exe'
+$unc = '\\wsl.localhost\golang\root\esar\tools\go\tes\tes32.exe'
+$local = Join-Path $env:TEMP 'tes32-local-test.exe'
 
 if (-not (Test-Path $local)) {
   Copy-Item -LiteralPath $unc -Destination $local -Force

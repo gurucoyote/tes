@@ -5,7 +5,7 @@ package main
 // A small DevTools protocol client, enough to drive one page: navigate, go
 // back, go forward, reload.
 //
-// No third party library on purpose. chen carries five dependencies and each
+// No third party library on purpose. tes carries five dependencies and each
 // one has to be defended; a WebSocket client for one endpoint is about the size
 // of the import it would replace, and it stays under our eyes.
 //

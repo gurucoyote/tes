@@ -2,7 +2,7 @@
 
 package main
 
-// Recording what a person does (Stufe C, chen-udt).
+// Recording what a person does (Stufe C, tes-udt).
 //
 // Two low level hooks, WH_KEYBOARD_LL and WH_MOUSE_LL, run only while a
 // recording runs. They see every keystroke and every click on the desktop, so
@@ -17,7 +17,7 @@ package main
 // The decision behind this list is written down in PLAN.md ("Aufzeichnung
 // Stufe C: Umfang und Datenschutz"), decided 10.11.2026.
 //
-// What a click becomes is the next step (chen-05w maps the coordinate onto an
+// What a click becomes is the next step (tes-05w maps the coordinate onto an
 // element); this file records the coordinate and the window it fell into, and
 // marks it as not yet usable as a steering path.
 
@@ -63,8 +63,8 @@ const (
 )
 
 // recEvent is one line of the log. The shape follows Stufe B and adds source,
-// so a macro built from chen's own actions and one from human steps can be told
-// apart (chen-7ek).
+// so a macro built from tes's own actions and one from human steps can be told
+// apart (tes-7ek).
 type recEvent struct {
 	Time    string `json:"time"`
 	Ms      int64  `json:"ms"`
@@ -289,7 +289,7 @@ func (r *recorder) click(x, y int32) {
 	}
 	w.Kind = "click"
 	w.X, w.Y = x, y
-	// chen-05w turns this coordinate into an element. Until then it is marked,
+	// tes-05w turns this coordinate into an element. Until then it is marked,
 	// because a coordinate is never a steering path.
 	w.Note = "coordinate only, no element yet"
 	r.write(w)
@@ -396,7 +396,7 @@ func (r *recorder) write(e recEvent) {
 
 // resolveClicks turns the coordinate of every click into the element under it.
 // What cannot be read keeps its coordinate and says so - a click that was not
-// understood must not look like one that was (chen-05w).
+// understood must not look like one that was (tes-05w).
 func (r *recorder) resolveClicks() {
 	r.mu.Lock()
 	events := r.events
@@ -424,7 +424,7 @@ func (r *recorder) resolveClicks() {
 }
 
 // recLine is one line in the format of stage B (actEntry), plus the fields that
-// only a recording can have. The same generator reads both (chen-7ek).
+// only a recording can have. The same generator reads both (tes-7ek).
 type recLine struct {
 	Time    string `json:"time"`
 	Action  string `json:"action"`
@@ -447,7 +447,7 @@ type recLine struct {
 // action that is closest to it: Enter and Space press the focused element, Tab
 // and the arrows move between elements, Escape closes. A modifier alone has no
 // playable equivalent and is marked unusable, so a generator never mistakes it
-// for a step (chen-7ek).
+// for a step (tes-7ek).
 func (e recEvent) asLine() recLine {
 	line := recLine{
 		Time:    e.Time,

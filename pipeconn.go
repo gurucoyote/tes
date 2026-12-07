@@ -18,7 +18,7 @@ package main
 // Playwright's own utils/pipeTransport.js frames with a 4 byte length instead,
 // and none of the three binaries answered that when the pipe is driven from Go
 // with inherited handles. The length mode stays in this file for that
-// comparison (CHEN_CDP_FRAME=len).
+// comparison (TES_CDP_FRAME=len).
 
 import (
 	"encoding/binary"
@@ -145,10 +145,10 @@ func spawnPipe(exe string, args []string, mode frameMode) (*pipeConn, error) {
 	}
 	nul := nullHandle()
 	out := nullHandle()
-	// CHEN_PIPE_STDERR=<path> sends the engine's output to a file instead of
+	// TES_PIPE_STDERR=<path> sends the engine's output to a file instead of
 	// NUL. Only for diagnosis: the engines say useful things on stderr, Firefox
 	// announces its readiness there.
-	if p := os.Getenv("CHEN_PIPE_STDERR"); p != "" {
+	if p := os.Getenv("TES_PIPE_STDERR"); p != "" {
 		if h, err := openInheritableLog(p); err == nil {
 			out = h
 		}

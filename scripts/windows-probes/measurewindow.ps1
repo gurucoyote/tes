@@ -1,6 +1,6 @@
 # Minimal form for measurement runs. Several instances with distinct titles
 # push a target window deeper into the enumeration order, so a scan that takes
-# windows in index order has to pass them first (chen-t0x).
+# windows in index order has to pass them first (tes-t0x).
 param([string]$Title = "Flood")
 
 Add-Type -AssemblyName System.Windows.Forms

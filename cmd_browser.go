@@ -2,9 +2,9 @@
 
 package main
 
-// chen browser: a walk window that hosts a foreign browser window.
+// tes browser: a walk window that hosts a foreign browser window.
 //
-// The browser is started by chen with its own profile, so nothing touches the
+// The browser is started by tes with its own profile, so nothing touches the
 // user's session. Then its top-level window is reparented into a walk
 // CustomWidget. Two things need work beyond the raw SetParent:
 //
@@ -38,7 +38,7 @@ import (
 )
 
 // engineDebugPage prints what the page says, so a run can be checked without a
-// screen. Only active with CHEN_BROWSER_DEBUG.
+// screen. Only active with TES_BROWSER_DEBUG.
 func engineDebugPage() {
 	if !debugBrowser() || engineDriver == nil {
 		return
@@ -79,9 +79,9 @@ var browserFlags struct {
 func newBrowserCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "browser",
-		Short: "Open a browser inside a chen window",
+		Short: "Open a browser inside a tes window",
 		Long: `Start a Chromium-based browser with its own profile and embed its window
-in a walk window, so the page lives inside a chen window instead of beside it.
+in a walk window, so the page lives inside a tes window instead of beside it.
 
 The browser must support --app and --user-data-dir: Chrome, Edge, Chromium and
 the Playwright builds all do. Nothing is written to the normal browser profile.
@@ -90,13 +90,13 @@ The embedded window keeps working for a screen reader: the UIA tree of the page
 stays reachable, and keys typed into a field go through. The browser's own title
 bar is clipped away; the caption height is measured through UIA.
 
-  chen browser --url https://example.org
-  chen browser --url file:///C:/Temp/probe.html --size 1000x700
-  chen browser --url https://example.org --exe "C:\...\chrome.exe" --keep
+  tes browser --url https://example.org
+  tes browser --url file:///C:/Temp/probe.html --size 1000x700
+  tes browser --url https://example.org --exe "C:\...\chrome.exe" --keep
 
-Closing the chen window closes the browser, unless --keep is given.`,
-		Example: `  chen browser --url https://example.org
-  chen browser --url file:///C:/Temp/probe.html --frame`,
+Closing the tes window closes the browser, unless --keep is given.`,
+		Example: `  tes browser --url https://example.org
+  tes browser --url file:///C:/Temp/probe.html --frame`,
 		RunE: func(c *cobra.Command, args []string) error {
 			return runBrowser()
 		},
@@ -111,9 +111,9 @@ Closing the chen window closes the browser, unless --keep is given.`,
 	f.BoolVar(&browserFlags.keep, "keep", false, "leave the browser running when the window closes")
 	f.BoolVar(&browserFlags.frame, "frame", false, "keep the browser's own title bar instead of clipping it")
 	f.BoolVar(&browserFlags.separate, "separate", true, "leave the browser in its own window, which NVDA can read as a page")
-	f.BoolVar(&browserFlags.embed, "embed", false, "put the browser into the chen window; NVDA reaches it only through object navigation")
+	f.BoolVar(&browserFlags.embed, "embed", false, "put the browser into the tes window; NVDA reaches it only through object navigation")
 	f.BoolVar(&browserFlags.toolbar, "toolbar", false, "show a bar with back, forward, reload and an address field above the page")
-	f.BoolVar(&browserFlags.overlay, "overlay", false, "keep the browser window separate and only lay it over the widget; keeps the page readable for chen")
+	f.BoolVar(&browserFlags.overlay, "overlay", false, "keep the browser window separate and only lay it over the widget; keeps the page readable for tes")
 	f.BoolVar(&browserFlags.plain, "plain", false, "parent the browser directly into the widget, without a clip window")
 	f.IntVar(&browserFlags.attach, "attach", 0, "embed the window of this running process instead of starting one")
 	f.StringVar(&browserFlags.engine, "engine", "chromium", "browser engine: chromium, which speaks the DevTools protocol, or webkit, the Playwright build over its inspector pipe")
@@ -148,8 +148,8 @@ func runBrowser() error {
 	if profile == "" {
 		// One fixed profile, not one per process: the actor has to find the
 		// running browser again, and DevToolsActivePort lives in the profile
-		// (measured 12.11.2026, chen-bx4).
-		profile = filepath.Join(os.TempDir(), "chen-browser-profile")
+		// (measured 12.11.2026, tes-bx4).
+		profile = filepath.Join(os.TempDir(), "tes-browser-profile")
 	}
 
 	var mw *walk.MainWindow
@@ -164,9 +164,9 @@ func runBrowser() error {
 			"--user-data-dir=" + profile,
 			"--no-first-run",
 			"--no-default-browser-check",
-			// chen wants the tree: without this Chromium builds its
+			// tes wants the tree: without this Chromium builds its
 			// accessibility tree only on demand, and the page stayed invisible
-			// to chen even though it painted (measured 12.11.2026).
+			// to tes even though it painted (measured 12.11.2026).
 			"--force-renderer-accessibility",
 			"--disable-features=CalculateNativeWinOcclusion",
 			// Back, forward and reload go through the DevTools protocol, so the
@@ -209,7 +209,7 @@ func runBrowser() error {
 	}
 
 	// launchEngine starts one of the Playwright engines. None of them answers
-	// on a DevTools port: chen talks over the inherited pipe and creates the
+	// on a DevTools port: tes talks over the inherited pipe and creates the
 	// page through it. The classic CDP path stays for standard Chrome and Edge.
 	launchEngine := func(url string) error {
 		var (
@@ -334,9 +334,9 @@ func runBrowser() error {
 	// taken it. walk's layout calls focusFirstCandidateDescendant whenever
 	// win.GetFocus() is 0, and for a focused child of another process it is 0 on
 	// walk's own thread, so every layout pulled the focus out of the page (walk
-	// layout.go:326-333, read in the source on 16.11.2026, chen-dcz). The short
+	// layout.go:326-333, read in the source on 16.11.2026, tes-dcz). The short
 	// delay lets walk's deferred focus call run first; nothing happens unless
-	// chen's window is in front.
+	// tes's window is in front.
 	var lastPageFocus time.Time
 	restorePageFocus := func() {
 		if browserFlags.separate || foreign == 0 {
@@ -357,7 +357,7 @@ func runBrowser() error {
 
 	// The bar keeps its own history: back and forward reopen a page from the
 	// list instead of restoring a live session. Chromium's own buttons are not
-	// reachable in app mode, and without a debugging port chen cannot ask the
+	// reachable in app mode, and without a debugging port tes cannot ask the
 	// browser to go back.
 	var settle func()
 	history := []string{}
@@ -535,7 +535,7 @@ func runBrowser() error {
 		// Without WS_CLIPCHILDREN walk paints the background over the rectangle
 		// of the embedded browser on every erase and paint, which flickers and
 		// wipes the page (walk sets the bit for its own WebView only,
-		// webview.go:107; chen-4zx, 16.11.2026).
+		// webview.go:107; tes-4zx, 16.11.2026).
 		Style: win.WS_CLIPCHILDREN,
 		Paint: func(canvas *walk.Canvas, update walk.Rectangle) error {
 			return nil
@@ -616,7 +616,7 @@ func runBrowser() error {
 
 	if address != nil {
 		// walk puts every label in its own window, so the address field has no
-		// name NVDA could read. The MSAA annotation is what chen gui uses.
+		// name NVDA could read. The MSAA annotation is what tes gui uses.
 		setAccessibleName(address.Handle(), "Adresse")
 	}
 
@@ -695,7 +695,7 @@ func runBrowser() error {
 var rendererFocusFound win.HWND
 
 // One callback per program run with shared state: syscall.NewCallback draws
-// from a small pool and a per-call allocation leaks it (chen-69d, A5).
+// from a small pool and a per-call allocation leaks it (tes-69d, A5).
 var findRendererCallback = syscall.NewCallback(func(h win.HWND, _ uintptr) uintptr {
 	buf := make([]uint16, 256)
 	win.GetClassName(h, &buf[0], len(buf))
@@ -710,8 +710,8 @@ var findRendererCallback = syscall.NewCallback(func(h win.HWND, _ uintptr) uintp
 // offer browse mode from the focused element; while the focus stays on the bar
 // the page is only reachable through object navigation (reported 12.11.2026).
 //
-// Two rules keep this honest (chen-kjy, 16.11.2026):
-//   - It never acts from the background. If chen's window is not in front, a
+// Two rules keep this honest (tes-kjy, 16.11.2026):
+//   - It never acts from the background. If tes's window is not in front, a
 //     focus change would pull the focus away from whatever Martin is doing.
 //   - The focus is set through UIA, not through Win32 SetFocus: a Win32
 //     SetFocus cannot cross a process boundary, so the old call on chrome.exe
@@ -741,7 +741,7 @@ func foreignWindowInFront(h win.HWND) bool {
 }
 
 func debugBrowser() bool {
-	return os.Getenv("CHEN_BROWSER_DEBUG") != ""
+	return os.Getenv("TES_BROWSER_DEBUG") != ""
 }
 
 func stopBrowser() {
@@ -845,7 +845,7 @@ var IID_IAccessible = &ole.GUID{0x618736e0, 0x3c3d, 0x11cf,
 
 // wakeAccessibility asks the renderer for its tree. Chromium builds the
 // accessibility tree on demand; inside a foreign host the demand never arrives,
-// so the page stayed invisible to chen while it painted (measured 12.11.2026).
+// so the page stayed invisible to tes while it painted (measured 12.11.2026).
 func wakeAccessibility(browser win.HWND, attempts int) {
 	for i := 0; i < attempts; i++ {
 		render := childWindowOfClass(uintptr(browser), "Chrome_RenderWidgetHostHWND")

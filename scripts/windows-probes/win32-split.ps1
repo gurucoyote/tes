@@ -1,7 +1,7 @@
 # Feasibility probe: a plain Win32 window (no WinForms, no toolkit) with a
 # SysTreeView32 on the left and a SysListView32 on the right, both resized in
 # WM_SIZE. This is the shape of an explorer-like dialog, and it answers
-# whether chen can build such a thing and whether the UIA tree shows it.
+# whether tes can build such a thing and whether the UIA tree shows it.
 #
 # Run: powershell -ExecutionPolicy Bypass -File win32-split.ps1 [-Seconds 20]
 param([int]$Seconds = 20)
@@ -61,11 +61,11 @@ public class SplitProbe {
         wc.hInstance = inst;
         wc.hCursor = LoadCursor(IntPtr.Zero, (IntPtr)32512);
         wc.hbrBackground = (IntPtr)6;
-        wc.lpszClassName = "chenSplitProbe";
+        wc.lpszClassName = "tesSplitProbe";
         if (!RegisterClassW(ref wc))
             throw new Exception("RegisterClassW failed: " + Marshal.GetLastWin32Error());
 
-        frame = CreateWindowExW(0, "chenSplitProbe", "chen win32 split probe",
+        frame = CreateWindowExW(0, "tesSplitProbe", "tes win32 split probe",
             WS_OVERLAPPEDWINDOW, 200, 120, 820, 480, IntPtr.Zero, IntPtr.Zero, inst, IntPtr.Zero);
         if (frame == IntPtr.Zero)
             throw new Exception("CreateWindowExW failed: " + Marshal.GetLastWin32Error());

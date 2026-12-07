@@ -2,7 +2,7 @@
 
 package main
 
-// Stage B of the recording idea (PLAN, ticket chen-5go): the act log is the
+// Stage B of the recording idea (PLAN, ticket tes-5go): the act log is the
 // material, a macro is the result.
 //
 // The rule from the concept: the protocol is material, not a script. Only steps
@@ -69,18 +69,18 @@ func macroFromLog(path string) (string, string, error) {
 		}
 		switch e.Action {
 		case "press", "click":
-			// press is what chen does, click is what a person did - both end up
+			// press is what tes does, click is what a person did - both end up
 			// as pressing the named element in its window, so one case serves
-			// both (chen-7ek).
+			// both (tes-7ek).
 			// dialogPress takes the button name and the window it lives in.
 			// Each step carries its two assertions: the dialog must be there
 			// before, and if the log saw it disappear, it must be gone after.
 			// A step that runs without them would claim a result it cannot
-			// check (chen-66z).
+			// check (tes-66z).
 			win := strconv.Quote(e.Window)
 			fmt.Fprintf(&b, "// step %d: %s %s\n", steps+1, e.Time, shortText(e.Finding))
 			// A click can land in an ordinary window, a press comes from a
-			// dialog. The check follows the source of the step (chen-7ek).
+			// dialog. The check follows the source of the step (tes-7ek).
 			if e.Action == "click" {
 				fmt.Fprintf(&b, "assert(windowList().some(function(t){return t.indexOf(%s)>=0;}), %s);\n",
 					win, strconv.Quote("step "+strconv.Itoa(steps+1)+": window "+e.Window+" missing before pressing "+e.Target))
@@ -90,7 +90,7 @@ func macroFromLog(path string) (string, string, error) {
 			}
 			// A click in an ordinary window does not change the window set, so
 			// the effect check there would report a false suspicion; quiet
-			// says "press, do not check the window set" (chen-5ik).
+			// says "press, do not check the window set" (tes-5ik).
 			if e.Action == "click" {
 				fmt.Fprintf(&b, "dialogPress(%s, %s, {quiet: true});\n", strconv.Quote(e.Target), win)
 			} else {

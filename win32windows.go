@@ -7,7 +7,7 @@ package main
 // Why this exists: a legacy action on a control that opens a modal dialog does
 // not return until the dialog closes, and while it runs the target's UIA
 // provider does not answer either - every UIA call into that process blocks.
-// Measured 12.11.2026 (chen-blk): after pressing such a button, chen's window
+// Measured 12.11.2026 (tes-blk): after pressing such a button, tes's window
 // scan hung for minutes. A plain EnumWindows still works, because it asks the
 // window manager and not the program. So dialog detection after a stuck legacy
 // call must not use UIA.
@@ -44,7 +44,7 @@ var (
 
 // findWindowByClassWin32 finds the first top-level window of a class through
 // user32 alone, so a command that only needs the handle does not have to build
-// the whole UIA tree first (chen-edx, review G5).
+// the whole UIA tree first (tes-edx, review G5).
 var enumClassCallback = syscall.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {
 	if strings.EqualFold(windowClass(hwnd), enumClassWant) {
 		enumClassFound = hwnd
@@ -66,7 +66,7 @@ var (
 )
 
 // The callback is made once per program run: syscall.NewCallback draws from a
-// small pool, and allocating one per call leaks it (chen-69d, review A5). Same
+// small pool, and allocating one per call leaks it (tes-69d, review A5). Same
 // pattern as observer.go.
 var enumTitlesCallback = syscall.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {
 	if windowPID(hwnd) != enumTitlesPID {

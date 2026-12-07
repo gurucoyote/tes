@@ -154,8 +154,8 @@ func (a *actor) loop() {
 	// The actor needs no window of its own, and UIA is a client API: a
 	// multithreaded apartment needs no message pump. In an apartment with a
 	// pump on another thread the tree came back empty (measured 12.11.2026,
-	// chen-p64: "no element Testhaken" inside chen gui, same order fine from
-	// chen act).
+	// tes-p64: "no element Testhaken" inside tes gui, same order fine from
+	// tes act).
 	if err := ole.CoInitializeEx(0, ole.COINIT_MULTITHREADED); err != nil {
 		a.ready <- fmt.Errorf("CoInitializeEx: %w", err)
 		return
@@ -221,12 +221,12 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	// Browser orders never touch the tree: they go straight to the page.
 	// Browser orders never name a window: they address the page. A "type"
 	// order that names a window is a window order, and goes to the field
-	// through the same paths as chen type (review G6).
+	// through the same paths as tes type (review G6).
 	if isBrowserOrder(r.Action) && !(r.Action == "type" && strings.TrimSpace(r.Window) != "") {
 		return browserOrder(r, started)
 	}
 	if isOfficeOrder(r.Action) {
-		// COM writes content without touching the window (chen-mrp).
+		// COM writes content without touching the window (tes-mrp).
 		return officeOrder(root, walker, r, started)
 	}
 
@@ -235,7 +235,7 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	}
 
 	// Typing is an order of its own: it goes through the same policy and the
-	// same write paths as chen type, but answers in the reply instead of on
+	// same write paths as tes type, but answers in the reply instead of on
 	// stdout (review G6).
 	if r.Action == "type" {
 		res, terr := typeChecked(root, walker, r.Value, r.Element, r.Window, r.Yes, false, false)
@@ -269,8 +269,8 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 		depth = 12
 	}
 	// The ladder is the one in engine.go: the same order the command line
-	// takes, so chen act cannot fall through to a raising pattern on its own
-	// (chen-69d, review F1 / A4).
+	// takes, so tes act cannot fall through to a raising pattern on its own
+	// (tes-69d, review F1 / A4).
 	t, refusal := resolveActionTarget(root, walker, spec, r.Element, r.Window, depth, r.Yes)
 	if refusal != nil {
 		out.Window, out.Path = refusal.Window, refusal.Path
@@ -313,7 +313,7 @@ func replyVerdict(v verdict) string {
 func (a *actor) doClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	r actRequest, out actReply) actReply {
 	// An empty name used to match the first window on the desktop, because
-	// strings.Contains(name, "") is always true (chen-69d, review A2).
+	// strings.Contains(name, "") is always true (tes-69d, review A2).
 	if strings.TrimSpace(r.Window) == "" {
 		out.Verdict, out.Finding = "refused", "close needs a window name; an empty name does not mean \"the first window\""
 		return out

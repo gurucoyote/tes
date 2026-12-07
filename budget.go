@@ -8,7 +8,7 @@ import (
 )
 
 // budget is one bounded run's limits as a value: when it has to end, and how
-// many steps it may take. Until Phase 8 (chen-ebg) every loop built its own
+// many steps it may take. Until Phase 8 (tes-ebg) every loop built its own
 // `deadline := time.Now().Add(...)` and its own `func() bool` next to it, so
 // "time is up" was answered in eight places and "enough seen" in two more, each
 // with its own wording and its own chance to be forgotten.

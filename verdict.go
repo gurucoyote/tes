@@ -4,7 +4,7 @@ package main
 
 import "encoding/json"
 
-// The verdict answers two questions separately. chen used to answer both with
+// The verdict answers two questions separately. tes used to answer both with
 // one bool: "confirmed" or "not confirmed". That mixes up "the call never
 // reached the target" with "the call ran but nothing showed", and it made a
 // delivered-but-unprovable action look like an error in the exit code.
@@ -52,7 +52,7 @@ func (v verdict) MarshalJSON() ([]byte, error) {
 // exitNotFound is the process code for "the target is not there at all". It is
 // deliberately not 3: 3 means the target exists and the policy refused it. A
 // script that reads 3 must not repeat, one that reads 5 may wait for the window
-// or hand the name to a person. Decided 15.11.2026 (chen-hdh): the difference is
+// or hand the name to a person. Decided 15.11.2026 (tes-hdh): the difference is
 // worth its own code, because "absent" and "locked" lead to different next
 // steps.
 const exitNotFound = 5

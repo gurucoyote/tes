@@ -33,8 +33,8 @@ answer, not an error.
 Word does not hand out alignment, indents or paragraph spacing as attributes;
 only the position comes through the bounding rectangles (left, top, width,
 height - not right and bottom).`,
-		Example: `  chen attrs "Bericht.docx"
-  chen attrs --pick 2 --json`,
+		Example: `  tes attrs "Bericht.docx"
+  tes attrs --pick 2 --json`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			modeAttrs(uiaRoot, uiaWalker, titleArg(args), fmtPick, fmtJSON)
@@ -54,9 +54,9 @@ style name (attribute 40033) and line spacing (40040).
 
 --save writes the values as a baseline, --against compares against one and
 names the paragraphs that differ.`,
-		Example: `  chen formats "Bericht.docx"
-  chen formats "Bericht.docx" --save base.json
-  chen formats "Bericht.docx" --against base.json`,
+		Example: `  tes formats "Bericht.docx"
+  tes formats "Bericht.docx" --save base.json
+  tes formats "Bericht.docx" --against base.json`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			modeFormats(uiaRoot, uiaWalker, titleArg(args), fmtPick, fmtJSON, fmtSave, fmtAgainst)
@@ -76,7 +76,7 @@ func newDumpAttributesCmd() *cobra.Command {
 		Short: "Show which attribute ids Word answers for a paragraph",
 		Long: `Print the attribute ids 40001 to 40040 that Word answers for one paragraph.
 This is how new values are found instead of guessed.`,
-		Example: `  chen dump-attributes "Bericht.docx" --para 3`,
+		Example: `  tes dump-attributes "Bericht.docx" --para 3`,
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			modeDumpAttributes(uiaRoot, uiaWalker, titleArg(args), fmtPick, fmtPara)

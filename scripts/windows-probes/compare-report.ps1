@@ -2,8 +2,8 @@
 # strictly alternating, so a slow moment hits both paths.
 # Usage: powershell -ExecutionPolicy Bypass -File compare-report.ps1
 
-$unc = '\\wsl.localhost\golang\root\esar\tools\go\chen\chen32.exe'
-$local = Join-Path $env:TEMP 'chen32-local-test.exe'
+$unc = '\\wsl.localhost\golang\root\esar\tools\go\tes\tes32.exe'
+$local = Join-Path $env:TEMP 'tes32-local-test.exe'
 Copy-Item -LiteralPath $unc -Destination $local -Force
 
 function One($exe, [string[]]$args) {

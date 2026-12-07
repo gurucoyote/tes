@@ -179,9 +179,9 @@ func web(cmdline, url string) {
 			select {
 			case ev := <-c.events:
 				var e struct {
-					Method        string `json:"method"`
-					PageProxyID   string `json:"pageProxyId"`
-					Params        struct {
+					Method      string `json:"method"`
+					PageProxyID string `json:"pageProxyId"`
+					Params      struct {
 						TargetInfo struct {
 							TargetID string `json:"targetId"`
 							Type     string `json:"type"`

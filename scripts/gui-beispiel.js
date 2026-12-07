@@ -1,9 +1,9 @@
-// Beispiel für chen gui: zeigt die Primitives in einem Fenster.
-//   chen32.exe gui scripts/gui-beispiel.js &
-//   chen32.exe read "chen gui Beispiel"
+// Beispiel für tes gui: zeigt die Primitives in einem Fenster.
+//   tes32.exe gui scripts/gui-beispiel.js &
+//   tes32.exe read "tes gui Beispiel"
 
 window({
-  title: "chen gui Beispiel",
+  title: "tes gui Beispiel",
   width: 720,
   height: 460,
   statusBar: "bereit",

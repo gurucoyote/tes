@@ -2,7 +2,7 @@
 
 package main
 
-// chen record: record the person's own clicks and keys (Stufe C, chen-udt).
+// tes record: record the person's own clicks and keys (Stufe C, tes-udt).
 
 import (
 	"fmt"
@@ -34,7 +34,7 @@ happens after the recording, because UI Automation can block and the hook must
 not. A click that cannot be read keeps its coordinate and says so in the line.
 
 The recording runs for a fixed time and stops by itself.`,
-		Example: `  chen record --allow "Button probe" --for 30s --out record.jsonl`,
+		Example: `  tes record --allow "Button probe" --for 30s --out record.jsonl`,
 		RunE: func(c *cobra.Command, args []string) error {
 			if out == "" {
 				return fmt.Errorf("no log path: give --out FILE")

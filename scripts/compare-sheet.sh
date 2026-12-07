@@ -1,7 +1,7 @@
 #!/bin/sh
 # compare-sheet.sh RANGE [FILE]
 #
-# Two ways to the same truth: chen reads what is on screen right now (through
+# Two ways to the same truth: tes reads what is on screen right now (through
 # the running Excel), ebenezer reads the saved file. Compared are raw value,
 # number format, fill colour, font colour and bold. If they differ, the file is
 # either not saved yet or somebody wrote to it from outside.
@@ -11,7 +11,7 @@
 set -eu
 
 RANGE="${1:?give a range, for example A1:D4}"
-CHEN="$(dirname "$0")/../chen32.exe"
+tes="$(dirname "$0")/../tes32.exe"
 EBENEZER="${EBENEZER:-/root/ebenezer/ebenezer}"
 
 SCREEN=$(mktemp)
@@ -20,12 +20,12 @@ LEFT=$(mktemp)
 RIGHT=$(mktemp)
 trap 'rm -f "$SCREEN" "$FILE" "$LEFT" "$RIGHT"' EXIT
 
-"$CHEN" excel --range "$RANGE" --json > "$SCREEN"
+"$tes" excel --range "$RANGE" --json > "$SCREEN"
 
 FILEPATH="${2:-}"
 if [ -z "$FILEPATH" ]; then
 	WIN=$(jq -r '.path' "$SCREEN")
-	# chen reports a Windows path. A workbook opened from WSL comes as
+	# tes reports a Windows path. A workbook opened from WSL comes as
 	# \\wsl.localhost\<distro>\<rest>, and inside WSL that path is /<rest>.
 	FILEPATH=$(printf '%s\n' "$WIN" |
 		sed 's|^[\\/]*wsl\.localhost[/\\][^/\\]*|/|; s|^[\\/]*wsl\$[/\\][^/\\]*|/|; s|^[Cc]:|/mnt/c|; s|\\\\|/|g; s|\\|/|g; s|^//*|/|')
@@ -49,7 +49,7 @@ MACRO="var a=[$ADDRESSES], out=[]; for (var i=0;i<a.length;i++){ var s=cellStyle
 jq -r '.cells[] | [.address, .value, .numberFormat, .fill, .fontColor, (if .bold then "bold" else "" end)] | @tsv' "$SCREEN" |
 	sed 's/#//g; s/\tnone\t/\t\t/; s/\tStandard\t/\t\t/; s/\tautomatic/\t/g; s/\t000000\t/\t\t/; s/(not set)//g' | sort > "$LEFT"
 
-# ebenezer calls the text format "builtin:49", chen shows "@".
+# ebenezer calls the text format "builtin:49", tes shows "@".
 jq -r '.log[0] | sub("^@@";"") | split("\n")[]' "$FILE" | sed 's/builtin:49/@/g' | sort > "$RIGHT"
 
 COUNT=$(wc -l < "$LEFT" | tr -d ' ')

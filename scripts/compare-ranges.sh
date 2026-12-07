@@ -9,7 +9,7 @@ set -eu
 
 FIRST="${1:?first range missing, for example A1:H1}"
 SECOND="${2:?second range missing, for example A1374:H1374}"
-CHEN="$(dirname "$0")/../chen32.exe"
+tes="$(dirname "$0")/../tes32.exe"
 
 A=$(mktemp)
 B=$(mktemp)
@@ -17,8 +17,8 @@ NA=$(mktemp)
 NB=$(mktemp)
 trap 'rm -f "$A" "$B" "$NA" "$NB"' EXIT
 
-"$CHEN" excel --range "$FIRST" --json > "$A"
-"$CHEN" excel --range "$SECOND" --json > "$B"
+"$tes" excel --range "$FIRST" --json > "$A"
+"$tes" excel --range "$SECOND" --json > "$B"
 
 norm() {
 	jq -r '.cells[] | [(.address | gsub("[0-9]";"")), .text, .numberFormat, .fill, .fontColor, (if .bold then "bold" else "" end)] | @tsv' |

@@ -55,7 +55,7 @@ var (
 )
 
 // One callback per program run, shared state instead of a closure: a
-// syscall.NewCallback per call leaks the small callback pool (chen-69d, A5).
+// syscall.NewCallback per call leaks the small callback pool (tes-69d, A5).
 var enumChildCallback = syscall.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {
 	var buf [256]uint16
 	n, _, _ := procGetClassNameW.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), 256)
@@ -369,7 +369,7 @@ func cellRangeQuiet(sheet *ole.IDispatch, area string, maxCells int, collect []c
 // activateWorkbook brings a named workbook to the front. Only the writing and
 // macro paths use it: a write has to land in the workbook the caller named.
 // The reading path takes the workbook from findWorkbook and touches nothing
-// (chen-edx, review F3).
+// (tes-edx, review F3).
 func activateWorkbook(app *ole.IDispatch, name string) error {
 	wb, err := findWorkbook(app, name)
 	if err != nil {
@@ -381,8 +381,8 @@ func activateWorkbook(app *ole.IDispatch, name string) error {
 
 // findWorkbook returns the workbook whose name contains the wanted part,
 // without calling Workbook.Activate: Activate is what pulled the workbook - and
-// with it the Excel window - to the front while chen was only reading
-// (chen-edx, review F3). Reading goes through the returned dispatch instead.
+// with it the Excel window - to the front while tes was only reading
+// (tes-edx, review F3). Reading goes through the returned dispatch instead.
 func findWorkbook(app *ole.IDispatch, name string) (*ole.IDispatch, error) {
 	list := sub(app, "Workbooks")
 	if list == nil {
@@ -618,10 +618,10 @@ func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookCho
 	app, via := appDispatch(hwnd, "Excel.Application")
 	var chosen *ole.IDispatch
 	if app != nil && workbookChoice != "" {
-		// Without a switch chen always reads the last active workbook, even
+		// Without a switch tes always reads the last active workbook, even
 		// when another one is meant (observed on 09.11.2026: two test files
 		// open, the older one was read). The workbook is now taken from the
-		// list instead of being activated (chen-edx, review F3).
+		// list instead of being activated (tes-edx, review F3).
 		wb, err := findWorkbook(app, workbookChoice)
 		if err != nil {
 			fmt.Println("workbook not found:", err)
@@ -656,7 +656,7 @@ func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookCho
 	}
 
 	// A chosen workbook answers ActiveSheet itself; only without a choice the
-	// question goes to the application (chen-edx, review F3).
+	// question goes to the application (tes-edx, review F3).
 	wsSource := app
 	if chosen != nil {
 		wsSource = chosen

@@ -26,7 +26,7 @@ import (
 	wa "github.com/hnakamur/w32uiautomation"
 )
 
-// paraInfo is one paragraph as chen reads it: text start, formatting and
+// paraInfo is one paragraph as tes reads it: text start, formatting and
 // geometry. It is also the shape of the baseline file.
 type paraInfo struct {
 	Number int               `json:"number"`

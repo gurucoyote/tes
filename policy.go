@@ -109,9 +109,9 @@ func permissionType(name, targetWindow string, isPassword, hasValue, readOnly bo
 	case strings.TrimSpace(targetWindow) == "":
 		return false, stageType, "refused: typing needs a named window (--in TITLE), never a search over everything"
 	case isPassword:
-		return false, stageType, fmt.Sprintf("refused: %q is a password field. chen does not type into password fields, not even with --yes.", name)
+		return false, stageType, fmt.Sprintf("refused: %q is a password field. tes does not type into password fields, not even with --yes.", name)
 	case isSecretName(name):
-		return false, stageType, fmt.Sprintf("refused: %q looks like a secret field. chen does not type into it, not even with --yes.", name)
+		return false, stageType, fmt.Sprintf("refused: %q looks like a secret field. tes does not type into it, not even with --yes.", name)
 	case !hasValue:
 		return false, stageType, fmt.Sprintf("refused: %q offers no ValuePattern, so the text could not be set and read back. Typing stays on fields that can be verified.", name)
 	case readOnly:
@@ -175,7 +175,7 @@ func permission(patternID int32, name, targetWindow string, inDialog bool, inFro
 		}
 		// A background action without a binding is refused: nothing says which
 		// window was meant, so the legacy layer may hit the wrong one and the
-		// pattern fallback raises whatever it finds (chen-69d, review A3).
+		// pattern fallback raises whatever it finds (tes-69d, review A3).
 		if targetWindow == "" && !inDialog {
 			return false, stageBound, fmt.Sprintf(
 				"refused: %q targets a window that is not in front without a binding (stage bound). Name the window with --in \"title\", use --pick N, or use --dry-run to look first.", name)
@@ -208,7 +208,7 @@ func permission(patternID int32, name, targetWindow string, inDialog bool, inFro
 // the element's own top-level window. It used to be answered by a desktop-wide
 // scan that walked every open program window down to depth 4 before every
 // single action, and permission then threw the answer away in almost every
-// case (chen-35x, review G1).
+// case (tes-35x, review G1).
 func elementInDialog(e *wa.IUIAutomationElement) bool {
 	if e == nil {
 		return false
@@ -251,7 +251,7 @@ func sameAsForeground(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTre
 	}
 	// Win32 answers this without a UIA walk over every window on the desktop:
 	// same process, same title. The old scan cost tens of milliseconds before
-	// every single action (chen-35x, review G1).
+	// every single action (tes-35x, review G1).
 	if int32(windowPID(fg)) != pid {
 		return false
 	}

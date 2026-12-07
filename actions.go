@@ -61,7 +61,7 @@ func patternMethod(e *wa.IUIAutomationElement, patternID int32, method int) (uin
 		return hr, hresultError(hr, fmt.Sprintf("pattern %d not available (HRESULT 0x%08x)", patternID, uint32(hr)))
 	}
 	// The pattern object is a COM reference; without this the actor leaks one
-	// per action (chen-69d, review A5).
+	// per action (tes-69d, review A5).
 	defer p.Release()
 	vtbl := *(*uintptr)(unsafe.Pointer(p))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+method)*unsafe.Sizeof(uintptr(0))))
@@ -85,7 +85,7 @@ func restoreFocus(target uintptr) bool {
 	}
 	deadline := time.Now().Add(2 * time.Second)
 	ownTid, _, _ := procGetCurrentThread.Call()
-	debug := os.Getenv("CHEN_DEBUG_RESTORE") != ""
+	debug := os.Getenv("TES_DEBUG_RESTORE") != ""
 	attempt := 0
 	for {
 		if foregroundWindow() == target {
@@ -156,7 +156,7 @@ func elementHWND(e *wa.IUIAutomationElement) uintptr {
 // be raised, so the wait and the restore are skipped. Without this the guard
 // fought the dialog it had just opened itself - a modal child dialog of a
 // focused window looked like focus theft, and two seconds of synthetic ALT
-// presses went into it (chen-35x, review F2).
+// presses went into it (tes-35x, review F2).
 func focusGuardOn(target uintptr, tun func() error) (bool, error) {
 	if target != 0 && foregroundWindow() == target {
 		return false, tun()
@@ -287,7 +287,7 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 		// document body was never reached (found 10.11.2026).
 		//
 		// The first hit is kept, the walk goes on until a second one is found.
-		// One hit is proof, two are a refusal: chen cannot tell which one was
+		// One hit is proof, two are a refusal: tes cannot tell which one was
 		// meant, and neither can the person who reads the names.
 		walkTree(hit.elem, walker, maxDepth, nil, func(child *wa.IUIAutomationElement, nd node, depth int, via string) bool {
 			if kind != "" && nd.kind != kind {
@@ -316,7 +316,7 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 
 	// Windows the --in text names are probed first. Scanning in index order made
 	// every foreign window pay the embedded-dialog walk before the target was
-	// even looked at (chen-t0x, measured 14.11.2026: 3-5 s for a unique button
+	// even looked at (tes-t0x, measured 14.11.2026: 3-5 s for a unique button
 	// in window 10, with 13 nodes). The others keep their original order and
 	// follow, so a name that only lives in an embedded dialog is still found.
 	var later []winRef
@@ -376,7 +376,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 				fmt.Printf("  similar: %q\n", a)
 			}
 			// Nothing found is its own outcome, not a success and not a
-			// refusal: the element is not there at all (chen-hdh).
+			// refusal: the element is not there at all (tes-hdh).
 			logAction(word, name, "", 0, "", "-", notDelivered, "not found", "")
 			os.Exit(exitNotFound)
 		default:
@@ -498,7 +498,7 @@ func modeCheck(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 
 // patternTable maps the IDs to the names as they stand in the IDL.
 // Needed for --patterns: instead of guessing which pattern an element
-// offers, chen asks for all known ones and names the present ones.
+// offers, tes asks for all known ones and names the present ones.
 var patternTable = []struct {
 	ID   int32
 	Name string
@@ -564,7 +564,7 @@ func modePatterns(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 		}
 		// A pattern the element does not offer is not a failure to repeat:
 		// it is final. Named once per pattern, so a reader knows which one
-		// before asking again (Phase 6, chen-p3x).
+		// before asking again (Phase 6, tes-p3x).
 		absent++
 		fmt.Printf("  absent: %s  (%d)\n", m.Name, m.ID)
 	}

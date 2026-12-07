@@ -2,7 +2,7 @@
 
 package main
 
-// Tick and events for GUI scripts (chen-3lf).
+// Tick and events for GUI scripts (tes-3lf).
 //
 // Without a tick the window is only a surface: the script runs once before the
 // window is built, and afterwards only on a click. A program has to look by

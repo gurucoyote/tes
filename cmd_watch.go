@@ -33,9 +33,9 @@ func newWatchCmd() *cobra.Command {
 		Short: "Repeat a tree read and report what changed",
 		Long: `Read the tree of one window several times and print the difference between
 the rounds. This is about structure, not events: it tells what appeared or
-disappeared inside the window. For a stream of changes use "chen events".`,
-		Example: `  chen watch "Setup" --rounds 10 --interval 2
-  chen watch --pick 3 10 2 6`,
+disappeared inside the window. For a stream of changes use "tes events".`,
+		Example: `  tes watch "Setup" --rounds 10 --interval 2
+  tes watch --pick 3 10 2 6`,
 		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			title := ""
@@ -92,8 +92,8 @@ moves on to that window instead of ending.
 Focus events come from the whole desktop, because UIA offers no per-window
 subscription for them; with --pick only focus changes of the watched process
 reach the stream. Dialogs are searched in that process too (2026-11-12).`,
-		Example: `  chen events 60 --sink "\\\\wsl.localhost\\Ubuntu\\root\\events.jsonl"
-  chen events --pick 3 --filter Setup 120`,
+		Example: `  tes events 60 --sink "\\\\wsl.localhost\\Ubuntu\\root\\events.jsonl"
+  tes events --pick 3 --filter Setup 120`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			if len(args) > 0 {
@@ -130,8 +130,8 @@ func newNotificationsCmd() *cobra.Command {
 		Long: `Collect everything that looks like a notification: dialogs, tooltips,
 toasts and popups, with their buttons and texts. This is the fastest way to
 see what just appeared on the desktop.`,
-		Example: `  chen notifications
-  chen notifications --depth 6 --seconds 10`,
+		Example: `  tes notifications
+  tes notifications --depth 6 --seconds 10`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			modeNotifications(uiaRoot, uiaWalker, notifyDepth, notifySeconds)
@@ -149,15 +149,15 @@ func newFindCmd() *cobra.Command {
 		Use:   "find NEEDLE",
 		Short: "Find an element by name in every window",
 		Long: `Look for an element whose name contains NEEDLE. Cell contents do not count:
-Excel does not put cells into the tree as named elements, use "chen excel" for
-those. Text from terminals and rich edit controls comes through "chen read --text".
+Excel does not put cells into the tree as named elements, use "tes excel" for
+those. Text from terminals and rich edit controls comes through "tes read --text".
 
 Prefix the needle with "id:" to look for the AutomationId instead of the name,
 and match it exactly. That is the same form press takes, and it is the one that
 survives a name that moves.`,
-		Example: `  chen find "error"
-  chen find "Speichern" --depth 16
-  chen find "id:Body" --in "einrueckung.docx"`,
+		Example: `  tes find "error"
+  tes find "Speichern" --depth 16
+  tes find "id:Body" --in "einrueckung.docx"`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			modeFind(uiaRoot, uiaWalker, args[0], findDepth, findSeconds, findPick, findIn)

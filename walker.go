@@ -21,7 +21,7 @@ type walkStats struct {
 	cut   int
 	// unreadable counts elements whose cache could not be read at all. A tree
 	// with unreadable elements is not complete, and the reader should know
-	// (Phase 6, chen-p3x).
+	// (Phase 6, tes-p3x).
 	unreadable int
 }
 
@@ -41,7 +41,7 @@ type treeRun struct {
 func (r treeRun) summary() string {
 	if r.complete {
 		// A tree that was read to the end but had elements without a cache is
-		// not quite complete either (Phase 6, chen-p3x).
+		// not quite complete either (Phase 6, tes-p3x).
 		if r.unreadable > 0 {
 			return fmt.Sprintf("complete, but %d elements could not be read", r.unreadable)
 		}
@@ -62,14 +62,14 @@ func (r treeRun) summary() string {
 //
 // A branch that is too deep ends, and the walk goes on with the next sibling.
 // The budget ends everything when it is over, which is how a time or step
-// limit is applied without a deadline at every node (Phase 8, chen-ebg).
+// limit is applied without a deadline at every node (Phase 8, tes-ebg).
 func walkTree(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, b *budget, visit walkVisitor) walkStats {
 	var st walkStats
 	rootNode, _ := cachedNode(root)
 	// web is inherited down the tree: an embedded Chromium child lives under a
 	// walk main window, so the class test at the root alone misses it and the
-	// web shell rule stayed off in --embed mode (chen-7jj, 16.11.2026).
+	// web shell rule stayed off in --embed mode (tes-7jj, 16.11.2026).
 	web := classIsChromium(rootNode.class)
 	// Two depths: the logical one is what a reader counts and what --depth
 	// means; the raw one only keeps a wrapper chain from running forever.

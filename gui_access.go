@@ -7,8 +7,8 @@ package main
 // walk has no API for the accessibility name of a control, and the MSAA rule
 // that takes the text of the preceding static does not fire here: walk wraps
 // every label in its own container class, so the static and the edit sit under
-// different parents (measured 12.11.2026 - chen read showed a bare "Edit" and
-// NVDA had nothing to say, while chen press and chen type could not find the
+// different parents (measured 12.11.2026 - tes read showed a bare "Edit" and
+// NVDA had nothing to say, while tes press and tes type could not find the
 // field).
 //
 // The documented way for exactly this is MSAA dynamic annotation:

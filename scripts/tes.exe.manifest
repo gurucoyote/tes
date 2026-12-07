@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<!-- Common Controls 6 for chen. Required by the gui command: without an
+<!-- Common Controls 6 for tes. Required by the gui command: without an
      embedded manifest walk fails at start with "TTM_ADDTOOL failed".
      Regenerate the resource with:
-     /root/go/bin/rsrc -manifest scripts/chen.exe.manifest -arch 386 -o rsrc_windows_386.syso -->
+     /root/go/bin/rsrc -manifest scripts/tes.exe.manifest -arch 386 -o rsrc_windows_386.syso -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="chen" version="1.0.0.0"/>
+  <assemblyIdentity type="win32" name="tes" version="1.0.0.0"/>
   <dependency>
     <dependentAssembly>
       <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls"

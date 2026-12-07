@@ -48,7 +48,7 @@ func startChromiumPipe(exe, profile, url string) (*cdpPipeClient, error) {
 	// With the 4 byte length prefix of Playwright's own pipeTransport it stays
 	// silent, so the prefix is not what a hand-driven pipe needs.
 	mode := frameNul
-	if os.Getenv("CHEN_CDP_FRAME") == "len" {
+	if os.Getenv("TES_CDP_FRAME") == "len" {
 		mode = frameLenLE
 	}
 	conn, err := spawnPipe(exe, args, mode)

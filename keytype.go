@@ -6,10 +6,10 @@ package main
 // (Word being the case that matters).
 //
 // How NVDA does it (measured in its source, see PLAN.md): it sends keyboard
-// events to whatever window has the focus and never raises a window. chen takes
+// events to whatever window has the focus and never raises a window. tes takes
 // the same road, with three conditions of its own:
 //
-//   - the target window must ALREADY be in front; chen does not raise it
+//   - the target window must ALREADY be in front; tes does not raise it
 //   - the focus must not sit in a password field
 //   - the text must be readable before and after, so the insertion is verified
 //     by reading, not assumed
@@ -158,7 +158,7 @@ func keyTypePolicy(scope string, foreground, password, readable bool, chars int,
 	case strings.TrimSpace(scope) == "":
 		return false, "refused: the keyboard path needs a named window (--in TITLE or --pick N)"
 	case !foreground:
-		return false, fmt.Sprintf("refused: %q is not in front. chen does not raise windows to type into them; bring it to the front yourself.", scope)
+		return false, fmt.Sprintf("refused: %q is not in front. tes does not raise windows to type into them; bring it to the front yourself.", scope)
 	case password:
 		return false, "refused: the focus sits in a password field"
 	case !readable:

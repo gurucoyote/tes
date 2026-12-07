@@ -47,7 +47,7 @@ func isEmptyWebShell(nd node) bool {
 // Document without a single child in a Chromium window whose document range
 // answers UIA_E_ELEMENTNOTAVAILABLE. Measured 15.11.2026 on Edge: a window that
 // has never been in the foreground keeps its page tree to itself, the document
-// is there but holds nothing and its text is not available (chen-n75).
+// is there but holds nothing and its text is not available (tes-n75).
 //
 // The same HRESULT comes from a page that is really empty, so the wording has
 // to carry both readings. What tells them apart in practice is the name: a

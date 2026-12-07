@@ -9,7 +9,7 @@ package main
 // LockOSThread, time limit, sandbox without file system and shell) are in the
 // skill roderik-goja-automation, references/extending-macro-engine.md.
 //
-// Chen is a reading tool; the macros therefore may read and operate dialogs,
+// tes is a reading tool; the macros therefore may read and operate dialogs,
 // but write nothing. A macro that changes Excel cells is deliberately not
 // offered here (see PLAN, "Was bewusst nicht gebaut wird").
 
@@ -188,7 +188,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 	// windowList lists the open windows the way the observer sees them: title,
 	// class, process. Needed because dialogList only knows real dialogs
 	// (#32770); a recorded click in an ordinary window has to be checked
-	// against that ordinary window (chen-7ek).
+	// against that ordinary window (tes-7ek).
 	_ = vm.Set("windowList", func(call goja.FunctionCall) goja.Value {
 		snap := windowsThroughWin32()
 		titles := make([]string, 0, len(snap))
@@ -218,7 +218,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		allowForeground := false
 		// quiet is for clicks in ordinary windows: there the window set does not
 		// change when a button is pressed, so the effect check would report a
-		// false suspicion (chen-5ik, measured 13.11.2026).
+		// false suspicion (tes-5ik, measured 13.11.2026).
 		quiet := false
 		if arg := call.Argument(2); !goja.IsUndefined(arg) && !goja.IsNull(arg) {
 			obj := arg.ToObject(vm)
@@ -231,7 +231,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		}
 		// One ladder with the command line and the actor (engine.go). The
 		// policy applies here too: a consequential name needs {yes:true}, and
-		// the raising pattern is never reached without it (chen-69d, F1).
+		// the raising pattern is never reached without it (tes-69d, F1).
 		spec := actionSpec{Action: "press", PatternID: UIA_InvokePatternId, Kind: "Button",
 			Yes: allowForeground, Quiet: quiet}
 		t, refusal := resolveActionTarget(k.root, k.walker, spec, name, onlyIn, 10, allowForeground)
@@ -328,7 +328,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 	// secret field, and yes must be true.
 	// typeKeys({text: "Hallo", in: "Dokument1 - Word", yes: true}) types through
 	// the keyboard, for windows without ValuePattern. The window must already be
-	// in front; chen does not raise it.
+	// in front; tes does not raise it.
 	_ = vm.Set("typeKeys", func(call goja.FunctionCall) goja.Value {
 		if len(call.Arguments) < 1 {
 			panic(vm.NewGoError(fmt.Errorf("typeKeys: object with text and in missing")))

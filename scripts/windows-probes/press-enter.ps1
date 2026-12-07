@@ -1,11 +1,11 @@
-# Focus the OK button of the chen gui probe window and send Enter, so the
+# Focus the OK button of the tes gui probe window and send Enter, so the
 # "Enter activates the focused button" behaviour can be tested without a human
 # at the keyboard.
 #
-# Usage: powershell -ExecutionPolicy Bypass -File press-enter.ps1 -Title "chen gui Beispiel" -Button "OK"
+# Usage: powershell -ExecutionPolicy Bypass -File press-enter.ps1 -Title "tes gui Beispiel" -Button "OK"
 
 param(
-  [string]$Title = "chen gui Beispiel",
+  [string]$Title = "tes gui Beispiel",
   [string]$ButtonText = "OK"
 )
 
@@ -103,7 +103,7 @@ Start-Sleep -Milliseconds 300
 Start-Sleep -Milliseconds 400
 
 # Direct path: a WM_KEYDOWN for VK_RETURN sent to the button itself. This is
-# what the subclass in chen gui handles; it works without foreground rights.
+# what the subclass in tes gui handles; it works without foreground rights.
 "direct WM_KEYDOWN to the button"
 [void][Presser]::SendMessageW($btn, 0x0100, [IntPtr]0x0D, [IntPtr]::Zero)
 Start-Sleep -Milliseconds 600

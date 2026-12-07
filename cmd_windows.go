@@ -17,8 +17,8 @@ func newWindowsCmd() *cobra.Command {
 		Short: "List the open windows (root of the tree)",
 		Long: `List every top level window with kind, process and PID. ">" marks the
 foreground window, "*" a dialog. The numbers are what --pick uses.`,
-		Example: `  chen windows
-  chen windows --filter excel`,
+		Example: `  tes windows
+  tes windows --filter excel`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			listWindows(uiaRoot, uiaWalker)
@@ -47,7 +47,7 @@ func newVersionCmd() *cobra.Command {
 		Annotations:  map[string]string{"noUIA": "true"},
 		SilenceUsage: true,
 		RunE: func(c *cobra.Command, args []string) error {
-			fmt.Printf("chen %s\n", buildVersion)
+			fmt.Printf("tes %s\n", buildVersion)
 			return nil
 		},
 	}
@@ -80,7 +80,7 @@ func nodePID(e *wa.IUIAutomationElement) int32 {
 //
 // A title that matches several windows is refused with the candidate list and
 // exit 3: taking the first match closed the wrong window and read the wrong
-// tree on a desktop with two identically named windows (chen-edx, review A2).
+// tree on a desktop with two identically named windows (tes-edx, review A2).
 func resolveWindow(title string, index int) (*wa.IUIAutomationElement, error) {
 	if index > 0 {
 		e := findWindowByIndex(uiaRoot, uiaWalker, index)
@@ -111,11 +111,11 @@ func resolveWindow(title string, index int) (*wa.IUIAutomationElement, error) {
 	for _, h := range hits {
 		h.Release()
 	}
-	fmt.Printf("refused: %q matches %d windows, that is not one target (chen-edx)\n", title, len(hits))
+	fmt.Printf("refused: %q matches %d windows, that is not one target (tes-edx)\n", title, len(hits))
 	for i, line := range lines {
 		fmt.Printf("  %d  %s\n", i+1, line)
 	}
-	fmt.Println("use chen --pick N, or name a longer part of the title")
+	fmt.Println("use tes --pick N, or name a longer part of the title")
 	os.Exit(3)
 	return nil, nil
 }

@@ -4,7 +4,7 @@ package main
 
 // Typing into a field, behind the strictest stage.
 //
-// Decided 2026-11-10 with Martin: chen may type, but never quietly. The text is
+// Decided 2026-11-10 with Martin: tes may type, but never quietly. The text is
 // set through ValuePattern, read back and compared - so a typing action is
 // always a verified action. No keyboard emulation: that would raise the window
 // and type wherever the focus happens to be, which is exactly the failure this
@@ -30,7 +30,7 @@ import (
 // valuePatternOf returns the ValuePattern pointer and the function that gives
 // the COM reference back. It used to return the bare address, and no caller
 // released it: one leaked reference per call, and editableFieldBeside calls it
-// once per candidate field (chen-69d).
+// once per candidate field (tes-69d).
 func valuePatternOf(e *wa.IUIAutomationElement) (uintptr, func()) {
 	p, _ := currentPattern(e, wa.PATTERNID(wa.UIA_ValuePatternId))
 	if p == nil {
@@ -199,7 +199,7 @@ type typeResult struct {
 	// the focus was put back. The background paths are meant to avoid this.
 	Raised bool `json:"raised,omitempty"`
 	// NotFound separates "there is no such field here" (exit 5) from a policy
-	// refusal (exit 3): the two need different next steps (chen-hdh).
+	// refusal (exit 3): the two need different next steps (tes-hdh).
 	NotFound bool `json:"not_found,omitempty"`
 }
 

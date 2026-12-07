@@ -27,16 +27,16 @@ func newPressCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "press NAME",
 		Short: "Press a button by its name",
-		Long: `Press a button or menu item by name. Without --yes chen only takes the
+		Long: `Press a button or menu item by name. Without --yes tes only takes the
 background path (legacy DoDefaultAction); anything that needs the window in
 front is refused.
 
 If the name is not found, --dry-run prints a list "similar: ..." with the real
 names of the window. Menu band entries end with a dot ("Page setup..."), the
 name without the dots hits the group, not the button.`,
-		Example: `  chen press OK --in "Setup"
-  chen press "Page setup..." --in "Bericht.docx" --yes
-  chen press OK --in "Setup" --dry-run`,
+		Example: `  tes press OK --in "Setup"
+  tes press "Page setup..." --in "Bericht.docx" --yes
+  tes press OK --in "Setup" --dry-run`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			modePress(uiaRoot, uiaWalker, args[0], actDryRun, actDepth, actIn, actYes)
@@ -52,7 +52,7 @@ func actionCmd(word, short string) *cobra.Command {
 		Use:   word + " NAME",
 		Short: short,
 		Long: `Run the ` + word + ` pattern on an element by name. Check first with
-"chen check NAME" which patterns the element really offers: Excel view buttons
+"tes check NAME" which patterns the element really offers: Excel view buttons
 answer only toggle, not invoke.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
@@ -104,8 +104,8 @@ func newCloseCmd() *cobra.Command {
 		Long: `Close a window with the WindowPattern. The target is checked through its
 window handle, not through the window count: a foreign window that disappears
 is only a hint, not a confirmation.`,
-		Example: `  chen close "Notepad"
-  chen close --pick 3`,
+		Example: `  tes close "Notepad"
+  tes close --pick 3`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			title := ""
@@ -133,8 +133,8 @@ func newCheckCmd() *cobra.Command {
 		Short: "Show which patterns an element offers and its state",
 		Long: `List the available patterns, the current state and the default button flag of
 an element. Use it before an action instead of guessing the way.`,
-		Example: `  chen check "Seite einrichten..." --in "Bericht.docx"
-  chen check OK --in "Setup"`,
+		Example: `  tes check "Seite einrichten..." --in "Bericht.docx"
+  tes check OK --in "Setup"`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			modeCheck(uiaRoot, uiaWalker, args[0], actDepth, actIn, actYes)

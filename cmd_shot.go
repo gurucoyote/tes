@@ -36,9 +36,9 @@ With --diff the new image is compared against a reference: tiles of 16 pixels,
 mean colour difference above the threshold counts as different. Exit code 0
 equal, 1 different, 2 not comparable, 3 capture failed. Only the visible part
 is compared; the caller sets zoom and scroll position.`,
-		Example: `  chen shot "Bericht.docx"
-  chen shot --in "Bericht.docx" --out "\\\\wsl.localhost\\Ubuntu\\root\\shot.png"
-  chen shot --in "Bericht.docx" --diff base.png --crop-body`,
+		Example: `  tes shot "Bericht.docx"
+  tes shot --in "Bericht.docx" --out "\\\\wsl.localhost\\Ubuntu\\root\\shot.png"
+  tes shot --in "Bericht.docx" --diff base.png --crop-body`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			title := shotIn

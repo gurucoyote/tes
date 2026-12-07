@@ -2,11 +2,11 @@
 
 package main
 
-// The GUI's remote control: a child process that runs chen act, spoken to over
+// The GUI's remote control: a child process that runs tes act, spoken to over
 // stdin/stdout with one JSON line per order.
 //
-// Why not an actor thread inside the GUI process: measured 12.11.2026 (chen-p64),
-// the in-process actor found the very same order "notfound" while chen act from
+// Why not an actor thread inside the GUI process: measured 12.11.2026 (tes-p64),
+// the in-process actor found the very same order "notfound" while tes act from
 // the command line answered "confirmed" - with a threaded apartment and, after
 // the change, with a multithreaded one alike. A message loop plus a UIA client
 // in one process is exactly the mix that cmd_gui.go used to warn about, so the
@@ -22,7 +22,7 @@ import (
 	"syscall"
 )
 
-// actorClient is one child chen act, used serially: an order goes in, its
+// actorClient is one child tes act, used serially: an order goes in, its
 // answer comes back, then the next one may start.
 type actorClient struct {
 	cmd *exec.Cmd
@@ -32,7 +32,7 @@ type actorClient struct {
 }
 
 func startActorClient() (*actorClient, error) {
-	// The same binary, so a chen that runs from any folder finds its helper.
+	// The same binary, so a tes that runs from any folder finds its helper.
 	self, err := os.Executable()
 	if err != nil {
 		return nil, err

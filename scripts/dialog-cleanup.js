@@ -1,6 +1,6 @@
 // dialog-cleanup.js - look at open dialogs and report them. Reads only.
 //
-// Usage: chen32.exe macro scripts/dialog-cleanup.js
+// Usage: tes32.exe macro scripts/dialog-cleanup.js
 //
 // Each dialog is listed with its title, its buttons and a guess whether the
 // button is harmless. Nothing is pressed: this is the inspection pass before

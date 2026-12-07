@@ -6,7 +6,7 @@ package main
 //
 // The human line (see logAction) stays what the user reads. The JSON line is
 // what a later run reads: --macro-from-log turns it back into a macro (stage B
-// of the recording idea, ticket chen-5go).
+// of the recording idea, ticket tes-5go).
 //
 // What the log carries and what it does not:
 //   - carries: action, target element, window, process id, element path, stage,

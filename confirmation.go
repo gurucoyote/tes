@@ -4,7 +4,7 @@ package main
 
 // Success check after an action.
 //
-// So far chen reported "executed" as soon as the call returned. That is a
+// So far tes reported "executed" as soon as the call returned. That is a
 // statement about the call, not about the effect: a button can be pressed
 // without anything changing, and a closed window can leave a follow-up dialog
 // behind.
@@ -58,7 +58,7 @@ func patternState(e *wa.IUIAutomationElement, patternID int32) int {
 // stateValue turns the property value into a number. The library hands out a
 // VARIANT, and the raw Val field lies for booleans: VT_BOOL true arrives as
 // 0xffff, which reads as 65535 instead of 1 and made every selection look
-// unselected (measured 10.11.2026, ticket chen-e6q). Hence the typed switch.
+// unselected (measured 10.11.2026, ticket tes-e6q). Hence the typed switch.
 func stateValue(v ole.VARIANT) int {
 	switch value := v.Value().(type) {
 	case bool:
@@ -131,7 +131,7 @@ func stateText(patternID int32, value int) string {
 // It used to walk the UIA tree. That is what made it lie on 12.11.2026: a UIA
 // walk aborts at the first element whose provider does not answer, and what is
 // left is a short list - every window that is missing then counts as gone
-// (chen-uqz). EnumWindows asks the window manager, cannot hang on a program and
+// (tes-uqz). EnumWindows asks the window manager, cannot hang on a program and
 // always answers for the whole desktop.
 //
 // An empty list is reported as -1 and no titles at all: one action can never
@@ -153,7 +153,7 @@ func windowSet() (int, string) {
 // elementVanished reads one property on an element we already hold. An element
 // that answers with an error is gone, and that is the fastest honest answer
 // after an action that closes its own dialog: tens of milliseconds instead of
-// the full confirmationWait (chen-35x, review G2).
+// the full confirmationWait (tes-35x, review G2).
 func elementVanished(e *wa.IUIAutomationElement) bool {
 	if e == nil {
 		return false
@@ -177,7 +177,7 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 
 	// The action loop runs on one budget, the same value the tree readers
 	// get: the time limit is confirmationWait, and the step is
-	// confirmationStep, the pause between two tries (Phase 8, chen-ebg).
+	// confirmationStep, the pause between two tries (Phase 8, tes-ebg).
 	b := newBudgetFor(confirmationWait)
 	var last string
 	for {
@@ -222,14 +222,14 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 		//    (tooltip, toast, another program) is not an effect. Without this
 		//    rule a Word ribbon button that did nothing looked confirmed
 		//    because a window appeared somewhere (measured 12.11.2026,
-		//    chen-fif).
+		//    tes-fif).
 		if elementVanished(elem) {
 			return deliveredVerified, "element gone"
 		}
 		count, title := windowSet()
 		if count < 0 {
 			// No reading at all: a single action cannot empty the desktop, so
-			// this is the scan failing, never a result (chen-uqz).
+			// this is the scan failing, never a result (tes-uqz).
 			last = "no window list this time, that is no effect of one action"
 			if b.over() {
 				return deliveredUnverified, last
@@ -308,7 +308,7 @@ func appearedDialog(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 // difference names the newly added and the vanished titles, joined with "|"
 // like every other title set in this file. It used to join with ", " while the
 // callers split on "|", so both checks read the whole set as one title and
-// never fired (chen-5am, seen 15.11.2026).
+// never fired (tes-5am, seen 15.11.2026).
 func difference(before, after string) (added, via string) {
 	previous := map[string]bool{}
 	for _, t := range strings.Split(before, "|") {

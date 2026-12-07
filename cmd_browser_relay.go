@@ -4,9 +4,9 @@ package main
 
 // A local TCP relay in front of the engine pipe.
 //
-// The pipe lives inside the browser process, so `chen act`, `chen read` and
-// `chen wk` in another process cannot reach it. This relay listens on 127.0.0.1,
-// writes the port into the profile directory as chen-webkit-port, and forwards a
+// The pipe lives inside the browser process, so `tes act`, `tes read` and
+// `tes wk` in another process cannot reach it. This relay listens on 127.0.0.1,
+// writes the port into the profile directory as tes-webkit-port, and forwards a
 // small command set to whichever engine is driving the window.
 //
 // Wire format: one NUL-terminated JSON request, one NUL-terminated JSON answer.
@@ -47,7 +47,7 @@ func startRelay(drv pageDriver, profile string, focus func()) (int, error) {
 		return 0, err
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
-	path := filepath.Join(profile, "chen-webkit-port")
+	path := filepath.Join(profile, "tes-webkit-port")
 	body := strconv.Itoa(port) + "\n" + strconv.Itoa(int(drv.pid())) + "\n"
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		ln.Close()
@@ -161,14 +161,14 @@ func evalVoid(drv pageDriver, script string) error {
 
 var relayMu sync.Mutex
 
-// webkitRelayClient is the other side: a chen process that wants to drive a
+// webkitRelayClient is the other side: a tes process that wants to drive a
 // running browser window through the relay.
 type webkitRelayClient struct {
 	conn net.Conn
 }
 
 func dialWebkitRelay(profile string) (*webkitRelayClient, error) {
-	raw, err := os.ReadFile(filepath.Join(profile, "chen-webkit-port"))
+	raw, err := os.ReadFile(filepath.Join(profile, "tes-webkit-port"))
 	if err != nil {
 		return nil, fmt.Errorf("no engine relay in %s", profile)
 	}

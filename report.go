@@ -4,7 +4,7 @@ package main
 
 // Dialog report: what an open window wants. That is the part where a
 // screen reader fails when the dialog gets no focus or reads only fragments.
-// chen walks the tree and orders: title, process, texts in tree order,
+// tes walks the tree and orders: title, process, texts in tree order,
 // buttons, default button.
 
 import (
@@ -585,7 +585,7 @@ func collectDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 // stalls the event stream (measured 12.11.2026).
 // The second return value says whether the scan saw every window before the
 // budget ended it. A report that stopped early looks the same as a window
-// without dialogs, and that is the lie Phase 4 is about (chen-res).
+// without dialogs, and that is the lie Phase 4 is about (tes-res).
 func collectDialogsOwned(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	maxDepth int, b *budget, pid int32) ([]*dialog, bool) {
 	var out []*dialog
@@ -614,7 +614,7 @@ func collectDialogsOwned(root *wa.IUIAutomationElement, walker *wa.IUIAutomation
 // reportOutput is the JSON form of a report. It used to be a bare list of
 // dialogs. The observation fields say whether the scan saw every window, so a
 // reader can tell "no dialog open" from "stopped before I could look", which is
-// the difference Phase 4 is about (chen-res).
+// the difference Phase 4 is about (tes-res).
 type reportOutput struct {
 	Complete         bool      `json:"complete"`
 	Truncated        bool      `json:"truncated"`
@@ -699,7 +699,7 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 					}
 					extra += "]"
 				}
-				if debugStates || os.Getenv("CHEN_BUTTON_STATES") != "" {
+				if debugStates || os.Getenv("TES_BUTTON_STATES") != "" {
 					extra += fmt.Sprintf(" state=0x%08x", k.State)
 				}
 				if k.Pattern != "" {
@@ -718,7 +718,7 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 	}
 	if !complete {
 		// The list may be missing windows, and a reader must know that
-		// before drawing conclusions from what is not in it (chen-res).
+		// before drawing conclusions from what is not in it (tes-res).
 		fmt.Printf("incomplete: %s, windows after that point were not scanned\n", reason)
 	}
 }

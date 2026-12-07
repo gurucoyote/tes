@@ -14,47 +14,47 @@
 # that hangs on the name loses it.
 #
 # Control: a button "Unique" that behaves normally. It shows that a failure on
-# the twins does not simply mean "chen cannot do it".
+# the twins does not simply mean "tes cannot do it".
 #
 # The counter at the top is the only readable effect. It shows A, B and C. Which
 # number moves tells which button was hit. If none moves, the press was refused.
 #
 # Procedure (in a second shell while this window is open):
 #
-#   chen32.exe windows
+#   tes32.exe windows
 #       expected: one window "Twins", with a number
 #
-#   chen32.exe read Twins
+#   tes32.exe read Twins
 #       expected: in the tree twice  Button "OK" [id=twin], once directly under
 #                 the window and once deeper inside the group; plus
 #                 Button "Unique" and Button "Page 1" [id=Body]
 #
-#   chen32.exe press OK --in Twins --dry-run
+#   tes32.exe press OK --in Twins --dry-run
 #       then:         "found:" with exactly one path, no hint of the second one.
-#                     chen takes the first hit for the only one.
+#                     tes takes the first hit for the only one.
 #       after phase 2: refusal naming both paths, nothing pressed
 #
-#   chen32.exe press OK --in Twins --yes
+#   tes32.exe press OK --in Twins --yes
 #       then:         presses the first one, one number in the counter goes up.
 #                     Which one is not predictable, and that is the bug.
 #
-#   chen32.exe press Unique --in Twins --dry-run
+#   tes32.exe press Unique --in Twins --dry-run
 #       expected: "found:" with one path. The control.
 #
-#   chen32.exe press id:Body --in Twins --dry-run
+#   tes32.exe press id:Body --in Twins --dry-run
 #       three times, about one second apart
 #       expected: found all three times, although the name changes
 #
-#   chen32.exe press "Page 1" --in Twins --dry-run
+#   tes32.exe press "Page 1" --in Twins --dry-run
 #       twice, about one second apart
 #       expected: found once, "no press ..." once. That is the bug the
 #                 identifier prevents, and it is visible here.
 #
 # Note: find and press both accept the prefix id: and both accept the window
 # binding --in. find looks for text in the name, an id: is compared exactly.
-# On 2026-11-14 find could do neither yet (chen-6ot).
+# On 2026-11-14 find could do neither yet (tes-6ot).
 #
-# Measured on 2026-11-14 with chen32.exe (386), state before phase 2:
+# Measured on 2026-11-14 with tes32.exe (386), state before phase 2:
 #
 #   read Twins
 #       twice Button "OK" [id=twin], once under /Group, once directly under the

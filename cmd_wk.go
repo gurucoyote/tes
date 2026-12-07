@@ -2,8 +2,8 @@
 
 package main
 
-// chen wk: send one command to a running WebKit window through the relay that
-// `chen browser --engine webkit` keeps open in its profile directory.
+// tes wk: send one command to a running WebKit window through the relay that
+// `tes browser --engine webkit` keeps open in its profile directory.
 
 import (
 	"fmt"
@@ -28,7 +28,7 @@ func newWkCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "wk",
 		Short: "Send one command to a running WebKit browser window",
-		Long: "Talks to the relay of a chen browser window started with --engine webkit.\n" +
+		Long: "Talks to the relay of a tes browser window started with --engine webkit.\n" +
 			"Ops: navigate, back, forward, reload, eval, text, title, href, type, press, click.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runWk()

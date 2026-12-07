@@ -10,7 +10,7 @@ import (
 )
 
 // finding is one element search. hits holds the paths of the first two
-// matches: chen does not need to tell three apart, it needs to refuse. Before
+// matches: tes does not need to tell three apart, it needs to refuse. Before
 // 14.11.2026 the search stopped at the first match and said nothing about a
 // second one, which is how a press landed on the wrong of two identical
 // buttons (measured on the twin probe: press hit the group button, silently).

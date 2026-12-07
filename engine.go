@@ -5,7 +5,7 @@ package main
 // One ladder for every action.
 //
 // Until 16.11.2026 there were three ladders: handleAction for the command
-// line, actor.execute for chen act and chen gui, and dialogPress for macros.
+// line, actor.execute for tes act and tes gui, and dialogPress for macros.
 // They disagreed about what a background action may do. The actor fell through
 // to the raising pattern without asking (review F1), the macro pressed
 // consequential buttons without consulting the policy, and each had its own
@@ -119,7 +119,7 @@ func (r *actionRefusal) ambiguity(word string) string {
 }
 
 // specForAction is the one place that maps a word to pattern, method and
-// expected control type, for the command line and for chen act alike.
+// expected control type, for the command line and for tes act alike.
 func specForAction(action string) (actionSpec, bool) {
 	patternID, method, kind, ok := actionPattern(action)
 	if !ok {
@@ -187,7 +187,7 @@ func (t *actTarget) hwnd() uintptr { return elementHWND(t.elem) }
 // topHWND is the handle of the window the element sits in. The foreground guard
 // compares against this one, not against the control's own handle: a BUTTON
 // never owns the foreground, so the guard could not tell "the target window is
-// already in front" and fought the dialog it had just opened (chen-35x,
+// already in front" and fought the dialog it had just opened (tes-35x,
 // measured 16.11.2026: a press on a button of the foreground window reported
 // "focus restored." and took the foreground back from its own dialog).
 func (t *actTarget) topHWND() uintptr {
@@ -263,9 +263,9 @@ func (t *actTarget) perform() actionOutcome {
 			out.Finding = "the free steps ran, no effect showed"
 		}
 	}
-	// Raised answers "did chen bring the window forward". A target that was in
+	// Raised answers "did tes bring the window forward". A target that was in
 	// front can open a dialog that takes the foreground; that is the program's
-	// own doing, not chen raising anything (chen-35x, measured 16.11.2026).
+	// own doing, not tes raising anything (tes-35x, measured 16.11.2026).
 	if !t.inFront && t.fgBefore != 0 && t.fgBefore != foregroundWindow() {
 		out.Raised = true
 	}
@@ -318,10 +318,10 @@ func (t *actTarget) legacyRung(pid32 uint32) rung {
 			titlesBefore := topLevelTitlesOfProcess(pid32)
 			returned, err := legacyAction(t.elem, t.spec.PatternID)
 			t.ran = t.ran || returned
-			// raised means chen brought the window forward. When the target was
+			// raised means tes brought the window forward. When the target was
 			// already in front, a foreground change is the target's own doing -
 			// a dialog it opened, for instance - and must not be reported as
-			// ours (chen-35x, measured 16.11.2026).
+			// ours (tes-35x, measured 16.11.2026).
 			if !t.inFront && t.fgBefore != 0 && t.fgBefore != foregroundWindow() {
 				t.raised = true
 			}
@@ -573,7 +573,7 @@ func closeWindow(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		return true
 	})
 	// More than one window is not a target: closing the first match closed the
-	// wrong window as soon as two windows shared a title part (chen-edx).
+	// wrong window as soon as two windows shared a title part (tes-edx).
 	if len(hits) > 1 {
 		for _, w := range hits {
 			out.Candidates = append(out.Candidates, w.header())
@@ -602,7 +602,7 @@ func closeWindow(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 
 	fgBefore := foregroundWindow()
 	_, titleBefore := windowSet()
-	// The handle is the only reliable witness (measured 10.11.2026, chen-nny).
+	// The handle is the only reliable witness (measured 10.11.2026, tes-nny).
 	windowHandle := elementHWND(target)
 	raised, err := focusGuardOn(windowHandle, func() error {
 		_, e := patternMethod(target, UIA_WindowPatternId, 0)

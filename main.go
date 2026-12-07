@@ -1,6 +1,6 @@
 //go:build windows
 
-// chen reads the UIA tree of Windows windows and prints it as text.
+// tes reads the UIA tree of Windows windows and prints it as text.
 //
 // The command tree lives in root.go, one file per subcommand in cmd_*.go.
 // This file keeps what all modes share: the cached node form, the window
@@ -68,7 +68,7 @@ func cachedNode(e *wa.IUIAutomationElement) (node, error) {
 	c, err := buildUpdatedCache(e, cache)
 	if err != nil {
 		// The outcome travels with the error, so a walk can tell "gone" from
-		// "did not answer" without reading the text (Phase 6, chen-p3x).
+		// "did not answer" without reading the text (Phase 6, tes-p3x).
 		return node{}, &outcomeError{outcome: classifyReadError(err), msg: err.Error()}
 	}
 	defer c.Release()

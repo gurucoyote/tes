@@ -2,7 +2,7 @@
 
 package main
 
-// Menu, toolbar, status bar parts and tray (chen-2vo, chen-lo5).
+// Menu, toolbar, status bar parts and tray (tes-2vo, tes-lo5).
 //
 // All of it consists of real Windows elements, not drawing: the menu bar and
 // its items therefore end up in the UIA tree, and NVDA reads them as in any

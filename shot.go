@@ -183,7 +183,7 @@ func shotDefaultPath(title string) string {
 	if slug == "" {
 		slug = "window"
 	}
-	return filepath.Join(os.TempDir(), "chen-shots",
+	return filepath.Join(os.TempDir(), "tes-shots",
 		fmt.Sprintf("%s-%s.png", slug, time.Now().Format("20060102-150405")))
 }
 

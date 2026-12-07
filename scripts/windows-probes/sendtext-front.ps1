@@ -1,11 +1,11 @@
-# Holds the Word window in front for a few seconds while chen32.exe runs from
-# WSL. chen is started on the Linux side on purpose: a Windows console started
-# from PowerShell would steal the foreground itself, and chen would then refuse
+# Holds the Word window in front for a few seconds while tes32.exe runs from
+# WSL. tes is started on the Linux side on purpose: a Windows console started
+# from PowerShell would steal the foreground itself, and tes would then refuse
 # - correctly - to type.
 $ErrorActionPreference = "Stop"
-$ready = "/mnt/c/Users/Public/chen-front.ready"
+$ready = "/mnt/c/Users/Public/tes-front.ready"
 if (Test-Path $ready) { Remove-Item $ready }
-$winReady = "C:\Users\Public\chen-front.ready"
+$winReady = "C:\Users\Public\tes-front.ready"
 
 Add-Type @"
 using System;

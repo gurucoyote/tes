@@ -52,12 +52,12 @@ is printed per round, because a live number in front of a screen reader is
 unreadable. At the end one line follows with p50, p95, the maximum and the round
 count.
 
-  chen latency --in Outlook --interval 5 --minutes 30 --out latency.jsonl
-  chen latency --pick pid:7200 --interval 10 --minutes 60 --out latency.jsonl
-  chen latency --rounds 5 --interval 1 --out probe.jsonl
+  tes latency --in Outlook --interval 5 --minutes 30 --out latency.jsonl
+  tes latency --pick pid:7200 --interval 10 --minutes 60 --out latency.jsonl
+  tes latency --rounds 5 --interval 1 --out probe.jsonl
 
 The number covers the UIA tree, not the keyboard path.`,
-		Example: `  chen latency --in Outlook --minutes 30 --out latency.jsonl
+		Example: `  tes latency --in Outlook --minutes 30 --out latency.jsonl
   scripts/latency-report.py latency.jsonl`,
 		RunE: func(c *cobra.Command, args []string) error {
 			return runLatency()
@@ -180,7 +180,7 @@ func measureRound(spec string) latencySample {
 }
 
 // countTree walks like read does, but counts instead of printing. The cache
-// fetch per node is part of the measurement: that is what makes chen slow when
+// fetch per node is part of the measurement: that is what makes tes slow when
 // a provider is slow.
 func countTree(root *wa.IUIAutomationElement, maxDepth int) int {
 	nodes := 0

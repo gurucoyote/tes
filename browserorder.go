@@ -4,7 +4,7 @@ package main
 
 // Browser orders go over the DevTools protocol, not over the window: the page
 // answers itself, no window has to come to the front, and the session survives.
-// Measured 12.11.2026 (chen-bx4, docs/messmatrix-2026-11-12.md): a CDP
+// Measured 12.11.2026 (tes-bx4, docs/messmatrix-2026-11-12.md): a CDP
 // navigation changed the page while the foreground stayed put; Firefox offers
 // no such channel and no readable page at all.
 //
@@ -21,10 +21,10 @@ import (
 	"time"
 )
 
-// browserProfileDir is the one profile chen's browser runs with. It has to be
+// browserProfileDir is the one profile tes's browser runs with. It has to be
 // the same path in both processes, otherwise the debugging port cannot be found.
 func browserProfileDir() string {
-	return filepath.Join(os.TempDir(), "chen-browser-profile")
+	return filepath.Join(os.TempDir(), "tes-browser-profile")
 }
 
 func isBrowserOrder(action string) bool {
@@ -45,7 +45,7 @@ func jsString(s string) string {
 	return string(b)
 }
 
-// browserOrder runs one order against the chen browser and reports the verdict
+// browserOrder runs one order against the tes browser and reports the verdict
 // from what the page answers, not from a screen state.
 func browserOrder(r actRequest, started time.Time) (out actReply) {
 	out = actReply{Num: r.Num, Action: r.Action, Element: r.Element, Window: r.Window}
@@ -53,7 +53,7 @@ func browserOrder(r actRequest, started time.Time) (out actReply) {
 
 	c, err := cdpAttach(browserProfileDir(), 1500*time.Millisecond)
 	if err != nil {
-		out.Verdict, out.Finding = "refused", "no chen browser running: "+err.Error()
+		out.Verdict, out.Finding = "refused", "no tes browser running: "+err.Error()
 		return out
 	}
 	defer c.close()

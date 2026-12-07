@@ -1,8 +1,8 @@
-# Test for chen --send-text: brings the Word window to the front itself (the
-# test does this, not chen), then runs chen twice - dry run and real - and prints
-# what chen said. Afterwards the terminal is put back in front.
+# Test for tes --send-text: brings the Word window to the front itself (the
+# test does this, not tes), then runs tes twice - dry run and real - and prints
+# what tes said. Afterwards the terminal is put back in front.
 $ErrorActionPreference = "Stop"
-$chen = "\\wsl.localhost\golang\root\esar\tools\go\chen\chen32.exe"
+$tes = "\\wsl.localhost\golang\root\esar\tools\go\tes\tes32.exe"
 $wshell = New-Object -ComObject WScript.Shell
 
 $title = $null
@@ -30,14 +30,14 @@ $ok = [Win]::SetForegroundWindow($word.MainWindowHandle)
 Start-Sleep -Milliseconds 1200
 Write-Output "appactivate: $ok"
 Write-Output "=== focused now"
-& $chen --focused 2>&1 | ForEach-Object { "  $_" }
+& $tes --focused 2>&1 | ForEach-Object { "  $_" }
 
 Write-Output "=== dry-run"
-& $chen --send-text "Hallo aus chen" --in Word --dry-run --yes 2>&1 | ForEach-Object { "  $_" }
+& $tes --send-text "Hallo aus tes" --in Word --dry-run --yes 2>&1 | ForEach-Object { "  $_" }
 Write-Output "=== focused before real"
-& $chen --focused 2>&1 | ForEach-Object { "  $_" }
+& $tes --focused 2>&1 | ForEach-Object { "  $_" }
 Write-Output "=== real"
-& $chen --send-text "Hallo aus chen" --in Word --yes 2>&1 | ForEach-Object { "  $_" }
+& $tes --send-text "Hallo aus tes" --in Word --yes 2>&1 | ForEach-Object { "  $_" }
 
 Start-Sleep -Milliseconds 300
 [void]$wshell.AppActivate("Terminal")

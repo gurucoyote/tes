@@ -1,5 +1,5 @@
 #!/bin/sh
-# Regression test for chen-yoc: events used to crash with a corrupted stack
+# Regression test for tes-yoc: events used to crash with a corrupted stack
 # when the once-a-second dialog polling ran while UIA callbacks arrived from
 # COM threads. It left the sink file empty.
 #
@@ -10,27 +10,27 @@
 set -e
 cd "$(dirname "$0")/.."
 
-TITLE="chen gui Beispiel"
+TITLE="tes gui Beispiel"
 SINK=$(mktemp)
 LOG=$(mktemp)
 FAIL=0
 
-./chen32.exe gui scripts/gui-beispiel.js >/dev/null 2>&1 &
+./tes32.exe gui scripts/gui-beispiel.js >/dev/null 2>&1 &
 GUIPID=$!
 sleep 4
 
-if ! ./chen32.exe windows 2>/dev/null | grep -q "$TITLE"; then
+if ! ./tes32.exe windows 2>/dev/null | grep -q "$TITLE"; then
 	echo "FAIL: window did not appear"
 	kill "$GUIPID" 2>/dev/null || true
 	exit 1
 fi
 
-./chen32.exe events --filter "$TITLE" --sink "$SINK" 20 >"$LOG" 2>&1 &
+./tes32.exe events --filter "$TITLE" --sink "$SINK" 20 >"$LOG" 2>&1 &
 EVPID=$!
 sleep 3
 
 # Closing the window produces structure and focus events.
-./chen32.exe close "$TITLE" >/dev/null 2>&1 || true
+./tes32.exe close "$TITLE" >/dev/null 2>&1 || true
 
 wait "$EVPID" 2>/dev/null || true
 wait "$GUIPID" 2>/dev/null || true
