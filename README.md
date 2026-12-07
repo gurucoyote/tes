@@ -13,7 +13,7 @@ mouse". A sense that works without light, which is what this tool is for: seeing
 what the screen says while nobody is looking at it. The tool grew up as `chen`
 inside a larger workspace and moved to its own repository in December 2026.
 
-Status: 0.2.0, a working prototype. The interfaces may still change.
+Status: 0.0.10, a working prototype. The interfaces may still change.
 
 ## What it is
 
@@ -78,7 +78,7 @@ tool and can build small windows of its own from a JavaScript file.
 ```
 ./scripts/build-tes.sh            # reads VERSION, writes tes32.exe
 ./scripts/build-tes.sh --debug    # with symbols for stack traces
-./tes32.exe version               # tes 0.2.0
+./tes32.exe version               # tes 0.0.10
 ./tes32.exe                       # list the open windows
 ```
 
@@ -249,7 +249,7 @@ comparable, `3` capture failed.
 
 ## Status
 
-Version 0.2.0. 140 tickets so far, 136 closed, 4 open: two P1 bugs around focus
+Version 0.0.10. 140 tickets so far, 136 closed, 4 open: two P1 bugs around focus
 when a browser is embedded (walk takes the focus on every layout; Playwright's
 Chromium raises its window for two seconds before embedding), the WebKit engine
 command as a P2 feature, and one vet cleanup. Electron windows are untested.

@@ -927,16 +927,16 @@ Dokumentation hier darf gemischt sein.
 
 ## Version
 
-tes ist vor 1.0, und die Nummer sagt das. `tes version` oder `tes --version`
-gibt die Fassung aus, die beim Bauen aus der Datei `VERSION` gelesen wurde:
+tes ist ein Prototyp, und die Nummer sagt das: sie zählt wie bei akmesh in
+0.0.N und meint keinen Reifegrad. `tes version` oder `tes --version` gibt die
+Fassung aus, die beim Bauen aus der Datei `VERSION` gelesen wurde:
 
     $ ./tes32.exe version
-    tes 0.2.0
+    tes 0.0.10
 
 Ein Bau ohne `VERSION` sagt `dev` und kann nicht als Auslieferung durchgehen.
-Die Nummer ist 0.MINOR.PATCH: MINOR, wenn ein Befehl dazukommt oder wegfällt
-oder ein dokumentiertes Verhalten sich ändert, PATCH für Fehler, Doku und
-Bauarbeit.
+Die Nummer steigt bei jedem Stand, der das Haus verlässt, und verspricht keine
+Rückwärtskompatibilität.
 
 ## Lizenz
 
