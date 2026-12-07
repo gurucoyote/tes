@@ -1,11 +1,11 @@
 # Agent Instructions
 
 This project uses bd (beads) for issue tracking, with its own database in
-`.beads` at the repository root. The tickets are `tes-xxx`; the prefix stays as
-history even though the tool is now called tes.
+`.beads` at the repository root. The tickets are `tes-xxx`; before the rename on
+2026-12-07 they were `chen-xxx`.
 
-tes is the UIA reader that grew in `~/esar/tools/go/tes` and moved to its own
-repository on 2026-12-07. The full tes history came along. `~/esar` keeps only
+tes is the UIA reader that grew in `~/esar/tools/go/chen` and moved to its own
+repository on 2026-12-07. The full chen history came along. `~/esar` keeps only
 a one-line pointer.
 
 ## Regeln dieses Repos
