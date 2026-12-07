@@ -1,4 +1,4 @@
-module github.com/esar/tools/go/chen
+module github.com/gurucoyote/tes
 
 go 1.25.7
 

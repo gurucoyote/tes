@@ -1,7 +1,12 @@
 # Agent Instructions
 
 This project uses bd (beads) for issue tracking, with its own database in
-`tools/go/chen/.beads`. The tickets are `chen-xxx`.
+`.beads` at the repository root. The tickets are `chen-xxx`; the prefix stays as
+history even though the tool is now called tes.
+
+tes is the UIA reader that grew in `~/esar/tools/go/chen` and moved to its own
+repository on 2026-12-07. The full chen history came along. `~/esar` keeps only
+a one-line pointer.
 
 ## Regeln dieses Repos
 
@@ -13,8 +18,8 @@ This project uses bd (beads) for issue tracking, with its own database in
   Ohne Export liegt der Ticketstand nur in der lokalen SQLite und ist fuer den
   naechsten Lauf weg.
 - Commits atomar und thematisch, kurze imperative Zeile mit Ticketkennung,
-  nur die eigenen Dateien stagen. Etwa 20 fremde, uncommittete Dateien liegen
-  im Repo (research, tts, stt, ptyshare-Binary) und gehoeren nicht dazu.
+  nur die eigenen Dateien stagen. Das Repo enthaelt nur tes-Dateien; die
+  frueheren 20 fremden Dateien aus esar sind hier nicht mehr.
 - Bau: `GOOS=windows GOARCH=386 go build -o chen32.exe .` (32 bit, weil
   einige Fenster nur dort lesbar sind). Pruefung mit Laufproben am echten
   Programm, nicht mit Unit-Tests.
