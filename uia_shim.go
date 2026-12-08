@@ -28,8 +28,7 @@ type cacheReqVtbl struct {
 // binding keeps as a bare vtable slot.
 func elementFromHandle(a *wa.IUIAutomation, hwnd uintptr) (*wa.IUIAutomationElement, error) {
 	var elem *wa.IUIAutomationElement
-	hr, _, _ := syscall.Syscall(a.VTable().ElementFromHandle, 3,
-		uintptr(unsafe.Pointer(a)), hwnd, uintptr(unsafe.Pointer(&elem)))
+	hr, _, _ := syscall.SyscallN(a.VTable().ElementFromHandle, uintptr(unsafe.Pointer(a)), hwnd, uintptr(unsafe.Pointer(&elem)))
 	if hr != 0 {
 		return nil, ole.NewError(hr)
 	}
@@ -63,8 +62,7 @@ func focusElementInFront(hwnd uintptr) bool {
 
 func createCacheRequest(a *wa.IUIAutomation) (*wa.IUIAutomationCacheRequest, error) {
 	var cr *wa.IUIAutomationCacheRequest
-	hr, _, _ := syscall.Syscall(a.VTable().CreateCacheRequest, 2,
-		uintptr(unsafe.Pointer(a)), uintptr(unsafe.Pointer(&cr)), 0)
+	hr, _, _ := syscall.SyscallN(a.VTable().CreateCacheRequest, uintptr(unsafe.Pointer(a)), uintptr(unsafe.Pointer(&cr)))
 	if hr != 0 {
 		return nil, ole.NewError(hr)
 	}
@@ -73,8 +71,7 @@ func createCacheRequest(a *wa.IUIAutomation) (*wa.IUIAutomationCacheRequest, err
 
 func addCachedProperty(cr *wa.IUIAutomationCacheRequest, id wa.PROPERTYID) error {
 	vt := (*cacheReqVtbl)(unsafe.Pointer(cr.RawVTable))
-	hr, _, _ := syscall.Syscall(vt.AddProperty, 2,
-		uintptr(unsafe.Pointer(cr)), uintptr(id), 0)
+	hr, _, _ := syscall.SyscallN(vt.AddProperty, uintptr(unsafe.Pointer(cr)), uintptr(id))
 	if hr != 0 {
 		return ole.NewError(hr)
 	}
@@ -83,10 +80,7 @@ func addCachedProperty(cr *wa.IUIAutomationCacheRequest, id wa.PROPERTYID) error
 
 func buildUpdatedCache(e *wa.IUIAutomationElement, cr *wa.IUIAutomationCacheRequest) (*wa.IUIAutomationElement, error) {
 	var out *wa.IUIAutomationElement
-	hr, _, _ := syscall.Syscall(e.VTable().BuildUpdatedCache, 3,
-		uintptr(unsafe.Pointer(e)),
-		uintptr(unsafe.Pointer(cr)),
-		uintptr(unsafe.Pointer(&out)))
+	hr, _, _ := syscall.SyscallN(e.VTable().BuildUpdatedCache, uintptr(unsafe.Pointer(e)), uintptr(unsafe.Pointer(cr)), uintptr(unsafe.Pointer(&out)))
 	if hr != 0 {
 		return nil, ole.NewError(hr)
 	}
@@ -95,8 +89,7 @@ func buildUpdatedCache(e *wa.IUIAutomationElement, cr *wa.IUIAutomationCacheRequ
 
 func cachedString(e *wa.IUIAutomationElement, method uintptr) (string, error) {
 	var p *uint16
-	hr, _, _ := syscall.Syscall(method, 2,
-		uintptr(unsafe.Pointer(e)), uintptr(unsafe.Pointer(&p)), 0)
+	hr, _, _ := syscall.SyscallN(method, uintptr(unsafe.Pointer(e)), uintptr(unsafe.Pointer(&p)))
 	if hr != 0 {
 		return "", ole.NewError(hr)
 	}
@@ -110,8 +103,7 @@ func cachedString(e *wa.IUIAutomationElement, method uintptr) (string, error) {
 
 func cachedInt(e *wa.IUIAutomationElement, method uintptr) (int32, error) {
 	var v int32
-	hr, _, _ := syscall.Syscall(method, 2,
-		uintptr(unsafe.Pointer(e)), uintptr(unsafe.Pointer(&v)), 0)
+	hr, _, _ := syscall.SyscallN(method, uintptr(unsafe.Pointer(e)), uintptr(unsafe.Pointer(&v)))
 	if hr != 0 {
 		return -1, ole.NewError(hr)
 	}

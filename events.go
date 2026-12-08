@@ -9,6 +9,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"strconv"
 	"strings"
@@ -41,7 +42,6 @@ var (
 
 var (
 	procPeekMessage     = user32.NewProc("PeekMessageW")
-	procTranslateMsg    = user32.NewProc("TranslateMessage")
 	procDispatchMessage = user32.NewProc("DispatchMessageW")
 )
 
@@ -205,14 +205,12 @@ func propRelease(this *ole.IUnknown) int32 {
 func newPropHandler() *propHandler {
 	h := &propHandler{ref: 1}
 	vt := &propHandlerVtbl{
-		IUnknownVtbl: ole.IUnknownVtbl{
-			QueryInterface: syscall.NewCallback(propQueryInterface),
-			AddRef:         syscall.NewCallback(propAddRef),
-			Release:        syscall.NewCallback(propRelease),
-		},
+		QueryInterface:             syscall.NewCallback(propQueryInterface),
+		AddRef:                     syscall.NewCallback(propAddRef),
+		Release:                    syscall.NewCallback(propRelease),
 		HandlePropertyChangedEvent: syscall.NewCallback(handlePropertyChanged),
 	}
-	h.RawVTable = (*interface{})(unsafe.Pointer(vt))
+	h.RawVTable = (*any)(unsafe.Pointer(vt))
 	return h
 }
 
@@ -227,18 +225,7 @@ func addPropertyChanged(auto *wa.IUIAutomation, element *wa.IUIAutomationElement
 	for i, id := range propertyIDs {
 		props[i] = uintptr(id)
 	}
-	hr, _, _ := syscall.Syscall9(
-		auto.VTable().AddPropertyChangedEventHandlerNativeArray,
-		7,
-		uintptr(unsafe.Pointer(auto)),
-		uintptr(unsafe.Pointer(element)),
-		uintptr(TreeScope_Subtree),
-		uintptr(unsafe.Pointer(cache)),
-		uintptr(unsafe.Pointer(handler)),
-		uintptr(unsafe.Pointer(&props[0])),
-		uintptr(len(props)),
-		0,
-		0)
+	hr, _, _ := syscall.SyscallN(auto.VTable().AddPropertyChangedEventHandlerNativeArray, uintptr(unsafe.Pointer(auto)), uintptr(unsafe.Pointer(element)), uintptr(TreeScope_Subtree), uintptr(unsafe.Pointer(cache)), uintptr(unsafe.Pointer(handler)), uintptr(unsafe.Pointer(&props[0])), uintptr(len(props)))
 	return hr
 }
 
@@ -254,15 +241,7 @@ func addStructureChanged(auto *wa.IUIAutomation, element *wa.IUIAutomationElemen
 // addFocusChanged.
 func addAutomationEvent(auto *wa.IUIAutomation, element *wa.IUIAutomationElement,
 	cache *wa.IUIAutomationCacheRequest, handler *structHandler, eventID int32) uintptr {
-	hr, _, _ := syscall.Syscall6(
-		auto.VTable().AddAutomationEventHandler,
-		6,
-		uintptr(unsafe.Pointer(auto)),
-		uintptr(eventID),
-		uintptr(unsafe.Pointer(element)),
-		uintptr(TreeScope_Subtree),
-		uintptr(unsafe.Pointer(cache)),
-		uintptr(unsafe.Pointer(handler)))
+	hr, _, _ := syscall.SyscallN(auto.VTable().AddAutomationEventHandler, uintptr(unsafe.Pointer(auto)), uintptr(eventID), uintptr(unsafe.Pointer(element)), uintptr(TreeScope_Subtree), uintptr(unsafe.Pointer(cache)), uintptr(unsafe.Pointer(handler)))
 	return hr
 }
 
@@ -316,14 +295,12 @@ func handleAutomationEvent(this *ole.IUnknown, sender *wa.IUIAutomationElement, 
 func newStructHandler() *structHandler {
 	h := &structHandler{ref: 1}
 	vt := &structHandlerVtbl{
-		IUnknownVtbl: ole.IUnknownVtbl{
-			QueryInterface: syscall.NewCallback(structQueryInterface),
-			AddRef:         syscall.NewCallback(structAddRef),
-			Release:        syscall.NewCallback(structRelease),
-		},
+		QueryInterface:        syscall.NewCallback(structQueryInterface),
+		AddRef:                syscall.NewCallback(structAddRef),
+		Release:               syscall.NewCallback(structRelease),
 		HandleAutomationEvent: syscall.NewCallback(handleAutomationEvent),
 	}
-	h.RawVTable = (*interface{})(unsafe.Pointer(vt))
+	h.RawVTable = (*any)(unsafe.Pointer(vt))
 	return h
 }
 
@@ -384,14 +361,12 @@ func handleFocusChanged(this *ole.IUnknown, sender *wa.IUIAutomationElement) uin
 func newFocusHandler() *focusHandler {
 	h := &focusHandler{ref: 1}
 	vt := &focusHandlerVtbl{
-		IUnknownVtbl: ole.IUnknownVtbl{
-			QueryInterface: syscall.NewCallback(focusQueryInterface),
-			AddRef:         syscall.NewCallback(focusAddRef),
-			Release:        syscall.NewCallback(focusRelease),
-		},
+		QueryInterface:          syscall.NewCallback(focusQueryInterface),
+		AddRef:                  syscall.NewCallback(focusAddRef),
+		Release:                 syscall.NewCallback(focusRelease),
 		HandleFocusChangedEvent: syscall.NewCallback(handleFocusChanged),
 	}
-	h.RawVTable = (*interface{})(unsafe.Pointer(vt))
+	h.RawVTable = (*any)(unsafe.Pointer(vt))
 	return h
 }
 
@@ -399,13 +374,7 @@ func newFocusHandler() *focusHandler {
 // the whole desktop; the stream narrows them to the watched process in drain.
 func addFocusChanged(auto *wa.IUIAutomation, cache *wa.IUIAutomationCacheRequest,
 	handler *focusHandler) uintptr {
-	hr, _, _ := syscall.Syscall6(
-		auto.VTable().AddFocusChangedEventHandler,
-		3,
-		uintptr(unsafe.Pointer(auto)),
-		uintptr(unsafe.Pointer(cache)),
-		uintptr(unsafe.Pointer(handler)),
-		0, 0, 0)
+	hr, _, _ := syscall.SyscallN(auto.VTable().AddFocusChangedEventHandler, uintptr(unsafe.Pointer(auto)), uintptr(unsafe.Pointer(cache)), uintptr(unsafe.Pointer(handler)))
 	return hr
 }
 
@@ -426,8 +395,8 @@ func resolveWindowSpec(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 		}
 		return e, nil
 	}
-	if strings.HasPrefix(spec, "pid:") {
-		pid, err := strconv.Atoi(strings.TrimPrefix(spec, "pid:"))
+	if after, ok := strings.CutPrefix(spec, "pid:"); ok {
+		pid, err := strconv.Atoi(after)
 		if err != nil {
 			return nil, fmt.Errorf("pid:%s is not a number", strings.TrimPrefix(spec, "pid:"))
 		}
@@ -624,9 +593,7 @@ func eventLine(kind string, fields map[string]any) {
 		"time":  time.Now().Format(time.RFC3339),
 		"event": kind,
 	}
-	for k, v := range fields {
-		rec[k] = v
-	}
+	maps.Copy(rec, fields)
 	line, err := json.Marshal(rec)
 	if err == nil {
 		_, err = sinkFile.Write(append(line, '\n'))
@@ -716,9 +683,7 @@ func pollDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	for k := range seen {
 		delete(seen, k)
 	}
-	for k, v := range now {
-		seen[k] = v
-	}
+	maps.Copy(seen, now)
 }
 
 // dialogKey identifies a dialog across polls: process, title and its first text

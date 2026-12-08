@@ -76,38 +76,7 @@ func (w *windowLocks) lock(key string) func() {
 	return l.Unlock
 }
 
-// tryLock takes a window lock without waiting. The observer uses it to skip a
-// window that the actor is working on instead of queueing behind it.
-func (w *windowLocks) tryLock(key string) bool {
-	if key == "" {
-		key = "*"
-	}
-	w.mu.Lock()
-	if w.m == nil {
-		w.m = map[string]*sync.Mutex{}
-	}
-	l, ok := w.m[key]
-	if !ok {
-		l = &sync.Mutex{}
-		w.m[key] = l
-	}
-	w.mu.Unlock()
-	return l.TryLock()
-}
-
-// unlock releases what tryLock took.
-func (w *windowLocks) unlock(key string) {
-	if key == "" {
-		key = "*"
-	}
-	w.mu.Lock()
-	l, ok := w.m[key]
-	w.mu.Unlock()
-	if ok {
-		l.Unlock()
-	}
-}
-
+// actor runs action orders one after another on a single thread.
 type actor struct {
 	req   chan actRequest
 	locks windowLocks

@@ -98,17 +98,17 @@ func readSpec(vm *goja.Runtime, kind string, v goja.Value) (*guiSpec, error) {
 	s.items = optStrings(obj, "items")
 	s.columns = optStrings(obj, "columns")
 
-	if rows, ok := jsProp(obj, "rows").Export().([]interface{}); ok {
+	if rows, ok := jsProp(obj, "rows").Export().([]any); ok {
 		for _, raw := range rows {
 			var cells []string
-			for _, cell := range raw.([]interface{}) {
+			for _, cell := range raw.([]any) {
 				cells = append(cells, fmt.Sprint(cell))
 			}
 			s.rows = append(s.rows, cells)
 		}
 	}
 
-	if raw, ok := jsProp(obj, "nodes").Export().([]interface{}); ok {
+	if raw, ok := jsProp(obj, "nodes").Export().([]any); ok {
 		for _, n := range raw {
 			if node, ok := readTreeNode(vm, n); ok {
 				s.nodes = append(s.nodes, node)
@@ -125,7 +125,7 @@ func readSpec(vm *goja.Runtime, kind string, v goja.Value) (*guiSpec, error) {
 		}
 	}
 
-	if raw, ok := jsProp(obj, "children").Export().([]interface{}); ok {
+	if raw, ok := jsProp(obj, "children").Export().([]any); ok {
 		for _, child := range raw {
 			if spec, ok := child.(*guiSpec); ok {
 				s.children = append(s.children, spec)
@@ -152,13 +152,13 @@ func readSpec(vm *goja.Runtime, kind string, v goja.Value) (*guiSpec, error) {
 	return s, nil
 }
 
-func readTreeNode(vm *goja.Runtime, v interface{}) (*treeSpec, bool) {
-	raw, ok := v.(map[string]interface{})
+func readTreeNode(vm *goja.Runtime, v any) (*treeSpec, bool) {
+	raw, ok := v.(map[string]any)
 	if !ok {
 		return nil, false
 	}
 	node := &treeSpec{text: fmt.Sprint(raw["text"])}
-	if kids, ok := raw["children"].([]interface{}); ok {
+	if kids, ok := raw["children"].([]any); ok {
 		for _, kid := range kids {
 			if child, ok := readTreeNode(vm, kid); ok {
 				node.children = append(node.children, child)
@@ -218,7 +218,7 @@ func readMenuItems(vm *goja.Runtime, v goja.Value) []menuItemSpec {
 	if length := jsProp(obj, "length"); !goja.IsUndefined(length) && length != nil {
 		count := int(length.ToInteger())
 		items := make([]menuItemSpec, 0, count)
-		for i := 0; i < count; i++ {
+		for i := range count {
 			items = append(items, readMenuItem(vm, obj.Get(strconv.Itoa(i))))
 		}
 		return items
@@ -261,7 +261,7 @@ func readStatusItems(vm *goja.Runtime, v goja.Value) []statusItemSpec {
 	}
 	count := int(length.ToInteger())
 	items := make([]statusItemSpec, 0, count)
-	for i := 0; i < count; i++ {
+	for i := range count {
 		section := obj.Get(strconv.Itoa(i)).ToObject(vm)
 		item := statusItemSpec{
 			text:    optString(section, "text"),
@@ -292,7 +292,7 @@ func readTray(vm *goja.Runtime, v goja.Value) *traySpec {
 }
 
 func optStrings(obj *goja.Object, key string) []string {
-	raw, ok := jsProp(obj, key).Export().([]interface{})
+	raw, ok := jsProp(obj, key).Export().([]any)
 	if !ok {
 		return nil
 	}

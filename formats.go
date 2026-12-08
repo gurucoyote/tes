@@ -150,11 +150,7 @@ func rangeMove(r *ole.IUnknown, unit int32, count int32) int32 {
 	vtbl := *(*uintptr)(unsafe.Pointer(r))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+10)*unsafe.Sizeof(uintptr(0))))
 	var moved int32
-	syscall.Syscall6(fn, 4,
-		uintptr(unsafe.Pointer(r)),
-		uintptr(unit),
-		uintptr(count),
-		uintptr(unsafe.Pointer(&moved)), 0, 0)
+	syscall.SyscallN(fn, uintptr(unsafe.Pointer(r)), uintptr(unit), uintptr(count), uintptr(unsafe.Pointer(&moved)))
 	return moved
 }
 
@@ -177,8 +173,7 @@ func rangeRects(r *ole.IUnknown) []float64 {
 	vtbl := *(*uintptr)(unsafe.Pointer(r))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+7)*unsafe.Sizeof(uintptr(0))))
 	var sa *safeArray
-	hr, _, _ := syscall.Syscall(fn, 2,
-		uintptr(unsafe.Pointer(r)), uintptr(unsafe.Pointer(&sa)), 0)
+	hr, _, _ := syscall.SyscallN(fn, uintptr(unsafe.Pointer(r)), uintptr(unsafe.Pointer(&sa)))
 	if hr != 0 || sa == nil || sa.Count == 0 || sa.Data == 0 {
 		return nil
 	}
@@ -220,8 +215,7 @@ func rangeClone(r *ole.IUnknown) *ole.IUnknown {
 	vtbl := *(*uintptr)(unsafe.Pointer(r))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+0)*unsafe.Sizeof(uintptr(0))))
 	var out *ole.IUnknown
-	hr, _, _ := syscall.Syscall(fn, 2,
-		uintptr(unsafe.Pointer(r)), uintptr(unsafe.Pointer(&out)), 0)
+	hr, _, _ := syscall.SyscallN(fn, uintptr(unsafe.Pointer(r)), uintptr(unsafe.Pointer(&out)))
 	if hr != 0 || out == nil {
 		return nil
 	}

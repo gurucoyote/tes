@@ -119,7 +119,7 @@ func findWindowByClass(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 
 // put sets a property through COM. Reading goes through prop(); a cell or a
 // paragraph is only written through a property put or a method call.
-func put(disp *ole.IDispatch, name string, params ...interface{}) error {
+func put(disp *ole.IDispatch, name string, params ...any) error {
 	_, err := oleutil.PutProperty(disp, name, params...)
 	return err
 }
@@ -183,7 +183,7 @@ func modeExcelSet(setExpr, workbookChoice string) {
 
 // typedValue keeps a number a number: Excel would otherwise store "42" as
 // text, and the next SUM would silently skip it.
-func typedValue(s string) interface{} {
+func typedValue(s string) any {
 	t := strings.TrimSpace(s)
 	if n, err := strconv.ParseFloat(t, 64); err == nil {
 		return n
@@ -241,7 +241,7 @@ func modeWordAppend(text string) {
 }
 
 // prop reads a property through COM, as text.
-func prop(disp *ole.IDispatch, name string, params ...interface{}) string {
+func prop(disp *ole.IDispatch, name string, params ...any) string {
 	v, err := oleutil.GetProperty(disp, name, params...)
 	if err != nil || v == nil {
 		return ""
@@ -289,10 +289,6 @@ type areaData struct {
 	Saved    bool        `json:"saved"`
 	Range    string      `json:"range"`
 	Cells    []cellValue `json:"cells"`
-}
-
-func cellRange(sheet *ole.IDispatch, area string, maxCells int, collect []cellValue) []cellValue {
-	return cellRangeQuiet(sheet, area, maxCells, collect, false)
 }
 
 // cellRangeQuiet collects the cells; with json=true without output per cell,
@@ -452,17 +448,6 @@ func colorHex(c *ole.IDispatch, object string) string {
 	g := (n >> 8) & 0xFF
 	b := (n >> 16) & 0xFF
 	return fmt.Sprintf("#%02X%02X%02X", r, g, b)
-}
-
-// columnName turns 1 into A and 27 into AA.
-func columnName(n int) string {
-	s := ""
-	for n > 0 {
-		n--
-		s = string(rune('A'+n%26)) + s
-		n /= 26
-	}
-	return s
 }
 
 // propZahl reads a number from a sub-object, for example Rows.Count.

@@ -14,7 +14,6 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/go-ole/go-ole"
 	wa "github.com/hnakamur/w32uiautomation"
 )
 
@@ -242,26 +241,4 @@ func modeFocused(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 		fmt.Printf("focus inside: class %q, window 0x%x\n", cls, gti.hwndFocus)
 	}
 	fmt.Printf("window handle: 0x%x\n", fg)
-}
-
-// focusedElement calls GetFocusedElement directly through the vtable.
-func focusedElement(auto *wa.IUIAutomation) (*wa.IUIAutomationElement, uintptr) {
-	var e *wa.IUIAutomationElement
-	hr, _, _ := syscall.Syscall(auto.VTable().GetFocusedElement, 1,
-		uintptr(unsafe.Pointer(auto)), uintptr(unsafe.Pointer(&e)), 0)
-	if hr != 0 {
-		return nil, hr
-	}
-	return e, 0
-}
-
-// parentElement calls GetParentElement of the tree walker.
-func parentElement(w *wa.IUIAutomationTreeWalker, e *wa.IUIAutomationElement) (*wa.IUIAutomationElement, error) {
-	var p *wa.IUIAutomationElement
-	hr, _, _ := syscall.Syscall(w.VTable().GetParentElement, 2,
-		uintptr(unsafe.Pointer(w)), uintptr(unsafe.Pointer(e)), uintptr(unsafe.Pointer(&p)))
-	if hr != 0 {
-		return nil, ole.NewError(hr)
-	}
-	return p, nil
 }

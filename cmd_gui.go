@@ -208,7 +208,7 @@ func runGUIScript(path, resultPath string) error {
 	})
 
 	vm.Set("log", func(call goja.FunctionCall) goja.Value {
-		parts := make([]interface{}, 0, len(call.Arguments))
+		parts := make([]any, 0, len(call.Arguments))
 		for _, a := range call.Arguments {
 			parts = append(parts, a.Export())
 		}
@@ -264,7 +264,6 @@ func registerGUIAPI(vm *goja.Runtime, state *guiState) {
 		"vbox", "hbox", "grid", "splitter", "groupBox", "tabWidget", "tabPage",
 	}
 	for _, kind := range elements {
-		kind := kind
 		vm.Set(kind, func(call goja.FunctionCall) goja.Value {
 			// The first argument is the options object - unless it is an
 			// element already: vbox(a, b) lists children and has no options.

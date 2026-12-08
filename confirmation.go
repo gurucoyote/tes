@@ -290,7 +290,7 @@ func appearedDialog(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 	elem *wa.IUIAutomationElement, added string) (*dialog, bool) {
 	pid := int32(elementProcessID(elem))
 	wanted := map[string]bool{}
-	for _, t := range strings.Split(added, "|") {
+	for t := range strings.SplitSeq(added, "|") {
 		if t != "" {
 			wanted[t] = true
 		}
@@ -311,11 +311,11 @@ func appearedDialog(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 // never fired (tes-5am, seen 15.11.2026).
 func difference(before, after string) (added, via string) {
 	previous := map[string]bool{}
-	for _, t := range strings.Split(before, "|") {
+	for t := range strings.SplitSeq(before, "|") {
 		previous[t] = true
 	}
 	current := map[string]bool{}
-	for _, t := range strings.Split(after, "|") {
+	for t := range strings.SplitSeq(after, "|") {
 		current[t] = true
 	}
 	var h, w []string

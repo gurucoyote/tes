@@ -35,6 +35,7 @@ func newActCmd() *cobra.Command {
 			if err := a.start(); err != nil {
 				return err
 			}
+			defer a.shutdown()
 			enc := json.NewEncoder(os.Stdout)
 			enc.SetEscapeHTML(false)
 			if pretty {

@@ -1,5 +1,7 @@
 //go:build windows
 
+//lint:file-ignore ST1001 the declarative DSL is imported dot-style on purpose
+
 package main
 
 // The walk side of tes gui: guiSpec values become declarative widgets.
@@ -564,7 +566,7 @@ type tableModel struct {
 
 func (m *tableModel) RowCount() int { return len(m.rows) }
 
-func (m *tableModel) Value(row, col int) interface{} {
+func (m *tableModel) Value(row, col int) any {
 	if row < 0 || row >= len(m.rows) || col < 0 || col >= len(m.rows[row]) {
 		return ""
 	}

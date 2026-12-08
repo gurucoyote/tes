@@ -18,8 +18,8 @@ type needle struct {
 
 func parseNeedle(s string) needle {
 	want := strings.ToLower(strings.TrimSpace(s))
-	if strings.HasPrefix(want, "id:") {
-		return needle{text: strings.TrimPrefix(want, "id:"), byID: true}
+	if after, ok := strings.CutPrefix(want, "id:"); ok {
+		return needle{text: after, byID: true}
 	}
 	return needle{text: want}
 }

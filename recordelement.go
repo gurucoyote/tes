@@ -16,6 +16,7 @@ package main
 
 import (
 	"errors"
+	"strings"
 	"syscall"
 	"unsafe"
 
@@ -44,10 +45,7 @@ func elementAtPoint(x, y int32) (pointElement, error) {
 	// ElementFromPoint(THIS, POINT, ELEMENT**): on the 32-bit build POINT is
 	// two stack slots, so there are four arguments - Syscall alone carries only
 	// three on this platform.
-	hr, _, _ := syscall.Syscall6(uiaAuto.VTable().ElementFromPoint, 4,
-		uintptr(unsafe.Pointer(uiaAuto)),
-		uintptr(x), uintptr(y),
-		uintptr(unsafe.Pointer(&el)), 0, 0)
+	hr, _, _ := syscall.SyscallN(uiaAuto.VTable().ElementFromPoint, uintptr(unsafe.Pointer(uiaAuto)), uintptr(x), uintptr(y), uintptr(unsafe.Pointer(&el)))
 	if hr != 0 {
 		return pointElement{}, ole.NewError(hr)
 	}
@@ -82,7 +80,7 @@ func elementPath(el *wa.IUIAutomationElement) string {
 	cur := el
 	cur.AddRef()
 	defer cur.Release()
-	for depth := 0; depth < maxDepth; depth++ {
+	for range maxDepth {
 		n, err := cachedNode(cur)
 		if err != nil {
 			break
@@ -99,12 +97,12 @@ func elementPath(el *wa.IUIAutomationElement) string {
 		}
 		cur = parent
 	}
-	out := ""
+	var out strings.Builder
 	for i, p := range parts {
 		if i > 0 {
-			out += " > "
+			out.WriteString(" > ")
 		}
-		out += p
+		out.WriteString(p)
 	}
-	return out
+	return out.String()
 }

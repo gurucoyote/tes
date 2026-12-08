@@ -17,6 +17,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"strings"
 	"syscall"
 	"unsafe"
 
@@ -50,7 +51,7 @@ func hasValuePattern(e *wa.IUIAutomationElement) bool {
 func valueCall(p uintptr, method int, arg uintptr) (uintptr, error) {
 	vtbl := *(*uintptr)(unsafe.Pointer(p))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+method)*unsafe.Sizeof(uintptr(0))))
-	hr, _, _ := syscall.Syscall(fn, 2, p, arg, 0)
+	hr, _, _ := syscall.SyscallN(fn, p, arg)
 	if hr != 0 {
 		return hr, fmt.Errorf("value call %d failed (HRESULT 0x%08x)", method, uint32(hr))
 	}
@@ -91,8 +92,7 @@ func valueSet(p uintptr, text string) error {
 // isPasswordField asks the element itself whether it hides its content.
 func isPasswordField(e *wa.IUIAutomationElement) bool {
 	var out int32
-	hr, _, _ := syscall.Syscall(e.VTable().Get_CurrentIsPassword, 2,
-		uintptr(unsafe.Pointer(e)), uintptr(unsafe.Pointer(&out)), 0)
+	hr, _, _ := syscall.SyscallN(e.VTable().Get_CurrentIsPassword, uintptr(unsafe.Pointer(e)), uintptr(unsafe.Pointer(&out)))
 	if hr != 0 {
 		// Unknown is treated as a password field: refusing is the safe side.
 		return true
@@ -111,7 +111,7 @@ func editableFieldBeside(label *wa.IUIAutomationElement, walker *wa.IUIAutomatio
 	// Walk from the window, not from the label: the label has no children.
 	top := label
 	top.AddRef()
-	for hops := 0; hops < 12; hops++ {
+	for range 12 {
 		parent, perr := walker.GetParentElement(top)
 		if perr != nil || parent == nil {
 			break
@@ -209,7 +209,7 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	text, name, onlyIn string, yes, dryRun, talk bool) (typeResult, error) {
 	// The actor answers in JSON lines and must not mix prose into them, so
 	// everything a human would read goes through say.
-	say := func(format string, args ...interface{}) {
+	say := func(format string, args ...any) {
 		if talk {
 			fmt.Printf(format, args...)
 		}
@@ -237,11 +237,12 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		}
 	}
 	if elem == nil {
-		msg := fmt.Sprintf("no field %q found", name)
+		var msg strings.Builder
+		msg.WriteString(fmt.Sprintf("no field %q found", name))
 		for _, s := range similar {
-			msg += "\n  similar: " + s
+			msg.WriteString("\n  similar: " + s)
 		}
-		return typeResult{Verdict: notDelivered, NotFound: true}, fmt.Errorf("%s", msg)
+		return typeResult{Verdict: notDelivered, NotFound: true}, fmt.Errorf("%s", msg.String())
 	}
 	defer elem.Release()
 

@@ -3,7 +3,6 @@
 package main
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 )
@@ -47,11 +46,6 @@ func (o readOutcome) String() string {
 	return "terminal"
 }
 
-// retryable answers the only question a loop has to ask.
-func (o readOutcome) retryable() bool {
-	return o == outcomeRetry
-}
-
 // HRESULTs this program meets. The names come from uiautomationclient.idl and
 // winerror.h; the two .NET values are in the list because the UIA wrapper turns
 // some calls into those (measured 15.11.2026: Invoke on a button that does not
@@ -92,14 +86,6 @@ type outcomeError struct {
 }
 
 func (e *outcomeError) Error() string { return e.msg }
-
-// outcomeOf reads the outcome of an error, terminal when it does not carry one.
-func outcomeOf(err error) readOutcome {
-	if oe, ok := err.(*outcomeError); ok {
-		return oe.outcome
-	}
-	return outcomeTerminal
-}
 
 // hresultError builds the error of one failed pattern call. The text stays what
 // it was; only the outcome is new.
@@ -164,19 +150,4 @@ func hresultFromText(s string) (uintptr, bool) {
 
 func isHexDigit(b byte) bool {
 	return b >= '0' && b <= '9' || b >= 'a' && b <= 'f' || b >= 'A' && b <= 'F'
-}
-
-// outcomeLine is the log-friendly form: "absent (final, no repeat)".
-func outcomeLine(err error) string {
-	if err == nil {
-		return ""
-	}
-	o := outcomeOf(err)
-	if o == outcomeAbsent {
-		return fmt.Sprintf("%s (final, no repeat)", o)
-	}
-	if o.retryable() {
-		return fmt.Sprintf("%s (repeatable)", o)
-	}
-	return o.String()
 }

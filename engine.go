@@ -492,7 +492,7 @@ func topWindowOf(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker)
 	}
 	cur := e
 	cur.AddRef()
-	for i := 0; i < 16; i++ {
+	for range 16 {
 		nd, err := cachedNode(cur)
 		if err == nil && nd.kind == "Window" {
 			return cur

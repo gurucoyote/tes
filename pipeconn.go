@@ -24,7 +24,9 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -45,9 +47,8 @@ const (
 )
 
 var (
-	kernel32DLL         = syscall.NewLazyDLL("kernel32.dll")
-	procCreateProcessW  = kernel32DLL.NewProc("CreateProcessW")
-	procGetStartupInfoW = kernel32DLL.NewProc("GetStartupInfoW")
+	kernel32DLL        = syscall.NewLazyDLL("kernel32.dll")
+	procCreateProcessW = kernel32DLL.NewProc("CreateProcessW")
 )
 
 // startupInfo mirrors STARTUPINFOW. The standard library type has neither
@@ -155,11 +156,12 @@ func spawnPipe(exe string, args []string, mode frameMode) (*pipeConn, error) {
 	}
 	block := crtStdioBlock([]syscall.Handle{nul, out, out, childRead, childWrite})
 
-	line := `"` + exe + `"`
+	var line strings.Builder
+	line.WriteString(`"` + exe + `"`)
 	for _, a := range args {
-		line += " " + a
+		line.WriteString(" " + a)
 	}
-	cmdline, _ := syscall.UTF16PtrFromString(line)
+	cmdline, _ := syscall.UTF16PtrFromString(line.String())
 
 	var si startupInfo
 	si.Cb = uint32(unsafe.Sizeof(si))
@@ -278,9 +280,7 @@ func (c *pipeConn) call(method string, params map[string]any, extra map[string]a
 	c.mu.Unlock()
 
 	msg := map[string]any{"id": id, "method": method, "params": params}
-	for k, v := range extra {
-		msg[k] = v
-	}
+	maps.Copy(msg, extra)
 	body, err := json.Marshal(msg)
 	if err != nil {
 		return nil, err

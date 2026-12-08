@@ -1,5 +1,7 @@
 //go:build windows
 
+//lint:file-ignore ST1001 the declarative DSL is imported dot-style on purpose
+
 package main
 
 // tes browser: a walk window that hosts a foreign browser window.
@@ -26,7 +28,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"unsafe"
 
 	"github.com/lxn/walk"
 	. "github.com/lxn/walk/declarative"
@@ -552,7 +553,7 @@ func runBrowser() error {
 	settle = func() {
 		place()
 		go func() {
-			for i := 0; i < 8; i++ {
+			for range 8 {
 				time.Sleep(400 * time.Millisecond)
 				mw.Synchronize(func() { place() })
 			}
@@ -650,7 +651,7 @@ func runBrowser() error {
 		place()
 		watchLayout()
 		go func() {
-			for i := 0; i < 10; i++ {
+			for range 10 {
 				time.Sleep(700 * time.Millisecond)
 				if focusRenderer(foreign) {
 					return
@@ -842,28 +843,6 @@ func topOfClass(e *wa.IUIAutomationElement, class string, depth int) (int32, boo
 // is what tells Chromium to build its accessibility tree.
 var IID_IAccessible = &ole.GUID{0x618736e0, 0x3c3d, 0x11cf,
 	[8]byte{0x81, 0x0c, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71}}
-
-// wakeAccessibility asks the renderer for its tree. Chromium builds the
-// accessibility tree on demand; inside a foreign host the demand never arrives,
-// so the page stayed invisible to tes while it painted (measured 12.11.2026).
-func wakeAccessibility(browser win.HWND, attempts int) {
-	for i := 0; i < attempts; i++ {
-		render := childWindowOfClass(uintptr(browser), "Chrome_RenderWidgetHostHWND")
-		if render != 0 {
-			var punk unsafe.Pointer
-			hr, _, _ := procAccessibleFromWindow.Call(
-				render,
-				uintptr(objidClient),
-				uintptr(unsafe.Pointer(IID_IAccessible)),
-				uintptr(unsafe.Pointer(&punk)))
-			if hr == 0 && punk != nil {
-				(*ole.IUnknown)(punk).Release()
-				return
-			}
-		}
-		time.Sleep(700 * time.Millisecond)
-	}
-}
 
 // findBrowserExe looks in the usual places, newest version first.
 func findBrowserExe() (string, error) {

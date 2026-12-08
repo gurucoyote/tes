@@ -1,5 +1,7 @@
 //go:build windows
 
+//lint:file-ignore ST1001 the declarative DSL is imported dot-style on purpose
+
 package main
 
 // Menu, toolbar, status bar parts and tray (tes-2vo, tes-lo5).
@@ -275,8 +277,8 @@ func trayIcon() (*walk.Icon, error) {
 	edge := color.RGBA{R: 0x33, G: 0x66, B: 0x99, A: 0xFF}
 	fill := color.RGBA{R: 0xFF, G: 0xFF, B: 0xFF, A: 0xFF}
 	mark := color.RGBA{R: 0x33, G: 0x66, B: 0x99, A: 0xFF}
-	for y := 0; y < size; y++ {
-		for x := 0; x < size; x++ {
+	for y := range size {
+		for x := range size {
 			switch {
 			case x == 0 || y == 0 || x == size-1 || y == size-1:
 				im.Set(x, y, edge)
@@ -287,5 +289,5 @@ func trayIcon() (*walk.Icon, error) {
 			}
 		}
 	}
-	return walk.NewIconFromImage(im)
+	return walk.NewIconFromImageForDPI(im, 96)
 }

@@ -255,7 +255,7 @@ func sendTextChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 	// Word handles keyboard input asynchronously; the document text appears a
 	// moment later. Poll instead of reading once.
 	var after string
-	for i := 0; i < 30; i++ {
+	for range 30 {
 		after, _ = documentText(target, walker)
 		if len([]rune(after)) > len([]rune(before)) {
 			break

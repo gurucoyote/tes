@@ -20,8 +20,8 @@ type windowScope struct {
 
 func parseWindowScope(onlyIn string) windowScope {
 	s := windowScope{titlePart: strings.ToLower(strings.TrimSpace(onlyIn)), pid: -1}
-	if strings.HasPrefix(s.titlePart, "pid:") {
-		if n, err := strconv.Atoi(strings.TrimPrefix(s.titlePart, "pid:")); err == nil {
+	if after, ok := strings.CutPrefix(s.titlePart, "pid:"); ok {
+		if n, err := strconv.Atoi(after); err == nil {
 			s.pid = int32(n)
 			s.titlePart = ""
 		}

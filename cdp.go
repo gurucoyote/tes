@@ -199,7 +199,7 @@ func (c *cdpConn) writeFrame(payload []byte) error {
 	rand.Read(mask)
 	header = append(header, mask...)
 	masked := make([]byte, n)
-	for i := 0; i < n; i++ {
+	for i := range n {
 		masked[i] = payload[i] ^ mask[i%4]
 	}
 	if _, err := c.conn.Write(header); err != nil {

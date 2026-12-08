@@ -19,9 +19,8 @@ import (
 )
 
 var (
-	procEnumWindows      = user32.NewProc("EnumWindows")
-	procIsWindowVisible  = user32.NewProc("IsWindowVisible")
-	procGetWindowLongWEx = user32.NewProc("GetWindowLongW")
+	procEnumWindows     = user32.NewProc("EnumWindows")
+	procIsWindowVisible = user32.NewProc("IsWindowVisible")
 )
 
 // windowClass returns the class name of a window, "" when the handle is invalid.

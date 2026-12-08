@@ -20,6 +20,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"strings"
 	"time"
@@ -371,9 +372,7 @@ func (c *firefoxClient) clickAt(x, y float64) error {
 	}
 	for _, st := range steps {
 		p := map[string]any{"x": int(x), "y": int(y), "modifiers": 0}
-		for k, v := range st {
-			p[k] = v
-		}
+		maps.Copy(p, st)
 		if _, err := c.page("Page.dispatchMouseEvent", p); err != nil {
 			return err
 		}

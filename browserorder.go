@@ -65,7 +65,7 @@ func browserOrder(r actRequest, started time.Time) (out actReply) {
 			return out
 		}
 		want := r.Element
-		for i := 0; i < 20; i++ {
+		for range 20 {
 			time.Sleep(150 * time.Millisecond)
 			got := c.href()
 			if got != "" && (got == want || strings.HasPrefix(got, want)) {

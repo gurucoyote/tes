@@ -91,7 +91,6 @@ type recorder struct {
 	count       int
 	events      []recEvent
 	saw         int32
-	dropKey     int32
 	dropNoFocus int32
 	dropPwd     int32
 	dropTitle   int32

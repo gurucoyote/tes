@@ -100,20 +100,16 @@ func textRangeSelection(e *wa.IUIAutomationElement, selection bool) *ole.IUnknow
 	}
 	var list *ole.IUnknown
 	if selection {
-		hr, _, _ = syscall.Syscall(method(2), 2,
-			uintptr(unsafe.Pointer(q)), uintptr(unsafe.Pointer(&list)), 0)
+		hr, _, _ = syscall.SyscallN(method(2), uintptr(unsafe.Pointer(q)), uintptr(unsafe.Pointer(&list)))
 		if hr == 0 && list != nil {
 			lvtbl := *(*uintptr)(unsafe.Pointer(list))
 			countMethod := *(*uintptr)(unsafe.Pointer(lvtbl + 3*unsafe.Sizeof(uintptr(0))))
 			var count int32
-			syscall.Syscall(countMethod, 2,
-				uintptr(unsafe.Pointer(list)), uintptr(unsafe.Pointer(&count)), 0)
+			syscall.SyscallN(countMethod, uintptr(unsafe.Pointer(list)), uintptr(unsafe.Pointer(&count)))
 			if count > 0 {
 				elementMethod := *(*uintptr)(unsafe.Pointer(lvtbl + 4*unsafe.Sizeof(uintptr(0))))
 				var rng *ole.IUnknown
-				hr, _, _ = syscall.Syscall6(elementMethod, 3,
-					uintptr(unsafe.Pointer(list)), 0,
-					uintptr(unsafe.Pointer(&rng)), 0, 0, 0)
+				hr, _, _ = syscall.SyscallN(elementMethod, uintptr(unsafe.Pointer(list)), 0, uintptr(unsafe.Pointer(&rng)))
 				if hr == 0 && rng != nil {
 					return rng
 				}
@@ -121,8 +117,7 @@ func textRangeSelection(e *wa.IUIAutomationElement, selection bool) *ole.IUnknow
 		}
 	}
 	var rng *ole.IUnknown
-	hr, _, _ = syscall.Syscall(method(4), 2,
-		uintptr(unsafe.Pointer(q)), uintptr(unsafe.Pointer(&rng)), 0)
+	hr, _, _ = syscall.SyscallN(method(4), uintptr(unsafe.Pointer(q)), uintptr(unsafe.Pointer(&rng)))
 	if hr != 0 || rng == nil {
 		return nil
 	}
@@ -136,10 +131,7 @@ func rangeAttribut(e *ole.IUnknown, attrID int32) (ole.VARIANT, uintptr) {
 	vtbl := *(*uintptr)(unsafe.Pointer(e))
 	// IUnknown 3 + GetAttributeValue at position 6
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+6)*unsafe.Sizeof(uintptr(0))))
-	hr, _, _ := syscall.Syscall(fn, 3,
-		uintptr(unsafe.Pointer(e)),
-		uintptr(attrID),
-		uintptr(unsafe.Pointer(&v)))
+	hr, _, _ := syscall.SyscallN(fn, uintptr(unsafe.Pointer(e)), uintptr(attrID), uintptr(unsafe.Pointer(&v)))
 	return v, hr
 }
 
@@ -149,7 +141,7 @@ func rangeAttribut(e *ole.IUnknown, attrID int32) (ole.VARIANT, uintptr) {
 func expandToEnclosingUnit(r *ole.IUnknown, unit int32) uintptr {
 	vtbl := *(*uintptr)(unsafe.Pointer(r))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+3)*unsafe.Sizeof(uintptr(0))))
-	hr, _, _ := syscall.Syscall(fn, 2, uintptr(unsafe.Pointer(r)), uintptr(unit), 0)
+	hr, _, _ := syscall.SyscallN(fn, uintptr(unsafe.Pointer(r)), uintptr(unit))
 	return hr
 }
 
@@ -158,10 +150,7 @@ func rangeText(e *ole.IUnknown) string {
 	vtbl := *(*uintptr)(unsafe.Pointer(e))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+9)*unsafe.Sizeof(uintptr(0))))
 	var b *uint16
-	hr, _, _ := syscall.Syscall(fn, 3,
-		uintptr(unsafe.Pointer(e)),
-		^uintptr(0),
-		uintptr(unsafe.Pointer(&b)))
+	hr, _, _ := syscall.SyscallN(fn, uintptr(unsafe.Pointer(e)), ^uintptr(0), uintptr(unsafe.Pointer(&b)))
 	if hr != 0 || b == nil {
 		return ""
 	}
@@ -335,7 +324,7 @@ func modeAttrs(root *wa.IUIAutomationElement,
 		fmt.Println("the text range is empty.")
 		return
 	}
-	firstLine := strings.SplitN(strings.TrimRight(txt, "\r\n"), "\n", 2)[0]
+	firstLine, _, _ := strings.Cut(strings.TrimRight(txt, "\r\n"), "\n")
 	firstLine = strings.TrimRight(firstLine, "\r")
 	if len(firstLine) > 100 {
 		firstLine = firstLine[:100] + "..."

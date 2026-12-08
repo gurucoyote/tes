@@ -19,7 +19,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"sort"
+	"slices"
 	"strconv"
 	"time"
 
@@ -235,7 +235,7 @@ func latencySummary(samples []latencySample, out string) string {
 			maxAt = s.Time
 		}
 	}
-	sort.Slice(values, func(i, j int) bool { return values[i] < values[j] })
+	slices.Sort(values)
 	line := fmt.Sprintf("latency: rounds=%d p50=%dms p95=%dms max=%dms",
 		len(values), percentile(values, 50), percentile(values, 95), max)
 	if maxAt != "" {
@@ -254,12 +254,6 @@ func percentile(sorted []int64, p int) int64 {
 	if len(sorted) == 0 {
 		return 0
 	}
-	idx := (p*len(sorted) + 99) / 100
-	if idx < 1 {
-		idx = 1
-	}
-	if idx > len(sorted) {
-		idx = len(sorted)
-	}
+	idx := min(max((p*len(sorted)+99)/100, 1), len(sorted))
 	return sorted[idx-1]
 }

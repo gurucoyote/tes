@@ -28,26 +28,10 @@ import (
 	wa "github.com/hnakamur/w32uiautomation"
 )
 
-// macroClock limits the runtime per step and in total. A macro runs in the
-// same thread as the COM calls, a hanging step stops everything.
-type macroClock struct {
-	start time.Time
-	step  time.Duration
-	total time.Duration
-}
-
-func (u macroClock) check(was string) error {
-	if time.Since(u.start) > u.total {
-		return fmt.Errorf("%s: total time %s exceeded", was, u.total)
-	}
-	return nil
-}
-
 // macroContext holds what the actions need.
 type macroContext struct {
 	root   *wa.IUIAutomationElement
 	walker *wa.IUIAutomationTreeWalker
-	clock  macroClock
 	logs   []string
 	logger func(text string)
 }
@@ -69,7 +53,7 @@ func (k *macroContext) makroExcel(workbook string) (*ole.IDispatch, error) {
 	}
 	app, via := appDispatch(hwnd, "Excel.Application")
 	if app == nil {
-		return nil, fmt.Errorf("Excel not reachable: %s", via)
+		return nil, fmt.Errorf("excel not reachable: %s", via)
 	}
 	if workbook != "" {
 		if err := activateWorkbook(app, workbook); err != nil {
@@ -80,7 +64,7 @@ func (k *macroContext) makroExcel(workbook string) (*ole.IDispatch, error) {
 }
 
 // excelRangeData reads a range as data (without output).
-func excelRangeData(app *ole.IDispatch, area string) (map[string]interface{}, error) {
+func excelRangeData(app *ole.IDispatch, area string) (map[string]any, error) {
 	workbook := sub(app, "ActiveWorkbook")
 	if workbook == nil {
 		return nil, fmt.Errorf("no workbook open")
@@ -89,9 +73,9 @@ func excelRangeData(app *ole.IDispatch, area string) (map[string]interface{}, er
 	if ws == nil {
 		return nil, fmt.Errorf("no sheet readable")
 	}
-	var cells []interface{}
+	var cells []any
 	cells = cellsForMacro(ws, area, 200, cells)
-	return map[string]interface{}{
+	return map[string]any{
 		"workbook": prop(workbook, "Name"),
 		"sheet":    prop(ws, "Name"),
 		"saved":    prop(workbook, "Saved") == "yes",
@@ -101,7 +85,7 @@ func excelRangeData(app *ole.IDispatch, area string) (map[string]interface{}, er
 }
 
 // cellsForMacro collects the cells as simple objects for JavaScript.
-func cellsForMacro(ws *ole.IDispatch, area string, maxCells int, collect []interface{}) []interface{} {
+func cellsForMacro(ws *ole.IDispatch, area string, maxCells int, collect []any) []any {
 	v, err := oleutil.GetProperty(ws, "Range", area)
 	if err != nil || v == nil {
 		return collect
@@ -136,7 +120,7 @@ func cellsForMacro(ws *ole.IDispatch, area string, maxCells int, collect []inter
 		if c == nil {
 			continue
 		}
-		collect = append(collect, map[string]interface{}{
+		collect = append(collect, map[string]any{
 			"address":      strings.ReplaceAll(prop(c, "Address"), "$", ""),
 			"text":         prop(c, "Text"),
 			"value":        prop(c, "Value"),
@@ -165,13 +149,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		return goja.Undefined()
 	})
 	_ = vm.Set("sleep", func(call goja.FunctionCall) goja.Value {
-		ms := call.Argument(0).ToInteger()
-		if ms < 0 {
-			ms = 0
-		}
-		if ms > 5000 {
-			ms = 5000
-		}
+		ms := min(max(call.Argument(0).ToInteger(), 0), 5000)
 		time.Sleep(time.Duration(ms) * time.Millisecond)
 		return goja.Undefined()
 	})
@@ -180,7 +158,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		b := newBudgetFor(5 * time.Second)
 		dialogs, _ := collectDialogs(k.root, k.walker, 6, b)
 		raw, _ := json.Marshal(dialogs)
-		var list []interface{}
+		var list []any
 		_ = json.Unmarshal(raw, &list)
 		return vm.ToValue(list)
 	})
@@ -196,7 +174,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 			titles = append(titles, w.title)
 		}
 		sort.Strings(titles)
-		list := make([]interface{}, 0, len(titles))
+		list := make([]any, 0, len(titles))
 		for _, t := range titles {
 			list = append(list, t)
 		}
@@ -267,11 +245,11 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		}
 		if !confirmed && !quiet && !allowForeground && out.Verdict == deliveredUnverified {
 			panic(vm.NewGoError(fmt.Errorf(
-				"dialogPress: no effect in the background window for %q (%s); pass {yes:true} to raise it.", name, out.Finding)))
+				"dialogPress: no effect in the background window for %q (%s); pass {yes:true} to raise it", name, out.Finding)))
 		}
 		// A macro should be able to check the success instead of assuming it:
 		// var r = dialogPress("OK"); assert(r.confirmed, r.finding);
-		return vm.ToValue(map[string]interface{}{
+		return vm.ToValue(map[string]any{
 			"pressed":   true,
 			"confirmed": confirmed,
 			"finding":   out.Finding,
@@ -345,7 +323,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 			panic(vm.NewGoError(err))
 		}
 		raw, _ := json.Marshal(res)
-		var m map[string]interface{}
+		var m map[string]any
 		_ = json.Unmarshal(raw, &m)
 		return vm.ToValue(m)
 	})
@@ -369,7 +347,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 			panic(vm.NewGoError(err))
 		}
 		raw, _ := json.Marshal(res)
-		var m map[string]interface{}
+		var m map[string]any
 		_ = json.Unmarshal(raw, &m)
 		return vm.ToValue(m)
 	})
@@ -390,7 +368,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 			panic(vm.NewGoError(err))
 		}
 		raw, _ := json.Marshal(res)
-		var m map[string]interface{}
+		var m map[string]any
 		_ = json.Unmarshal(raw, &m)
 		return vm.ToValue(m)
 	})
@@ -429,7 +407,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		if list == nil {
 			panic(vm.NewGoError(fmt.Errorf("no sheet list")))
 		}
-		out := []interface{}{}
+		out := []any{}
 		for i := 1; i <= number(list, "Count"); i++ {
 			v, err := oleutil.GetProperty(list, "Item", int32(i))
 			if err != nil || v == nil {
@@ -443,7 +421,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 			if u := sub(ws, "UsedRange"); u != nil {
 				used = prop(u, "Address")
 			}
-			out = append(out, map[string]interface{}{"name": prop(ws, "Name"), "used": used})
+			out = append(out, map[string]any{"name": prop(ws, "Name"), "used": used})
 		}
 		return vm.ToValue(out)
 	})
@@ -457,7 +435,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		if doc == nil {
 			panic(vm.NewGoError(fmt.Errorf("no document open")))
 		}
-		data := map[string]interface{}{
+		data := map[string]any{
 			"via":       via,
 			"document":  prop(doc, "Name"),
 			"path":      prop(doc, "FullName"),
@@ -466,7 +444,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		}
 		if sel := sub(app, "Selection"); sel != nil {
 			if font := sub(sel, "Font"); font != nil {
-				data["font"] = map[string]interface{}{
+				data["font"] = map[string]any{
 					"name":      prop(font, "Name"),
 					"size":      prop(font, "Size"),
 					"bold":      yesNo(prop(font, "Bold")),
@@ -525,7 +503,6 @@ func modeMacro(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	k := &macroContext{
 		root:   root,
 		walker: walker,
-		clock:  macroClock{start: time.Now(), step: 10 * time.Second, total: 60 * time.Second},
 		logger: func(text string) {
 			fmt.Println(text)
 		},
@@ -540,7 +517,7 @@ func modeMacro(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		if logs == nil {
 			logs = []string{}
 		}
-		result := map[string]interface{}{"macro": path, "logs": logs}
+		result := map[string]any{"macro": path, "logs": logs}
 		if err != nil {
 			result["error"] = err.Error()
 		}

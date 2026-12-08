@@ -1,3 +1,5 @@
+//go:build windows
+
 package main
 
 // Shared JSON output. The text output stays for humans, --json is for
@@ -8,7 +10,7 @@ import (
 	"fmt"
 )
 
-func writeJSON(v interface{}) {
+func writeJSON(v any) {
 	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		fmt.Println("{}")

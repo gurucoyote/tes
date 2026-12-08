@@ -59,14 +59,14 @@ func (s *guiState) startTicks() func() {
 	}
 	stop := make(chan struct{})
 	var once sync.Once
-	var busy int32
+	var busy atomic.Int32
 	for i := range s.ticks {
 		t := &s.ticks[i]
 		go func() {
 			ticker := time.NewTicker(t.every)
 			defer ticker.Stop()
 			var last time.Duration
-			var runningSince int64
+			var runningSince atomic.Int64
 			for {
 				select {
 				case <-stop:
@@ -76,22 +76,22 @@ func (s *guiState) startTicks() func() {
 					// runs touching the same widgets is the bug nobody sees.
 					// The skip is counted and written with the duration that
 					// caused it, so a slow script is visible instead of silent.
-					if !atomic.CompareAndSwapInt32(&busy, 0, 1) {
+					if !busy.CompareAndSwap(0, 1) {
 						s.eventMu.Lock()
 						s.tickSkips++
 						skips := s.tickSkips
 						s.eventMu.Unlock()
 						running := time.Duration(0)
-						if since := atomic.LoadInt64(&runningSince); since > 0 {
+						if since := runningSince.Load(); since > 0 {
 							running = time.Since(time.Unix(0, since))
 						}
 						fmt.Fprintf(os.Stderr, "gui: tick skipped (number %d), the running one is at %s of a %s interval\n", skips, running.Round(time.Millisecond), t.every)
 						continue
 					}
 					start := time.Now()
-					atomic.StoreInt64(&runningSince, start.UnixNano())
+					runningSince.Store(start.UnixNano())
 					s.mw.Synchronize(func() {
-						defer atomic.StoreInt32(&busy, 0)
+						defer busy.Store(0)
 						s.callTick(t)
 					})
 					last = time.Since(start)

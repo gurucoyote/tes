@@ -8,7 +8,6 @@ import (
 
 // Options of the three format readers.
 var (
-	fmtTitle   string
 	fmtPick    int
 	fmtJSON    bool
 	fmtSave    string

@@ -14,7 +14,6 @@ var (
 	watchDepth    int
 	watchInterval int
 	watchRounds   int
-	watchSeconds  int
 
 	eventsSeconds int
 

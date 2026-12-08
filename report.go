@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -67,7 +68,7 @@ func legacyState(e *wa.IUIAutomationElement) (uint32, error) {
 	vtbl := *(*uintptr)(unsafe.Pointer(p))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+8)*unsafe.Sizeof(uintptr(0))))
 	var state uint32
-	hr, _, _ = syscall.Syscall(fn, 2, uintptr(unsafe.Pointer(p)), uintptr(unsafe.Pointer(&state)), 0)
+	hr, _, _ = syscall.SyscallN(fn, uintptr(unsafe.Pointer(p)), uintptr(unsafe.Pointer(&state)))
 	if hr != 0 {
 		return 0, fmt.Errorf("state call failed (HRESULT 0x%08x)", uint32(hr))
 	}
@@ -108,10 +109,8 @@ const stateSystemDefault = 0x00000100 // measured: 0x10000 is OFFSCREEN
 // only the fallback, because "OK" is not always the default.
 func isDefaultByName(name string) (bool, string) {
 	n := strings.ToLower(strings.TrimSpace(name))
-	for _, k := range []string{"ok", "ja", "yes", "übernehmen", "anwenden"} {
-		if n == k {
-			return true, "name"
-		}
+	if slices.Contains([]string{"ok", "ja", "yes", "übernehmen", "anwenden"}, n) {
+		return true, "name"
 	}
 	return false, ""
 }
@@ -301,10 +300,7 @@ func rowsAligned(columns [][]int, p []positioned) bool {
 				}
 			}
 		}
-		smaller := len(left)
-		if len(right) < smaller {
-			smaller = len(right)
-		}
+		smaller := min(len(right), len(left))
 		if matches*2 >= smaller {
 			return true
 		}

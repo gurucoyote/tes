@@ -65,8 +65,7 @@ const (
 // and must not collapse into one.
 func currentPattern(e *wa.IUIAutomationElement, id wa.PATTERNID) (*ole.IUnknown, uintptr) {
 	var p *ole.IUnknown
-	hr, _, _ := syscall.Syscall(e.VTable().GetCurrentPattern, 3,
-		uintptr(unsafe.Pointer(e)), uintptr(id), uintptr(unsafe.Pointer(&p)))
+	hr, _, _ := syscall.SyscallN(e.VTable().GetCurrentPattern, uintptr(unsafe.Pointer(e)), uintptr(id), uintptr(unsafe.Pointer(&p)))
 	if hr != 0 {
 		return nil, hr
 	}
@@ -106,8 +105,7 @@ func textOfElement(e *wa.IUIAutomationElement) (string, textPatternState, int32)
 
 	tp := (*textPatternVtbl)(unsafe.Pointer(q.RawVTable))
 	var rng *ole.IUnknown
-	hr, _, _ = syscall.Syscall(tp.GetDocumentRange, 2,
-		uintptr(unsafe.Pointer(q)), uintptr(unsafe.Pointer(&rng)), 0)
+	hr, _, _ = syscall.SyscallN(tp.GetDocumentRange, uintptr(unsafe.Pointer(q)), uintptr(unsafe.Pointer(&rng)))
 	if hr != 0 || rng == nil {
 		return "", textUnknown, unhide(hr)
 	}
@@ -115,9 +113,7 @@ func textOfElement(e *wa.IUIAutomationElement) (string, textPatternState, int32)
 
 	tr := (*textRangeVtbl)(unsafe.Pointer(rng.RawVTable))
 	var b *uint16
-	hr, _, _ = syscall.Syscall(tr.GetText, 3,
-		uintptr(unsafe.Pointer(rng)),
-		^uintptr(0), // maxLength = -1: everything
+	hr, _, _ = syscall.SyscallN(tr.GetText, uintptr(unsafe.Pointer(rng)), ^uintptr(0), // maxLength = -1: everything
 		uintptr(unsafe.Pointer(&b)))
 	if hr != 0 {
 		return "", textUnknown, unhide(hr)
@@ -179,11 +175,11 @@ func dumpText(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 }
 
 func indent(n int) string {
-	s := ""
-	for i := 0; i < n; i++ {
-		s += "  "
+	var s strings.Builder
+	for range n {
+		s.WriteString("  ")
 	}
-	return s
+	return s.String()
 }
 
 func splitLines(s string, max int) []string {

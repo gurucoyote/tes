@@ -65,7 +65,7 @@ func patternMethod(e *wa.IUIAutomationElement, patternID int32, method int) (uin
 	defer p.Release()
 	vtbl := *(*uintptr)(unsafe.Pointer(p))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+method)*unsafe.Sizeof(uintptr(0))))
-	hr, _, _ = syscall.Syscall(fn, 1, uintptr(unsafe.Pointer(p)), 0, 0)
+	hr, _, _ = syscall.SyscallN(fn, uintptr(unsafe.Pointer(p)))
 	if hr != 0 {
 		return hr, hresultError(hr, fmt.Sprintf("call failed (HRESULT 0x%08x)", uint32(hr)))
 	}
@@ -194,11 +194,6 @@ func focusGuard(tun func() error) (bool, error) {
 	return true, err
 }
 
-func withFocusGuard(tun func() error) error {
-	_, err := focusGuard(tun)
-	return err
-}
-
 // patternMethodArg is patternMethod with one extra argument, needed for
 // ILegacyIAccessiblePattern.Select(flags), which takes a LONG. Vtable order
 // from mingw-w64 uiautomationclient.h: Select 0, DoDefaultAction 1, SetValue 2.
@@ -214,7 +209,7 @@ func patternMethodArg(e *wa.IUIAutomationElement, patternID int32, method int, a
 	defer p.Release()
 	vtbl := *(*uintptr)(unsafe.Pointer(p))
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+method)*unsafe.Sizeof(uintptr(0))))
-	hr, _, _ = syscall.Syscall(fn, 2, uintptr(unsafe.Pointer(p)), arg, 0)
+	hr, _, _ = syscall.SyscallN(fn, uintptr(unsafe.Pointer(p)), arg)
 	if hr != 0 {
 		return hr, hresultError(hr, fmt.Sprintf("call failed (HRESULT 0x%08x)", uint32(hr)))
 	}
