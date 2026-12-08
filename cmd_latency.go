@@ -19,8 +19,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"slices"
-	"strconv"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -72,16 +70,6 @@ The number covers the UIA tree, not the keyboard path.`,
 	f.IntVar(&latency.depth, "depth", 6, "tree depth per round")
 	f.StringVar(&latency.out, "out", "", "JSON lines per round, appended")
 	return cmd
-}
-
-// latencySample is one round as it lands in the file.
-type latencySample struct {
-	Time   string `json:"time"`
-	Window string `json:"window"`
-	PID    int    `json:"pid"`
-	Nodes  int    `json:"nodes"`
-	MS     int64  `json:"ms"`
-	Error  string `json:"error,omitempty"`
 }
 
 func runLatency() error {
@@ -217,43 +205,3 @@ func countTree(root *wa.IUIAutomationElement, maxDepth int) int {
 }
 
 // latencySummary is the one line at the end: percentiles over all samples.
-func latencySummary(samples []latencySample, out string) string {
-	if len(samples) == 0 {
-		return "latency: no rounds"
-	}
-	values := make([]int64, 0, len(samples))
-	failed := 0
-	var maxAt string
-	var max int64
-	for _, s := range samples {
-		if s.Error != "" {
-			failed++
-		}
-		values = append(values, s.MS)
-		if s.MS > max {
-			max = s.MS
-			maxAt = s.Time
-		}
-	}
-	slices.Sort(values)
-	line := fmt.Sprintf("latency: rounds=%d p50=%dms p95=%dms max=%dms",
-		len(values), percentile(values, 50), percentile(values, 95), max)
-	if maxAt != "" {
-		line += " max_at=" + maxAt
-	}
-	if failed > 0 {
-		line += " rounds_without_window=" + strconv.Itoa(failed)
-	}
-	if out != "" {
-		line += " out=" + out
-	}
-	return line
-}
-
-func percentile(sorted []int64, p int) int64 {
-	if len(sorted) == 0 {
-		return 0
-	}
-	idx := min(max((p*len(sorted)+99)/100, 1), len(sorted))
-	return sorted[idx-1]
-}

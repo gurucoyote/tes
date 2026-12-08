@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -100,21 +99,6 @@ func dialogDefaultID(e *wa.IUIAutomationElement) int {
 	return int(res & 0xFFFF)
 }
 
-// stateSystemDefault is STATE_SYSTEM_DEFAULT from oleacc.h: the button that
-// Enter presses.
-const stateSystemDefault = 0x00000100 // measured: 0x10000 is OFFSCREEN
-
-// isDefault says whether this is the default button and how it was decided.
-// The state bit is the truth where the provider sets it; the usual names are
-// only the fallback, because "OK" is not always the default.
-func isDefaultByName(name string) (bool, string) {
-	n := strings.ToLower(strings.TrimSpace(name))
-	if slices.Contains([]string{"ok", "ja", "yes", "übernehmen", "anwenden"}, n) {
-		return true, "name"
-	}
-	return false, ""
-}
-
 // patternName says in one word how the element is operated.
 func patternName(e *wa.IUIAutomationElement) string {
 	for _, m := range []struct {
@@ -145,11 +129,6 @@ type item struct {
 	top   uint32
 	left  uint32
 	right uint32
-}
-
-// positioned is what the reading order needs to know about an element.
-type positioned struct {
-	top, left, right uint32
 }
 
 // orderIndices returns the order to read the elements in.
@@ -279,33 +258,6 @@ func keepRealColumns(columns [][]int) [][]int {
 		}
 	}
 	return kept
-}
-
-// rowsAligned says whether the columns share their rows, which means the layout
-// is a table and reading row by row is right.
-func rowsAligned(columns [][]int, p []positioned) bool {
-	const tolerance = 8
-	for a := 0; a+1 < len(columns); a++ {
-		left, right := columns[a], columns[a+1]
-		matches := 0
-		for _, i := range left {
-			for _, j := range right {
-				d := int(p[i].top) - int(p[j].top)
-				if d < 0 {
-					d = -d
-				}
-				if d <= tolerance {
-					matches++
-					break
-				}
-			}
-		}
-		smaller := min(len(right), len(left))
-		if matches*2 >= smaller {
-			return true
-		}
-	}
-	return false
 }
 
 // byReadingOrder sorts in place, see orderIndices.

@@ -8,7 +8,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"strings"
 	"syscall"
 	"unsafe"
 
@@ -172,39 +171,4 @@ func dumpText(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 	}
 	walk(target, 1)
 	return known, absent, unknown
-}
-
-func indent(n int) string {
-	var s strings.Builder
-	for range n {
-		s.WriteString("  ")
-	}
-	return s.String()
-}
-
-func splitLines(s string, max int) []string {
-	// Line endings can be CRLF, LF or only CR. If one only splits on \n,
-	// CR separated lines stick together (proven 2026-11-09 on RichEdit).
-	var out []string
-	var cur strings.Builder
-	for i := 0; i < len(s); i++ {
-		switch s[i] {
-		case '\r':
-			if i+1 < len(s) && s[i+1] == '\n' {
-				i++
-			}
-			out = append(out, cur.String())
-			cur.Reset()
-		case '\n':
-			out = append(out, cur.String())
-			cur.Reset()
-		default:
-			cur.WriteByte(s[i])
-		}
-	}
-	out = append(out, cur.String())
-	if len(out) > max {
-		out = append(out[:max], fmt.Sprintf("... %d more lines", len(out)-max))
-	}
-	return out
 }

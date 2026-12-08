@@ -61,8 +61,10 @@ tool and can build small windows of its own from a JavaScript file.
   release.
 - Toasts live for a few seconds. Reading one has to happen in the same moment,
   or the expiration time has to be raised.
-- No unit tests. The acceptance is a run against a live window: output and exit
-  code in one call.
+- The pure part (argument parsing, verdict and exit code, line splitting, layout
+  arithmetic) is covered by `go test` on any host, Windows or not. The program
+  itself is accepted on a live window: output and exit code in one call. There
+  is no test that fakes a UIA tree.
 
 ## Requirements
 

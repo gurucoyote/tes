@@ -59,6 +59,12 @@ jobs:
             -ldflags "-s -w -X main.buildVersion=$version" \
             -o tes32.exe .
 
+      # The pure part of the package (pure.go, pure_test.go) carries no build
+      # tag, so it runs here natively; the Windows half is not compiled by this
+      # step and stays a live probe.
+      - name: go test
+        run: go test -count=1 ./...
+
       - name: version
         run: |
           # The cross-compiled PE32 answers --help without a Windows desktop,

@@ -181,16 +181,6 @@ func modeExcelSet(setExpr, workbookChoice string) {
 	fmt.Printf("check: unverifiable - written, read back as %q\n", back)
 }
 
-// typedValue keeps a number a number: Excel would otherwise store "42" as
-// text, and the next SUM would silently skip it.
-func typedValue(s string) any {
-	t := strings.TrimSpace(s)
-	if n, err := strconv.ParseFloat(t, 64); err == nil {
-		return n
-	}
-	return s
-}
-
 // modeWordAppend writes one paragraph at the end of the document through COM
 // without touching the caret or the window.
 func modeWordAppend(text string) {

@@ -3,31 +3,10 @@
 package main
 
 import (
-	"strconv"
 	"strings"
 
 	wa "github.com/hnakamur/w32uiautomation"
 )
-
-// windowScope is the parsed --in value: part of a window title, or pid:<number>
-// to stay inside one process. The pid form is what a dialog inside a program
-// window needs, because such a dialog carries a title of its own while the
-// program window carries the file name (measured 10.11.2026).
-type windowScope struct {
-	titlePart string
-	pid       int32
-}
-
-func parseWindowScope(onlyIn string) windowScope {
-	s := windowScope{titlePart: strings.ToLower(strings.TrimSpace(onlyIn)), pid: -1}
-	if after, ok := strings.CutPrefix(s.titlePart, "pid:"); ok {
-		if n, err := strconv.Atoi(after); err == nil {
-			s.pid = int32(n)
-			s.titlePart = ""
-		}
-	}
-	return s
-}
 
 // scopeHit names the element to walk and where its path text starts. borrowed
 // means the element is an embedded dialog and the caller has to release it; a
