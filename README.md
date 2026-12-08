@@ -1,5 +1,8 @@
 # tes
 
+[![build](https://github.com/gurucoyote/tes/actions/workflows/build.yaml/badge.svg)](https://github.com/gurucoyote/tes/actions/workflows/build.yaml)
+[![release](https://img.shields.io/github/v/release/gurucoyote/tes?include_prereleases&sort=semver)](https://github.com/gurucoyote/tes/releases)
+
 tes reads Windows windows.
 
 It prints the accessibility (UI Automation) tree of a window as text, reads the
@@ -65,6 +68,19 @@ tool and can build small windows of its own from a JavaScript file.
   arithmetic) is covered by `go test` on any host, Windows or not. The program
   itself is accepted on a live window: output and exit code in one call. There
   is no test that fakes a UIA tree.
+
+## Download
+
+A release is one zip: [releases](https://github.com/gurucoyote/tes/releases)
+carries `tes-v0.0.10-windows-386.zip` and a `SHA256SUMS` file beside it. The zip
+holds a directory of the same name with `tes32.exe`, `LICENSE`, `README.md` and
+`NOTICE`; unpack it anywhere and run the exe, there is nothing to install.
+
+Only windows/386 is published. 32-bit is not a fallback here: some windows are
+only readable from a 32-bit process. Every release is tagged, and the binary
+reports the number of its tag (`tes 0.0.10`); a build from a working copy says
+`dev`. How the number is set, why there is no 64-bit cut, and how a release is
+cut are in `docs/release.md`.
 
 ## Requirements
 
@@ -248,13 +264,17 @@ comparable, `3` capture failed.
 - `PLAN.md` - the decision log, with the questions that were decided and the
   ones deliberately left open (German).
 - `NOTICE` - the dependencies with versions and copyright lines.
+- `docs/release.md` - version scheme, what a release archive holds, and how one
+  is cut (German).
 
 ## Status
 
-Version 0.0.10. 140 tickets so far, 136 closed, 4 open: two P1 bugs around focus
-when a browser is embedded (walk takes the focus on every layout; Playwright's
-Chromium raises its window for two seconds before embedding), the WebKit engine
-command as a P2 feature, and one vet cleanup. Electron windows are untested.
+Version 0.0.10. 146 tickets so far, 138 closed, 8 open: two P1 bugs around
+focus when a browser is embedded (walk takes the focus on every layout;
+Playwright's Chromium raises its window for two seconds before embedding), the
+WebKit engine command and an x/text bump as P2, and four smaller ones (Firefox
+without CDP, a twin-window probe, the untested Windows entry points, and the
+GUID/vet cleanup). Electron windows are untested.
 
 ## Licence
 

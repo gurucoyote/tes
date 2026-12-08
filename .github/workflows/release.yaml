@@ -1,0 +1,158 @@
+# A tag becomes a release: one zip with tes32.exe, LICENSE, README and NOTICE,
+# beside a SHA256SUMS file - so a download is verifiable and nobody has to
+# build to try the command.
+#
+# Only windows/386 exists. 32-bit is not a fallback: some windows are only
+# readable from a 32-bit process, and a download that was never tried is worse
+# than no download. A Linux or 64-bit cut is a ticket, not a wish.
+#
+# The checks run before anything is packaged: a failed check does not become a
+# release, because an empty release next to a tag is a promise nobody kept.
+#
+# The packaging itself lives in scripts/package-release.sh, so a local run and
+# this workflow take the same steps.
+name: release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  # A tag can be created, but its push event can be missed (a moved tag, a
+  # re-run after a failed job). This lets the same workflow publish a tag that
+  # already exists, without inventing a number to get a new event.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Tag to publish (must exist, e.g. v0.0.10)'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GOTOOLCHAIN: auto
+  CGO_ENABLED: "0"
+
+jobs:
+  check:
+    name: gofmt, vet, tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.version || github.ref }}
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: gofmt, vet, tests
+        run: |
+          set -eu
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "not gofmt'ed:"
+            echo "$unformatted"
+            for f in $unformatted; do gofmt -d "$f" | head -40; done
+            exit 1
+          fi
+          # The same two exceptions as the build workflow, and only these two.
+          GOOS=windows GOARCH=386 go vet -unsafeptr=false -composites=false ./...
+          # pure.go carries no build tag, so the tests run natively here.
+          go test -count=1 ./...
+
+      - name: the tag and VERSION agree
+        env:
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          set -eu
+          tag=${VERSION#v}
+          file=$(tr -d '[:space:]' <VERSION)
+          [ "$tag" = "$file" ] || {
+            echo "tag says $tag, VERSION says $file"
+            exit 1
+          }
+
+  build:
+    name: windows/386
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.version || github.ref }}
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: zip
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zip
+
+      - name: build, check, package, checksum
+        env:
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: ./scripts/package-release.sh "$VERSION" windows/386 dist
+
+      - name: the archive holds what it says
+        env:
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          set -eu
+          dir="dist/tes-$VERSION-windows-386"
+          file "$dir/tes32.exe" | grep -q 'PE32 executable'
+          go version -m "$dir/tes32.exe" | grep -Eq 'build[[:space:]]+GOARCH=386$'
+          # tes32.exe came straight out of that build, not from another cut.
+          cmp "$dir/tes32.exe" tes32.exe
+          unzip -l "dist/tes-$VERSION-windows-386.zip" | grep -q 'tes32.exe'
+
+      - name: upload the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-386
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: publish the release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: collect the packages
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: checksums
+        env:
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          set -eu
+          cd dist
+          ls -l
+          sha256sum ./*.zip > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version || github.ref_name }}
+        run: |
+          set -eu
+          if ! gh release view "$VERSION" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$VERSION" --repo "$REPO" \
+              --title "$VERSION" --generate-notes
+          fi
+          gh release upload "$VERSION" --repo "$REPO" --clobber \
+            dist/*.zip dist/SHA256SUMS
+          gh release view "$VERSION" --repo "$REPO" --json assets -q '.assets[].name'

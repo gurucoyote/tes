@@ -6,6 +6,10 @@
 # Local measurement output.
 /tmp/
 
+# Release output: the archives are built by scripts/package-release.sh and
+# uploaded by the workflow, never committed.
+/dist/
+
 # bd writes runtime files next to its database; only the export belongs in git.
 /.beads/daemon-error
 /.beads/*.db
