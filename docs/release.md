@@ -79,6 +79,17 @@ Ein fehlgeschlagener Lauf laesst sich mit `workflow_dispatch` und dem Tag als
 Eingabe wiederholen; ein vorhandenes Release wird dabei ueberschrieben, nicht
 verdoppelt.
 
+## Der erste Tag in einem neuen Repo
+
+Beim Anlegen des Repos mit `gh repo create --push` war `release.yaml` bereits
+im ersten Commit, erschien aber nicht in der Actions-Liste
+(`gh workflow list`), und der Tag-Push lief ins Leere: kein Lauf, kein Fehler,
+nur Stille. Erst ein gewoehnlicher Push auf `master` hat den Workflow
+registriert. Regel daraus: nach dem Anlegen des Repos erst einen Push auf
+`master` abwarten, dann `gh workflow list` pruefen, und den ersten Tag erst
+setzen, wenn beide Workflows dort stehen. Ein verpasster Tag laesst sich
+danach per `workflow_dispatch` nachholen.
+
 ## Grenzen
 
 - Kein 64-Bit-Release: einige Fenster sind nur aus einem 32-Bit-Prozess lesbar,
