@@ -5,3 +5,9 @@
 
 # Local measurement output.
 /tmp/
+
+# bd writes runtime files next to its database; only the export belongs in git.
+/.beads/daemon-error
+/.beads/*.db
+/.beads/*.db-*
+/.beads/.bd-*
