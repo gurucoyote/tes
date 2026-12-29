@@ -164,8 +164,8 @@ Menü, Werkzeugleiste, Statusbarbereiche und Tray (seit 13.11.2026):
     children: [...]})
 
 Kürzel: Ctrl, Shift, Alt plus Buchstabe, Ziffer, F1 bis F24, Enter, Escape,
-Space, Tab, Delete und die Pfeile. Ein unbekanntes Kürzel wird auf stderr
-gemeldet und nicht geraten. Ein Statusbarbereich kann einen eigenen onClick
+Space, Tab, Delete und die Pfeile. Ein unbekanntes Kürzel, auch ein
+Satzzeichen, wird auf stderr gemeldet und nicht geraten. Ein Statusbarbereich kann einen eigenen onClick
 tragen, das Tray-Symbol ebenfalls; sein Bild wird gezeichnet, damit es ohne
 Icon-Datei erscheint. Alle vier sind echte Windows-Elemente und stehen im
 UIA-Baum, Menü und Leiste sind also für NVDA erreichbar.

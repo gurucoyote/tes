@@ -26,6 +26,7 @@ import (
 	"image"
 	"image/color"
 	"os"
+	"strconv"
 	"strings"
 
 	"github.com/dop251/goja"
@@ -67,13 +68,13 @@ func parseShortcut(text string) (walk.Modifiers, walk.Key, error) {
 			case c >= '0' && c <= '9':
 				key = walk.Key(c)
 			default:
-				key = walk.Key(c)
+				// The code of a punctuation mark is another key: "." is Delete.
+				return 0, 0, fmt.Errorf("shortcut %q: unknown key %q", text, part)
 			}
 			continue
 		}
 		if len(name) >= 2 && name[0] == 'f' {
-			var n int
-			if _, err := fmt.Sscanf(name, "f%d", &n); err == nil && n >= 1 && n <= 24 {
+			if n, err := strconv.Atoi(name[1:]); err == nil && n >= 1 && n <= 24 {
 				key = walk.Key(0x70 + n - 1) // VK_F1
 				continue
 			}
