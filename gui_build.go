@@ -403,10 +403,25 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 				}
 			})
 		}
+		// The window-wide Enter shortcut (enterkey.go) swallows the key before
+		// the field sees it, so a line break has to be a shortcut of its own;
+		// walk asks the focused control first.
+		b.after = append(b.after, func() {
+			newline := walk.NewAction()
+			newline.SetShortcut(walk.Shortcut{Key: walk.KeyReturn})
+			newline.Triggered().Attach(func() {
+				if !te.ReadOnly() {
+					te.ReplaceSelectedText("\r\n", true)
+				}
+			})
+			if err := te.ShortcutActions().Add(newline); err != nil {
+				fmt.Fprintf(os.Stderr, "gui: textEdit: %v\n", err)
+			}
+		})
 		return TextEdit{
 			Enabled:       !s.disabled,
 			AssignTo:      &te,
-			Text:          s.text,
+			Text:          crlf(s.text),
 			ReadOnly:      s.readOnly,
 			OnTextChanged: b.handler(s, "textChanged"),
 		}

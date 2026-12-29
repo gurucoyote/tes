@@ -106,3 +106,9 @@ func TestGUIValueFieldNames(t *testing.T) {
 		t.Errorf("got %v %v, want 2/a", got, err)
 	}
 }
+
+func TestCRLF(t *testing.T) {
+	if got := crlf("a\nb\r\nc"); got != "a\r\nb\r\nc" {
+		t.Errorf("got %q", got)
+	}
+}

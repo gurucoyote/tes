@@ -229,7 +229,8 @@ Drei Dinge, die man wissen muss:
   %TEMP%\tes-enter.log.
   Gemessen mit Fokus auf "Erster": Log "triggered: focus=0x9308d4
   class=\"Button\"" und der Knopf handelte. Ausserhalb des Fensters bleibt Enter
-  das, was Windows daraus macht; der Weg gilt nur für tes eigene Fenster.
+  das, was Windows daraus macht; der Weg gilt nur für tes eigene Fenster. In
+  einem textEdit fügt Enter eine neue Zeile ein.
 - Unter der Haube steht github.com/lxn/walk, also echte Controls:
   SysTreeView32, SysListView32, SysHeader32, Button, ComboBox,
   msctls_statusbar32. Nur die sind für NVDA und den UIA-Baum brauchbar.
