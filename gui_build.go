@@ -9,7 +9,6 @@ package main
 // and NVDA reads the same roles it reads in Office or Explorer.
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"sync"
@@ -231,32 +230,24 @@ func (s *guiState) finish() error {
 	if values == nil {
 		values = s.valueMap()
 	}
-	payload := map[string]any{"values": values}
 	// What was lost or left out is part of the answer, never only in a log:
 	// a script or the person reading the result must see it.
 	s.eventMu.Lock()
-	dropped, skips := s.eventDropped, s.tickSkips
+	counts := map[string]int{"droppedEvents": s.eventDropped, "skippedTicks": s.tickSkips, "scriptErrors": s.scriptErrors}
 	s.eventMu.Unlock()
-	if dropped > 0 {
-		payload["droppedEvents"] = dropped
-	}
-	if skips > 0 {
-		payload["skippedTicks"] = skips
-	}
-	if s.result != nil && !goja.IsUndefined(s.result) && !goja.IsNull(s.result) {
-		payload["result"] = s.result.Export()
-	}
-	enc, err := json.Marshal(payload)
-	if err != nil {
+	enc, err := guiPayload(values, s.result, counts)
+	if enc == nil {
 		return fmt.Errorf("result: %w", err)
 	}
+	// First the line, then the file: when the file cannot be written, the
+	// values are not lost with the window.
+	fmt.Fprintf(os.Stdout, "tes-gui-result %s\n", enc)
 	if s.resultPath != "" {
 		if err := os.WriteFile(s.resultPath, append(enc, '\n'), 0o644); err != nil {
 			return fmt.Errorf("write result: %w", err)
 		}
 	}
-	fmt.Fprintf(os.Stdout, "tes-gui-result %s\n", enc)
-	return nil
+	return err
 }
 
 // selection is the answer of a combo box or a list box: which entry, and its

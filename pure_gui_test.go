@@ -174,6 +174,21 @@ func TestSlowTickIsSkippedAndReported(t *testing.T) {
 	}
 }
 
+func TestGUIPayloadKeepsValues(t *testing.T) {
+	vm := goja.New()
+	values := map[string]any{"pfad": "C:\\Temp"}
+	bad, _ := vm.RunString(`({ok: 0/0})`)
+	enc, err := guiPayload(values, bad, map[string]int{"scriptErrors": 2, "skippedTicks": 0})
+	if err == nil || string(enc) != `{"scriptErrors":2,"values":{"pfad":"C:\\Temp"}}` {
+		t.Errorf("got %s, error %v", enc, err)
+	}
+	good, _ := vm.RunString(`({knopf: "OK"})`)
+	enc, err = guiPayload(values, good, nil)
+	if err != nil || string(enc) != `{"result":{"knopf":"OK"},"values":{"pfad":"C:\\Temp"}}` {
+		t.Errorf("got %s, error %v", enc, err)
+	}
+}
+
 func TestCRLF(t *testing.T) {
 	if got := crlf("a\nb\r\nc"); got != "a\r\nb\r\nc" {
 		t.Errorf("got %q", got)

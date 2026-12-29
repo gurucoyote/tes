@@ -197,7 +197,10 @@ stehen als droppedEvents im Ergebnis. Aus einem Takt heraus schließt `close()`
 Jedes Element mit `name` meldet seinen Wert zurück, und beim Schließen kommt ein
 JSON heraus. Im Skript: `value("pfad")` liest den aktuellen Wert,
 `values()` alle benannten auf einmal, `setResult(x)` setzt die eigene Antwort.
-Ein Name, den kein Element trägt, ist bei `value()` ein Fehler.
+Ein Name, den kein Element trägt, ist bei `value()` ein Fehler. Lässt sich die
+eigene Antwort nicht als JSON schreiben, kommen die Werte trotzdem heraus und
+der Lauf endet mit 1; die Zeile auf stdout kommt auch dann, wenn die Datei aus
+`--result` nicht schreibbar ist.
 Ein Ereignis bekommt den Wert seines Elements als Argument:
 
   lineEdit({name: "pfad", text: "C:\\Temp", onTextChanged: (v) => log("neu: " + v)})

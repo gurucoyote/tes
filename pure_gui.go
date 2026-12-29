@@ -3,6 +3,7 @@ package main
 // The parts of tes gui that need no window, so they can be tested on any host.
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
@@ -96,4 +97,28 @@ func runTick(every time.Duration, stop <-chan struct{}, post func(func()), run f
 			})
 		}
 	}
+}
+
+// guiPayload is the JSON a gui run answers with. A result that JSON cannot
+// carry must not take the values with it: they are what the user typed.
+func guiPayload(values map[string]any, result goja.Value, counts map[string]int) ([]byte, error) {
+	payload := map[string]any{"values": values}
+	for name, n := range counts {
+		if n > 0 {
+			payload[name] = n
+		}
+	}
+	if result != nil && !goja.IsUndefined(result) && !goja.IsNull(result) {
+		payload["result"] = result.Export()
+	}
+	enc, err := json.Marshal(payload)
+	if err == nil || payload["result"] == nil {
+		return enc, err
+	}
+	delete(payload, "result")
+	enc, valuesErr := json.Marshal(payload)
+	if valuesErr != nil {
+		return nil, valuesErr
+	}
+	return enc, fmt.Errorf("setResult: %w", err)
 }
