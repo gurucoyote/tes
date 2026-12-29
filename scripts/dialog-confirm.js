@@ -8,6 +8,7 @@
 // nothing outside the window changed (the effect stayed inside). A macro must
 // not sell that as success.
 
+// Whole names only: "no" at the start of a name also fits "Now restart".
 var harmless = ["ok", "continue", "close", "cancel", "no"];
 
 // A dialog that is not in front is raised by the action, which is disruptive.
@@ -26,9 +27,9 @@ for (var i = 0; i < dialogs.length; i++) {
 
   var target = "";
   for (var j = 0; j < buttons.length && target === ""; j++) {
-    var small = String(buttons[j].name).toLowerCase();
+    var small = String(buttons[j].name).toLowerCase().replace(/&/g, "").trim();
     for (var h = 0; h < harmless.length; h++) {
-      if (small.indexOf(harmless[h]) === 0) {
+      if (small === harmless[h]) {
         target = buttons[j].name;
       }
     }

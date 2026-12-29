@@ -6,6 +6,7 @@
 // button is harmless. Nothing is pressed: this is the inspection pass before
 // dialog-confirm.js or dialogPress() touch anything.
 
+// Whole names only: "no" at the start of a name also fits "Now restart".
 var harmless = ["ok", "continue", "close", "cancel", "no"];
 var dialogs = dialogList();
 log("dialogs open: " + dialogs.length);
@@ -26,9 +27,9 @@ for (var i = 0; i < dialogs.length; i++) {
   for (var j = 0; j < buttons.length; j++) {
     var b = buttons[j];
     var guess = "unknown";
-    var small = String(b.name).toLowerCase();
+    var small = String(b.name).toLowerCase().replace(/&/g, "").trim();
     for (var h = 0; h < harmless.length; h++) {
-      if (small.indexOf(harmless[h]) === 0) {
+      if (small === harmless[h]) {
         guess = "harmless";
       }
     }
