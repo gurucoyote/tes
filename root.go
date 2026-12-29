@@ -140,6 +140,7 @@ func newRootCmd() *cobra.Command {
 	pf.StringVar(&actLogPath, "act-log", "", "write one JSON line per action to FILE")
 	pf.StringVar(&sinkPath, "sink", "", "append the output to FILE")
 
+	addDesktopFlag(cmd)
 	cmd.SetVersionTemplate("tes {{.Version}}\n")
 	cmd.AddCommand(
 		newWindowsCmd(),

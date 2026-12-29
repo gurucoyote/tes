@@ -202,6 +202,23 @@ Ohne Vordergrund:
 - `tes gui --hidden FILE.js` zeigt das Fenster nie. Gedacht für Skripte, die nur
   mit tick, onEvent, act oder Tray arbeiten; sie müssen selbst `close()` rufen.
 
+## Eigener Desktop: --desktop NAME
+
+`--desktop NAME` gilt für jeden Befehl und führt ihn auf einem eigenen Desktop
+aus, der nie angezeigt wird. Ein Fenster dort erscheint nicht auf dem Schirm,
+nimmt keinen Fokus, und kein Screenreader liest es vor. Ein zweiter Aufruf mit
+demselben Namen liest und bedient es:
+
+  ./tes32.exe --desktop probe gui probe.js &
+  ./tes32.exe --desktop probe read "Probe"
+  ./tes32.exe --desktop probe close "Probe"
+
+Gemessen 29.12.2026: read, press, toggle, close, events --pick und das Ergebnis
+beim Schließen arbeiten dort wie sonst. Grenzen: Fenster des sichtbaren Desktops
+sind von dort nicht erreichbar; es gibt keinen Vordergrund, also keine
+Fokus-Ereignisse und kein send-text; ein Tray-Symbol braucht die echte
+Taskleiste. Endet der aufrufende tes, endet auch das Fenster.
+
 ## Werte zurück ans Skript
 
 Jedes Element mit `name` meldet seinen Wert zurück, und beim Schließen kommt ein
@@ -258,7 +275,8 @@ mit "TTM_ADDTOOL failed" ab. `scripts/build-tes.sh` erzeugt sie aus
 
 Gegenprobe: `scripts/gui-smoke.sh` baut das Beispielfenster und prüft mit tes
 selbst, ob Baum, Liste, Kopfzeile, Statuszeile und Knöpfe als echte Controls
-im Baum stehen.
+im Baum stehen. Sie läuft wie `scripts/events-smoke.sh` auf einem eigenen
+Desktop, es erscheint also kein Fenster.
 
 ## Fensterliste
 

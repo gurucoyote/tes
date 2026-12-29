@@ -5,6 +5,7 @@
 #
 # The test opens a probe window, listens on it, closes the window while the
 # listener runs, and then checks that the listener survived and wrote events.
+# All of it runs on a desktop of its own (--desktop), so no window appears.
 #
 # Usage: ./scripts/events-smoke.sh
 set -e
@@ -14,23 +15,28 @@ TITLE="tes gui Beispiel"
 SINK=$(mktemp)
 LOG=$(mktemp)
 FAIL=0
+# The time limit ends a window that did not close.
+tes() { timeout -k 5 60 ./tes32.exe --desktop tes-smoke "$@"; }
 
-./tes32.exe gui scripts/gui-beispiel.js >/dev/null 2>&1 &
+tes gui scripts/gui-beispiel.js >/dev/null 2>&1 &
 GUIPID=$!
 sleep 4
 
-if ! ./tes32.exe windows 2>/dev/null | grep -q "$TITLE"; then
+if ! tes windows 2>/dev/null | grep -q "$TITLE"; then
 	echo "FAIL: window did not appear"
 	kill "$GUIPID" 2>/dev/null || true
 	exit 1
 fi
 
-./tes32.exe events --filter "$TITLE" --sink "$SINK" 20 >"$LOG" 2>&1 &
+# --pick, because focus events are the only ones the whole desktop sends, and
+# there are none on a desktop nobody looks at.
+tes events --pick "$TITLE" --sink "$SINK" 10 >"$LOG" 2>&1 &
 EVPID=$!
 sleep 3
 
-# Closing the window produces structure and focus events.
-./tes32.exe close "$TITLE" >/dev/null 2>&1 || true
+# The check box produces a property event, closing the window structure events.
+tes toggle "Schreibgeschützt" --in "$TITLE" >/dev/null 2>&1 || true
+tes close "$TITLE" >/dev/null 2>&1 || true
 
 wait "$EVPID" 2>/dev/null || true
 wait "$GUIPID" 2>/dev/null || true
