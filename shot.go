@@ -14,7 +14,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
-	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -191,19 +190,7 @@ func captureWindow(handle uintptr) (image.Image, error) {
 		return nil, fmt.Errorf("PrintWindow failed")
 	}
 
-	img := image.NewRGBA(image.Rect(0, 0, width, height))
-	buf := unsafe.Slice((*byte)(bits), width*height*4)
-	for i := 0; i < width*height; i++ {
-		b := buf[i*4]
-		g := buf[i*4+1]
-		r8 := buf[i*4+2]
-		a := buf[i*4+3]
-		if a == 0 {
-			a = 255
-		}
-		img.Set(i%width, i/width, color.RGBA{R: r8, G: g, B: b, A: a})
-	}
-	return img, nil
+	return imageFromBGRA(unsafe.Slice((*byte)(bits), width*height*4), width, height), nil
 }
 
 // plausibleImage says whether the picture carries information: a blank or
@@ -228,18 +215,8 @@ func plausibleImage(img image.Image, step int) (bool, int) {
 // of the Windows user, named after the window and the time. Callers that want
 // the picture in WSL pass a UNC path with --out.
 func shotDefaultPath(title string) string {
-	slug := strings.Map(func(r rune) rune {
-		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
-			return r
-		}
-		return '-'
-	}, title)
-	slug = strings.Trim(slug, "-")
-	if slug == "" {
-		slug = "window"
-	}
 	return filepath.Join(os.TempDir(), "tes-shots",
-		fmt.Sprintf("%s-%s.png", slug, time.Now().Format("20060102-150405")))
+		fmt.Sprintf("%s-%s.png", shotSlug(title), time.Now().Format("20060102-150405")))
 }
 
 // takeShot is the one way to a picture: used by the command line and by the
@@ -272,22 +249,26 @@ func takeShot(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	if err != nil {
 		return shotResult{}, fmt.Errorf("create: %w", err)
 	}
-	defer f.Close()
-	if err := png.Encode(f, img); err != nil {
-		return shotResult{}, fmt.Errorf("encode: %w", err)
+	err = png.Encode(f, img)
+	// A full disk or a lost share often shows only when the file is closed.
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return shotResult{}, fmt.Errorf("write %s: %w", out, err)
 	}
 	res := shotResult{
 		Path: out, Width: img.Bounds().Dx(), Height: img.Bounds().Dy(),
 		Plausible: ok, Colors: colors, Method: "PrintWindow", BodyBox: bodyBox,
+	}
+	if !ok {
+		res.Note = "picture looks blank or single-coloured; PrintWindow often fails on hardware-rendered surfaces"
 	}
 	// A small note beside the picture keeps what the picture cannot tell: its
 	// size and where the document body sat. A later comparison needs both, and
 	// the window may be gone by then.
 	if data, err := json.MarshalIndent(res, "", " "); err == nil {
 		os.WriteFile(out+".json", append(data, '\n'), 0o644)
-	}
-	if !ok {
-		res.Note = "picture looks blank or single-coloured; PrintWindow often fails on hardware-rendered surfaces"
 	}
 	return res, nil
 }
@@ -374,12 +355,15 @@ func modeShot(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		enc.SetIndent("", "  ")
 		enc.SetEscapeHTML(false)
 		enc.Encode(res)
+		if !res.Plausible {
+			os.Exit(3)
+		}
 		return
 	}
 	fmt.Printf("picture: %s (%dx%d, %d colours, %s)\n", res.Path, res.Width, res.Height, res.Colors, res.Method)
 	if !res.Plausible {
 		fmt.Println("check: not plausible -", res.Note)
-		return
+		os.Exit(3)
 	}
 	fmt.Println("check: plausible - the picture carries content.")
 	if diffRef == "" {

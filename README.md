@@ -238,7 +238,8 @@ typed text, field contents or the mouse position.
 - `5` - not found.
 
 `shot --diff` has its own set: `0` equal, `1` differences found, `2` not
-comparable, `3` capture failed.
+comparable, `3` capture failed or picture blank. A plain `shot` also ends with
+`3` when the picture is blank.
 
 ## How it is built
 

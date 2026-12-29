@@ -4,6 +4,7 @@ package main
 // API, so that `go test` covers them on any host (see pure.go).
 
 import (
+	"image"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,4 +57,31 @@ func samePath(a, b string) bool {
 	aa, errA := filepath.Abs(a)
 	bb, errB := filepath.Abs(b)
 	return errA == nil && errB == nil && strings.EqualFold(aa, bb)
+}
+
+// imageFromBGRA copies the top-down 32 bit rows of a DIB section. The fourth
+// byte is not an opacity: GDI writes 0 there, themed drawing anything between.
+// A window picture is opaque, and taking the byte over changed the colours.
+func imageFromBGRA(buf []byte, width, height int) *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, width, height))
+	for i := 0; i+3 < len(buf) && i+3 < len(img.Pix); i += 4 {
+		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = buf[i+2], buf[i+1], buf[i], 255
+	}
+	return img
+}
+
+// shotSlug turns a window title into a file name. A browser puts the whole
+// page title there, and a name over 255 characters cannot be created.
+func shotSlug(title string) string {
+	slug := strings.Map(func(r rune) rune {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
+			return r
+		}
+		return '-'
+	}, title)
+	slug = strings.Trim(slug[:min(len(slug), 80)], "-")
+	if slug == "" {
+		return "window"
+	}
+	return slug
 }

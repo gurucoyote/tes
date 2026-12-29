@@ -406,7 +406,8 @@ schneidet auf ein eigenes Rechteck in Bildkoordinaten, --tile 16 die Kachelgrö�
 --threshold 8 die Schwelle der mittleren Farbabweichung (0 bis 255).
 
 Rückgabewerte: 0 gleich, 1 Unterschiede gefunden, 2 nicht vergleichbar (etwa
-verschiedene Bildgrößen nach dem Schnitt), 3 Aufnahme gescheitert.
+verschiedene Bildgrößen nach dem Schnitt), 3 Aufnahme gescheitert oder Bild leer (3 auch
+ohne --diff).
 Ohne Schnitt werden die ganzen Bilder verglichen. --json und --diff schließen
 sich aus, und --out darf nicht das Referenzbild sein.
 

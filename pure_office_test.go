@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -110,5 +111,27 @@ func TestSamePath(t *testing.T) {
 	}
 	if samePath(path, filepath.Join(dir, "new.png")) {
 		t.Error("two different files count as one")
+	}
+}
+
+func TestImageFromBGRAIsOpaque(t *testing.T) {
+	// Two pixels in GDI order, blue first; the fourth byte is no opacity.
+	img := imageFromBGRA([]byte{10, 20, 200, 0, 10, 20, 200, 100}, 2, 1)
+	want := color.RGBA{R: 200, G: 20, B: 10, A: 255}
+	for x := range 2 {
+		if got := img.RGBAAt(x, 0); got != want {
+			t.Errorf("pixel %d: %v, want %v", x, got, want)
+		}
+	}
+}
+
+func TestShotSlug(t *testing.T) {
+	for in, want := range map[string]string{"": "window", "Übung 1.docx - Word": "bung-1-docx---Word"} {
+		if got := shotSlug(in); got != want {
+			t.Errorf("shotSlug(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if n := len(shotSlug(strings.Repeat("Seite ", 100))); n > 80 {
+		t.Errorf("a long title gives a name of %d characters", n)
 	}
 }
