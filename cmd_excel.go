@@ -83,8 +83,7 @@ ValuePattern, so writing goes through "tes send-text".`,
 			if wordAppend != "" {
 				os.Exit(modeWordAppend(wordAppend).exitCode())
 			}
-			modeWord(wordJSON)
-			return nil
+			return modeWord(wordJSON)
 		},
 	}
 	f := cmd.Flags()

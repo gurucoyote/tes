@@ -8,7 +8,7 @@ package main
 
 import (
 	"fmt"
-	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"unsafe"
@@ -96,16 +96,29 @@ type fontFinding struct {
 	Unterstrichen string `json:"underline"`
 	Color         string `json:"color"`
 	Alignment     string `json:"alignment"`
+	// Mixed names the truth values that differ inside the selection; false
+	// alone would claim that nothing in it is bold.
+	Mixed []string `json:"mixed,omitempty"`
+}
+
+// wordUndefined is wdUndefined, Word's answer for a selection whose parts differ.
+const wordUndefined = "9999999"
+
+// orMixed translates a value unless Word says that the selection is mixed.
+func orMixed(value string, show func(string) string) string {
+	if value == wordUndefined {
+		return "mixed"
+	}
+	return show(value)
 }
 
 // modeWord reads the running Word application: document, paragraph at the
 // cursor and its font format. jsonOut true returns the same data as JSON.
-func modeWord(jsonOut bool) {
+func modeWord(jsonOut bool) error {
 	defer guardForeground()()
 	app, via, err := wordApplication()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "word not reachable:", err)
-		return
+		return fmt.Errorf("word not reachable: %w", err)
 	}
 	finding := wordFinding{Via: via}
 	if docs := sub(app, "Documents"); docs == nil || prop(docs, "Count") == "0" {
@@ -114,19 +127,19 @@ func modeWord(jsonOut bool) {
 		// violation in getIDsOfName on a Word at its start screen).
 		if jsonOut {
 			writeJSON(finding)
-			return
+			return nil
 		}
 		fmt.Println("no document open.")
-		return
+		return nil
 	}
 	doc := sub(app, "ActiveDocument")
 	if doc == nil {
 		if jsonOut {
 			writeJSON(finding)
-			return
+			return nil
 		}
 		fmt.Println("no document open.")
-		return
+		return nil
 	}
 	finding.Document = prop(doc, "Name")
 	finding.Path = prop(doc, "FullName")
@@ -135,13 +148,20 @@ func modeWord(jsonOut bool) {
 
 	if sel := sub(app, "Selection"); sel != nil {
 		if font := sub(sel, "Font"); font != nil {
+			bold, italic := yesNo(prop(font, "Bold")), yesNo(prop(font, "Italic"))
 			finding.FontColor = &fontFinding{
 				Name:          prop(font, "Name"),
-				Size:          prop(font, "Size"),
-				Bold:          yesNo(prop(font, "Bold")) == "yes",
-				Italic:        yesNo(prop(font, "Italic")) == "yes",
+				Size:          orMixed(prop(font, "Size"), func(s string) string { return s }),
+				Bold:          bold == "yes",
+				Italic:        italic == "yes",
 				Unterstrichen: underline(prop(font, "Underline")),
-				Color:         colorFromNumber(prop(font, "Color")),
+				Color:         orMixed(prop(font, "Color"), colorFromNumber),
+			}
+			if bold == "mixed" {
+				finding.FontColor.Mixed = append(finding.FontColor.Mixed, "bold")
+			}
+			if italic == "mixed" {
+				finding.FontColor.Mixed = append(finding.FontColor.Mixed, "italic")
 			}
 			if p := sub(sel, "ParagraphFormat"); p != nil {
 				finding.FontColor.Alignment = alignment(prop(p, "Alignment"))
@@ -151,7 +171,7 @@ func modeWord(jsonOut bool) {
 
 	if jsonOut {
 		writeJSON(finding)
-		return
+		return nil
 	}
 	fmt.Println("application reached via:", via)
 	fmt.Println()
@@ -160,25 +180,29 @@ func modeWord(jsonOut bool) {
 	fmt.Printf("modified: saved=%s\n", yesNo(prop(doc, "Saved")))
 	if finding.Paragraph == "" {
 		fmt.Println("paragraph at the cursor is empty.")
-		return
+		return nil
 	}
 	fmt.Printf("paragraph: %q\n", truncate(finding.Paragraph, 160))
 	sch := finding.FontColor
 	if sch == nil {
-		return
+		return nil
 	}
 	fmt.Println("font:")
 	fmt.Printf("  %-16s %s\n", "name:", sch.Name)
 	fmt.Printf("  %-16s %s pt\n", "size:", sch.Size)
-	fmt.Printf("  %-16s %s\n", "bold:", yesNoBool(sch.Bold))
-	fmt.Printf("  %-16s %s\n", "italic:", yesNoBool(sch.Italic))
+	fmt.Printf("  %-16s %s\n", "bold:", sch.truth("bold", sch.Bold))
+	fmt.Printf("  %-16s %s\n", "italic:", sch.truth("italic", sch.Italic))
 	fmt.Printf("  %-16s %s\n", "underline:", sch.Unterstrichen)
 	fmt.Printf("  %-16s %s\n", "color:", sch.Color)
 	fmt.Printf("  %-16s %s\n", "alignment:", sch.Alignment)
+	return nil
 }
 
-// yesNoBool is the reverse direction of yesNo for the text output.
-func yesNoBool(w bool) string {
+// truth writes a truth value for the text output.
+func (f *fontFinding) truth(name string, w bool) string {
+	if slices.Contains(f.Mixed, name) {
+		return "mixed"
+	}
 	if w {
 		return "yes"
 	}
@@ -192,6 +216,8 @@ func yesNo(value string) string {
 		return "yes"
 	case "0", "false", "":
 		return "no"
+	case wordUndefined:
+		return "mixed"
 	}
 	return value
 }
@@ -210,7 +236,7 @@ func underline(value string) string {
 	switch value {
 	case "0", "":
 		return "no"
-	case "9999999":
+	case wordUndefined:
 		return "mixed"
 	}
 	return "yes (" + value + ")"
@@ -227,6 +253,8 @@ func alignment(value string) string {
 		return "right"
 	case "3":
 		return "justified"
+	case wordUndefined:
+		return "mixed"
 	}
 	return value
 }
