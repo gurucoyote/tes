@@ -44,16 +44,26 @@ func (n snapNode) signature() string {
 	return n.kind + "|" + n.name + "|" + n.autoID + "|" + n.class + "|" + strconv.FormatBool(n.offscreen)
 }
 
-// snapshot reads the tree flat.
+// snapshot reads the tree flat. The second value is false when the provider
+// failed on the way: what is missing then is unknown, not gone.
 func snapshot(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	maxDepth int, b *budget) []snapNode {
+	maxDepth int, b *budget) ([]snapNode, bool) {
 	var out []snapNode
+	whole := true
 	var walk func(e *wa.IUIAutomationElement, depth int, path string) bool
 	walk = func(e *wa.IUIAutomationElement, depth int, path string) bool {
-		if depth > maxDepth || b.over() {
+		if b.over() {
+			whole = false
 			return false
 		}
+		// Too deep ends this branch only, not the whole snapshot.
+		if depth > maxDepth {
+			return true
+		}
 		child, err := walker.GetFirstChildElement(e)
+		if err != nil {
+			whole = false
+		}
 		if err != nil || child == nil {
 			return true
 		}
@@ -74,6 +84,9 @@ func snapshot(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 			}
 			next, err := walker.GetNextSiblingElement(child)
 			child.Release()
+			if err != nil {
+				whole = false
+			}
 			if err != nil || next == nil {
 				return true
 			}
@@ -81,7 +94,7 @@ func snapshot(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 		}
 	}
 	walk(target, 1, "")
-	return out
+	return out, whole
 }
 
 // diffSnapshots compares two states and prints only the differences.
@@ -146,14 +159,23 @@ func modeWatch(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	maxDepth, interval, rounds int) {
 	// A watch has no end of its own: it runs the rounds it was given, so the
 	// snapshot gets nil, the explicit "no limit" (Phase 8).
-	before := snapshot(target, walker, maxDepth, nil)
+	before, _ := snapshot(target, walker, maxDepth, nil)
+	hwnd := elementHWND(target)
 	fmt.Printf("baseline: %d nodes, then only changes every %ds\n\n", len(before), interval)
 	total := 0
 	for r := 1; r <= rounds; r++ {
 		time.Sleep(time.Duration(interval) * time.Second)
-		now := snapshot(target, walker, maxDepth, nil)
+		now, whole := snapshot(target, walker, maxDepth, nil)
 		stamp := time.Now().Format("15:04:05")
+		if windowVanished(hwnd, "", nil, nil) {
+			fmt.Printf("[%s] the window is gone\n", stamp)
+			fmt.Printf("%d rounds, %d changes in total\n", r, total)
+			return
+		}
 		n := diffSnapshots(before, now, stamp)
+		if n > 0 && !whole {
+			fmt.Println("  the tree could not be read completely, so what is gone here may still be there")
+		}
 		if n > 0 {
 			fmt.Println()
 		}

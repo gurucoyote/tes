@@ -38,6 +38,11 @@ func (s windowScope) titleMatches(w winRef) bool {
 // widening every remaining window buys nothing and made a press on a unique
 // name twice as slow (measured 14.11.2026: 1.8 s to 3.6 s).
 func (s windowScope) resolve(w winRef, walker *wa.IUIAutomationTreeWalker, deep bool) (scopeHit, bool) {
+	return s.resolveWithin(w, walker, deep, nil)
+}
+
+// resolveWithin is resolve for a caller whose time is limited.
+func (s windowScope) resolveWithin(w winRef, walker *wa.IUIAutomationTreeWalker, deep bool, b *budget) (scopeHit, bool) {
 	if s.pid >= 0 {
 		if w.node.pid != s.pid {
 			return scopeHit{}, false
@@ -53,7 +58,7 @@ func (s windowScope) resolve(w winRef, walker *wa.IUIAutomationTreeWalker, deep 
 	if !deep {
 		return scopeHit{}, false
 	}
-	if emb := embeddedDialog(w.elem, walker, 4); emb != nil {
+	if emb := embeddedDialog(w.elem, walker, 4, b); emb != nil {
 		nd, _ := cachedNode(emb)
 		if nd.name != "" && strings.Contains(strings.ToLower(nd.name), s.titlePart) {
 			return scopeHit{elem: emb, header: nd.name + " (" + w.header() + ")", borrowed: true}, true

@@ -56,7 +56,7 @@ func (b *budget) withSteps(n int) *budget {
 // tell "the budget stopped me before the next window" from "I saw every window
 // and there was nothing".
 func (b *budget) expired() bool {
-	if b == nil || b.limit <= 0 {
+	if b == nil {
 		return false
 	}
 	return time.Since(b.start) >= b.limit

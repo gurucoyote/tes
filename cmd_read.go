@@ -169,10 +169,16 @@ func runText(args []string) error {
 		fmt.Printf("window: %s\n\n", tn.line())
 	}
 	b := newBudget(seconds)
-	known, absent, unknown := dumpText(target, uiaWalker, depth, b)
+	known, absent, unknown, st := dumpText(target, uiaWalker, depth, b)
 	fmt.Printf("\ntextPattern: %d nodes with text (known), %d without the pattern (absent), %d query failed (unknown)\n", known, absent, unknown)
-	if b.over() {
+	if st.cut > 0 {
 		fmt.Printf("\n%s, tree incomplete\n", b.reason())
+	}
+	if st.deep {
+		fmt.Printf("\ndepth limit %d reached, tree incomplete\n", depth)
+	}
+	if st.unreadable > 0 {
+		fmt.Printf("\n%d elements could not be read, tree incomplete\n", st.unreadable)
 	}
 	fmt.Printf("\n%d nodes, max depth %d\n", known, depth)
 	return nil
@@ -209,13 +215,11 @@ func runRead(args []string) error {
 	return nil
 }
 
-// printTree walks the tree once, releasing every child it collected. The
-// nextSibling helper releases the element it is given, so collected children
-// must not be released twice.
+// printTree walks the tree once, releasing every child it collected.
 func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun {
 	run := treeRun{complete: true}
-	// cut records why and where the run ended early. Only the first cut
-	// counts: after it the walk stops, so every later one would be noise.
+	// cut records why and where the run ended early. Only the first depth cut
+	// counts, every later one would be noise.
 	cut := func(reason, at string) {
 		if run.complete {
 			run.complete = false
@@ -233,13 +237,11 @@ func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun
 	// NOT a stop: it ends its own branch only, so a shallow Ribbon or title
 	// bar no longer hides the document body behind it (tes-69d, review A1).
 	stopped := false
-	releaseFrom := func(children []*wa.IUIAutomationElement, from int) {
-		if from < 0 {
-			from = 0
-		}
-		for _, ch := range children[from:] {
-			ch.Release()
-		}
+	stop := func(reason, at string) {
+		stopped = true
+		// It hides more than any depth cut before it, so it is the reason.
+		run.complete = true
+		cut(reason, at)
 	}
 	var walk func(e *wa.IUIAutomationElement, depth int, rawDepth int, via string, web bool)
 	walk = func(e *wa.IUIAutomationElement, depth, rawDepth int, via string, web bool) {
@@ -249,42 +251,46 @@ func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun
 		if depth > maxDepth || rawDepth > rawCap {
 			// The depth limit is a cut like any other. It used to end the
 			// branch silently, so a tree that stopped at -d 3 looked complete
-			// (Phase 4, tes-qq5).
+			// (Phase 4, tes-qq5). A branch that ends right here is not cut.
+			if !run.complete || !hasChild(uiaWalker, e) {
+				return
+			}
 			cut(fmt.Sprintf("depth limit %d reached", maxDepth), via)
 			return
 		}
 		children := []*wa.IUIAutomationElement{}
-		for ch, err := uiaWalker.GetFirstChildElement(e); err == nil && ch != nil; {
+		ch, err := uiaWalker.GetFirstChildElement(e)
+		for err == nil && ch != nil {
 			children = append(children, ch)
-			if len(children) > 5000 {
+			// One more than the limit, so that reaching it is noticed below.
+			// The loop makes one call per child, so it watches the time too.
+			if len(children) > 5000 || b.over() {
 				break
 			}
-			next, nerr := uiaWalker.GetNextSiblingElement(ch)
-			if nerr != nil {
-				break
-			}
-			ch = next
+			ch, err = uiaWalker.GetNextSiblingElement(ch)
+		}
+		if err != nil {
+			run.unreadable++
 		}
 		if len(children) == 0 {
 			return
 		}
+		defer func() {
+			for _, ch := range children {
+				ch.Release()
+			}
+		}()
 		if readingOrder {
 			children = inReadingOrder(children)
 		}
 		for sib := 0; sib < len(children); sib++ {
 			child := children[sib]
 			if b.over() {
-				cut(b.reason(), via)
-				stopped = true
-				child.Release()
-				releaseFrom(children, sib+1)
+				stop(b.reason(), via)
 				return
 			}
-			if sib > 5000 {
-				cut("sibling limit 5000 reached", via)
-				stopped = true
-				child.Release()
-				releaseFrom(children, sib+1)
+			if sib >= 5000 {
+				stop("sibling limit 5000 reached", via)
 				return
 			}
 			if nd, err := cachedNode(child); err == nil {
@@ -314,9 +320,6 @@ func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun
 				run.unreadable++
 				fmt.Printf("%s<unreadable: %v> [%s]\n", strings.Repeat("  ", depth), err, classifyReadError(err).explain())
 			}
-		}
-		for _, ch := range children {
-			ch.Release()
 		}
 	}
 	walk(target, 1, 1, "", web)

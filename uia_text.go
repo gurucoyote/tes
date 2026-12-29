@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"syscall"
+	"unicode/utf8"
 	"unsafe"
 
 	"github.com/go-ole/go-ole"
@@ -126,49 +127,29 @@ func textOfElement(e *wa.IUIAutomationElement) (string, textPatternState, int32)
 }
 
 // dumpText walks the tree and prints the text for every node with a
-// TextPattern. Aborted at the budget, with an honest marker.
-func dumpText(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, maxDepth int, b *budget) (known, absent, unknown int) {
-	var walk func(e *wa.IUIAutomationElement, depth int) bool
-	walk = func(e *wa.IUIAutomationElement, depth int) bool {
-		if depth > maxDepth || b.over() {
-			return false
-		}
-		child, err := walker.GetFirstChildElement(e)
-		if err != nil || child == nil {
-			return true
-		}
-		for {
-			nd, _ := cachedNode(child)
-			txt, state, code := textOfElement(child)
-			switch state {
-			case textKnown:
-				known++
-				fmt.Printf("%s%s\n", indent(depth), nd.line())
-				fmt.Printf("%sTextPattern: %d characters, HRESULT 0x%08x\n", indent(depth+1), len(txt), uint32(code))
-				for _, line := range splitLines(txt, 60) {
-					fmt.Printf("%s| %s\n", indent(depth+1), line)
-				}
-			case textAbsent:
-				absent++
-				if enc := encodingNote(child); enc != "" {
-					fmt.Printf("%s%s  [no TextPattern, HRESULT 0x%08x]%s\n", indent(depth), nd.line(), uint32(code), enc)
-				}
-			case textUnknown:
-				unknown++
-				fmt.Printf("%s%s  [TextPattern query FAILED, HRESULT 0x%08x - Unknown, not Absent]\n", indent(depth), nd.line(), uint32(code))
+// TextPattern. What the walk could not reach is in the returned stats.
+func dumpText(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker, maxDepth int, b *budget) (known, absent, unknown int, st walkStats) {
+	st = walkTree(target, walker, maxDepth, b, func(child *wa.IUIAutomationElement, nd node, depth int, _ string) bool {
+		depth-- // the walk counts the window itself, the printout does not
+		txt, state, code := textOfElement(child)
+		switch state {
+		case textKnown:
+			known++
+			fmt.Printf("%s%s\n", indent(depth), nd.line())
+			fmt.Printf("%sTextPattern: %d characters, HRESULT 0x%08x\n", indent(depth+1), utf8.RuneCountInString(txt), uint32(code))
+			for _, line := range splitLines(txt, 60) {
+				fmt.Printf("%s| %s\n", indent(depth+1), line)
 			}
-			if !walk(child, depth+1) {
-				child.Release()
-				return false
+		case textAbsent:
+			absent++
+			if enc := encodingNote(child); enc != "" {
+				fmt.Printf("%s%s  [no TextPattern, HRESULT 0x%08x]%s\n", indent(depth), nd.line(), uint32(code), enc)
 			}
-			next, err := walker.GetNextSiblingElement(child)
-			child.Release()
-			if err != nil || next == nil {
-				return true
-			}
-			child = next
+		case textUnknown:
+			unknown++
+			fmt.Printf("%s%s  [TextPattern query FAILED, HRESULT 0x%08x - Unknown, not Absent]\n", indent(depth), nd.line(), uint32(code))
 		}
-	}
-	walk(target, 1)
-	return known, absent, unknown
+		return true
+	})
+	return known, absent, unknown, st
 }

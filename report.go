@@ -144,9 +144,9 @@ func byReadingOrder(p []item) {
 	copy(p, sorted)
 }
 
-// describeDialog reads a dialog.
+// describeDialog reads a dialog until the budget is over.
 func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	maxDepth int, eingebettet bool) *dialog {
+	maxDepth int, eingebettet bool, b *budget) *dialog {
 	nd, _ := cachedNode(e)
 	d := &dialog{
 		Title:     strings.TrimSpace(nd.name),
@@ -158,64 +158,43 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		defaultID: dialogDefaultID(e),
 	}
 	var list []item
-	var walk func(x *wa.IUIAutomationElement, depth int) bool
-	walk = func(x *wa.IUIAutomationElement, depth int) bool {
-		// A branch that is too deep must not end the whole level, or the report
-		// loses everything that stands behind it (fixed 10.11.2026).
-		if depth > maxDepth {
-			return true
-		}
-		child, err := walker.GetFirstChildElement(x)
-		if err != nil || child == nil {
-			return true
-		}
-		for {
-			cnd, _ := cachedNode(child)
-			r, _ := child.Get_CurrentBoundingRectangle()
-			switch cnd.kind {
-			case "Text":
-				t := strings.TrimSpace(cnd.name)
-				if t != "" && len(list) < 60 {
-					list = append(list, item{kind: "text", text: t, top: int32(r.Top), left: int32(r.Left), right: int32(r.Right)})
-				}
-			case "Button":
-				list = append(list, item{
-					kind: "button",
-					k: func() button {
-						def, by := isDefaultByName(cnd.name)
-						st, _ := legacyState(child)
-						return button{
-							Name:      strings.TrimSpace(cnd.name),
-							AutoID:    strings.TrimSpace(cnd.autoID),
-							Kind:      cnd.class,
-							Default:   def,
-							DefaultBy: by,
-							State:     st,
-							Pattern:   patternName(child),
-						}
-					}(),
-					top: int32(r.Top), left: int32(r.Left), right: int32(r.Right),
-				})
-			case "Edit":
-				f := strings.TrimSpace(cnd.name)
-				if f == "" {
-					f = "(field without a name)"
-				}
-				list = append(list, item{kind: "field", text: f, top: int32(r.Top), left: int32(r.Left), right: int32(r.Right)})
-			}
-			if !walk(child, depth+1) {
-				child.Release()
-				return false
-			}
-			next, err := walker.GetNextSiblingElement(child)
-			child.Release()
-			if err != nil || next == nil {
+	more := 0
+	walkTree(e, walker, maxDepth, b, func(child *wa.IUIAutomationElement, cnd node, _ int, _ string) bool {
+		var it item
+		switch cnd.kind {
+		case "Text":
+			t := strings.TrimSpace(cnd.name)
+			if t == "" {
 				return true
 			}
-			child = next
+			if len(list) >= 60 {
+				more++
+				return true
+			}
+			it.kind, it.text = "text", t
+		case "Button":
+			st, _ := legacyState(child)
+			it.kind = "button"
+			it.k = button{
+				Name:    strings.TrimSpace(cnd.name),
+				AutoID:  strings.TrimSpace(cnd.autoID),
+				Kind:    cnd.class,
+				State:   st,
+				Pattern: patternName(child),
+			}
+		case "Edit":
+			it.kind, it.text = "field", strings.TrimSpace(cnd.name)
+			if it.text == "" {
+				it.text = "(field without a name)"
+			}
+		default:
+			return true
 		}
-	}
-	walk(e, 1)
+		r, _ := child.Get_CurrentBoundingRectangle()
+		it.top, it.left, it.right = int32(r.Top), int32(r.Left), int32(r.Right)
+		list = append(list, it)
+		return true
+	})
 	byReadingOrder(list)
 	list = nameDialogFields(list)
 	list = dedupeDialogList(list)
@@ -232,6 +211,9 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		case "field":
 			d.Fields = append(d.Fields, p.text)
 		}
+	}
+	if more > 0 {
+		d.Texts = append(d.Texts, fmt.Sprintf("... %d more texts", more))
 	}
 	// One answer per dialog: when any button carries the state bit, the name
 	// guessing is dropped entirely - otherwise "Ja" and the real default both
@@ -408,7 +390,7 @@ func collectDialogsOwned(root *wa.IUIAutomationElement, walker *wa.IUIAutomation
 	maxDepth int, b *budget, pid int32) ([]*dialog, bool) {
 	var out []*dialog
 	complete := true
-	scanWindows(root, walker, func(w winRef) bool {
+	listed := scanWindows(root, walker, func(w winRef) bool {
 		if b.over() {
 			complete = false
 			return false
@@ -417,16 +399,17 @@ func collectDialogsOwned(root *wa.IUIAutomationElement, walker *wa.IUIAutomation
 			return true
 		}
 		if w.candidat && (w.kind == "Dialog" || w.node.class == "#32770") {
-			out = append(out, describeDialog(w.elem, walker, maxDepth, false))
+			out = append(out, describeDialog(w.elem, walker, maxDepth, false, b))
 			return true
 		}
-		if e := embeddedDialog(w.elem, walker, 4); e != nil {
-			out = append(out, describeDialog(e, walker, maxDepth, true))
+		if e := embeddedDialog(w.elem, walker, 4, b); e != nil {
+			out = append(out, describeDialog(e, walker, maxDepth, true, b))
 			e.Release()
 		}
 		return true
 	})
-	return out, complete
+	// The budget may also have ended the walk inside the last window.
+	return out, complete && listed && !b.over()
 }
 
 // reportOutput is the JSON form of a report. It used to be a bare list of
@@ -459,7 +442,10 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 	list, complete := collectDialogs(root, walker, maxDepth, b)
 	reason := ""
 	if !complete {
-		reason = fmt.Sprintf("time limit %ds reached", seconds)
+		reason = "the window list broke off"
+		if b.over() {
+			reason = fmt.Sprintf("time limit %ds reached", seconds)
+		}
 	}
 	if jsonOut {
 		enc := json.NewEncoder(os.Stdout)

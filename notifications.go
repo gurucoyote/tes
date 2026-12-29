@@ -110,14 +110,16 @@ type winRef struct {
 }
 
 // scanWindows goes through the top-level windows. The callback gets a valid
-// pointer; whoever wants to keep it calls AddRef itself.
+// pointer; whoever wants to keep it calls AddRef itself. The result is false
+// when the list broke off before the last window: then nobody may conclude that
+// a window is not there.
 func scanWindows(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	fn func(w winRef) bool) {
+	fn func(w winRef) bool) bool {
 	i := 0
 	e, err := walker.GetFirstChildElement(root)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "first child:", err)
-		return
+		return false
 	}
 	for ; e != nil; i++ {
 		nd, _ := cachedNode(e)
@@ -133,15 +135,17 @@ func scanWindows(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		more := fn(w)
 		if !more {
 			e.Release()
-			return
+			return true
 		}
 		next, err := walker.GetNextSiblingElement(e)
 		e.Release()
-		if err != nil || next == nil {
-			return
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "window list incomplete after window %d: %v\n", i+1, err)
+			return false
 		}
 		e = next
 	}
+	return true
 }
 
 func (w winRef) header() string {
@@ -181,45 +185,25 @@ func findWindowByIndex(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 // dumpCompact prints the tree of a window compactly: one node per line with
 // kind and name, and where a TextPattern yields something, its first lines.
 func dumpCompact(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	maxDepth int, b *budget, indent string) {
-	var walk func(x *wa.IUIAutomationElement, depth int) bool
-	walk = func(x *wa.IUIAutomationElement, depth int) bool {
-		if depth > maxDepth || b.over() {
-			return false
+	maxDepth int, b *budget, indent string) walkStats {
+	return walkTree(e, walker, maxDepth, b, func(child *wa.IUIAutomationElement, nd node, depth int, _ string) bool {
+		pad := indent + strings.Repeat("  ", depth-1)
+		line := nd.kind
+		if nd.name != "" {
+			line += " " + strings.TrimSpace(nd.name)
 		}
-		child, err := walker.GetFirstChildElement(x)
-		if err != nil || child == nil {
-			return true
-		}
-		for {
-			nd, _ := cachedNode(child)
-			line := nd.kind
-			if nd.name != "" {
-				line += " " + strings.TrimSpace(nd.name)
-			}
-			fmt.Printf("%s%s%s\n", indent, strings.Repeat("  ", depth), line)
-			if txt, state, _ := textOfElement(child); state == textKnown && strings.TrimSpace(txt) != "" {
-				for _, l := range splitLines(txt, 8) {
-					l = strings.TrimRight(l, " \t")
-					if l == "" {
-						continue
-					}
-					fmt.Printf("%s%s    %s\n", indent, strings.Repeat("  ", depth+1), l)
+		fmt.Printf("%s%s\n", pad, line)
+		if txt, state, _ := textOfElement(child); state == textKnown && strings.TrimSpace(txt) != "" {
+			for _, l := range splitLines(txt, 8) {
+				l = strings.TrimRight(l, " \t")
+				if l == "" {
+					continue
 				}
+				fmt.Printf("%s      %s\n", pad, l)
 			}
-			if !walk(child, depth+1) {
-				child.Release()
-				return false
-			}
-			next, err := walker.GetNextSiblingElement(child)
-			child.Release()
-			if err != nil || next == nil {
-				return true
-			}
-			child = next
 		}
-	}
-	walk(e, 1)
+		return true
+	})
 }
 
 // xamlDialogHost reports whether a class hosts a WinUI/XAML content dialog.
@@ -241,51 +225,29 @@ func xamlDialogHost(class string) bool {
 // and a text long enough to be a sentence. Menus hold menu items with short
 // labels and stay out.
 func looksLikeContentDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	maxDepth int) bool {
+	maxDepth int, b *budget) bool {
 	buttons, texts := 0, 0
-	var walk func(x *wa.IUIAutomationElement, depth int) bool
-	walk = func(x *wa.IUIAutomationElement, depth int) bool {
-		// Too deep ends this branch only; enough found ends the search.
-		if depth > maxDepth || (buttons >= 2 && texts >= 1) {
-			return false
-		}
-		child, err := walker.GetFirstChildElement(x)
-		if err != nil || child == nil {
-			return true
-		}
-		for {
-			cnd, _ := cachedNode(child)
-			switch cnd.kind {
-			case "Button":
-				if strings.TrimSpace(cnd.name) != "" {
-					buttons++
-				}
-			case "Text":
-				if len(strings.TrimSpace(cnd.name)) >= 8 {
-					texts++
-				}
+	walkTree(e, walker, maxDepth, b, func(_ *wa.IUIAutomationElement, nd node, _ int, _ string) bool {
+		switch nd.kind {
+		case "Button":
+			if strings.TrimSpace(nd.name) != "" {
+				buttons++
 			}
-			if !walk(child, depth+1) {
-				child.Release()
-				return false
+		case "Text":
+			if len(strings.TrimSpace(nd.name)) >= 8 {
+				texts++
 			}
-			next, err := walker.GetNextSiblingElement(child)
-			child.Release()
-			if err != nil || next == nil {
-				return true
-			}
-			child = next
 		}
-	}
-	walk(e, 1)
+		return buttons < 2 || texts < 1
+	})
 	return buttons >= 2 && texts >= 1
 }
 
 // embeddedDialog searches for an embedded dialog window inside a window.
 func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	maxDepth int) *wa.IUIAutomationElement {
+	maxDepth int, b *budget) *wa.IUIAutomationElement {
 	var matches *wa.IUIAutomationElement
-	walkTree(e, walker, maxDepth, nil, func(child *wa.IUIAutomationElement, nd node, depth int, via string) bool {
+	walkTree(e, walker, maxDepth, b, func(child *wa.IUIAutomationElement, nd node, depth int, via string) bool {
 		// Word and Excel draw their classic dialogs (Seite einrichten,
 		// Schriftart, Zellen formatieren) as child windows of class
 		// bosa_sdm_*, not as top-level dialogs and not as NUIDialog. Without
@@ -304,7 +266,7 @@ func embeddedDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		}
 		// WinUI content dialogs: the container class alone is not enough
 		// (tooltips and flyouts use Popup too), so the content decides.
-		if xamlDialogHost(nd.class) && looksLikeContentDialog(child, walker, 4) {
+		if xamlDialogHost(nd.class) && looksLikeContentDialog(child, walker, 4, b) {
 			child.AddRef()
 			matches = child
 			return false
@@ -320,6 +282,7 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 	maxDepth int, seconds int) {
 	b := newBudget(seconds)
 	found := 0
+	deep := false
 	scanWindows(root, walker, func(w winRef) bool {
 		if !w.candidat && w.node.name == "" && w.kind == "" {
 			// Windows without a title and without a classification usually are
@@ -334,7 +297,7 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 		// One budget for the whole listing: the same value answers "may I
 		// open the next window" and "may I descend into this one"
 		// (Phase 8, tes-ebg).
-		dumpCompact(w.elem, walker, maxDepth, b, "    ")
+		deep = dumpCompact(w.elem, walker, maxDepth, b, "    ").deep || deep
 		fmt.Println()
 		return true
 	})
@@ -345,14 +308,14 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 		if b.over() {
 			return false
 		}
-		e := embeddedDialog(w.elem, walker, 4)
+		e := embeddedDialog(w.elem, walker, 4, b)
 		if e == nil {
 			return true
 		}
 		found++
 		nd, _ := cachedNode(e)
 		fmt.Printf("[%d] embedded dialog  %s  {%s}\n", w.index, nd.name, nd.class)
-		dumpCompact(e, walker, maxDepth, b, "    ")
+		deep = dumpCompact(e, walker, maxDepth, b, "    ").deep || deep
 		fmt.Println()
 		e.Release()
 		return true
@@ -365,11 +328,23 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 	if b.over() {
 		fmt.Printf("%s, list incomplete.\n", b.reason())
 	}
+	if deep {
+		fmt.Printf("depth limit %d reached, deeper elements are not shown.\n", maxDepth)
+	}
 }
 
-// modeFind searches all windows for elements whose name contains the text.
+// modeFind is the command: nothing found is exit 5, like everywhere else.
 func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name string, maxDepth int, seconds int, pick int, onlyIn string) {
+	if findElements(root, walker, name, maxDepth, seconds, pick, onlyIn) == 0 {
+		os.Exit(exitNotFound)
+	}
+}
+
+// findElements searches all windows for elements whose name contains the text
+// and returns how many it printed.
+func findElements(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	name string, maxDepth int, seconds int, pick int, onlyIn string) int {
 	n := parseNeedle(name)
 	scope := parseWindowScope(onlyIn)
 	// The budget carries both limits of a search: the time, and the step
@@ -379,7 +354,7 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	matches := 0
 	var st walkStats
 	budgetEnded := false
-	scanWindows(root, walker, func(w winRef) bool {
+	listed := scanWindows(root, walker, func(w winRef) bool {
 		// The walker ticks on every match, so the next window must not be
 		// opened once the budget is over.
 		if b.over() {
@@ -391,7 +366,7 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		if pick > 0 && w.index != pick {
 			return true
 		}
-		hit, ok := scope.resolve(w, walker, true)
+		hit, ok := scope.resolveWithin(w, walker, true, b)
 		if !ok {
 			return true
 		}
@@ -405,22 +380,38 @@ func modeFind(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		})
 		st.nodes += run.nodes
 		st.cut += run.cut
+		st.unreadable += run.unreadable
+		st.deep = st.deep || run.deep
 		if hit.borrowed {
 			hit.elem.Release()
 		}
 		return true
 	})
-	if matches == 0 {
-		// A walk that ran out of budget saw only part of the tree, so "not
-		// found" would be a claim it cannot support (tes-aik).
-		if st.cut > 0 || budgetEnded {
-			fmt.Printf("no element %q found so far, but the walk was incomplete: %d nodes seen, then the budget ended it. Raise --seconds or --depth and look again.\n", name, st.nodes)
-		} else if onlyIn != "" {
-			fmt.Printf("no element %q in windows containing %q.\n", name, onlyIn)
-		} else {
-			fmt.Printf("no element %q found.\n", name)
-		}
-	} else {
-		fmt.Printf("\n%d matches.\n", matches)
+	// A walk that did not see everything cannot say "not found" and cannot say
+	// "these are all" (tes-aik).
+	var why []string
+	if st.cut > 0 || budgetEnded {
+		why = append(why, b.reason())
 	}
+	if st.deep {
+		why = append(why, fmt.Sprintf("depth limit %d reached", maxDepth))
+	}
+	if st.unreadable > 0 || !listed {
+		why = append(why, "some elements could not be read")
+	}
+	limits := strings.Join(why, ", ")
+	switch {
+	case matches == 0 && limits != "":
+		fmt.Printf("no element %q found so far, but the walk was incomplete: %d nodes seen, %s. Raise --seconds or --depth and look again.\n", name, st.nodes, limits)
+	case matches == 0 && onlyIn != "":
+		fmt.Printf("no element %q in windows containing %q.\n", name, onlyIn)
+	case matches == 0:
+		fmt.Printf("no element %q found.\n", name)
+	default:
+		fmt.Printf("\n%d matches.\n", matches)
+		if limits != "" {
+			fmt.Printf("there may be more: %s.\n", limits)
+		}
+	}
+	return matches
 }

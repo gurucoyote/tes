@@ -19,10 +19,27 @@ type walkVisitor func(child *wa.IUIAutomationElement, nd node, depth int, via st
 type walkStats struct {
 	nodes int
 	cut   int
-	// unreadable counts elements whose cache could not be read at all. A tree
-	// with unreadable elements is not complete, and the reader should know
+	// deep says that a branch went on below the depth limit.
+	deep bool
+	// unreadable counts elements whose cache could not be read at all, and
+	// places where the provider failed to name the next element. A tree with
+	// unreadable elements is not complete, and the reader should know
 	// (Phase 6, tes-p3x).
 	unreadable int
+}
+
+// whole reports whether the walk saw everything there was.
+func (st walkStats) whole() bool { return st.cut == 0 && !st.deep && st.unreadable == 0 }
+
+// hasChild asks whether anything stands below an element, which tells a branch
+// that was cut from one that ends right at the depth limit.
+func hasChild(walker *wa.IUIAutomationTreeWalker, e *wa.IUIAutomationElement) bool {
+	child, err := walker.GetFirstChildElement(e)
+	if err != nil || child == nil {
+		return false
+	}
+	child.Release()
+	return true
 }
 
 // treeRun is the whole result of one printed tree run: how much was seen and,
@@ -79,6 +96,7 @@ func walkTree(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	var walk func(x *wa.IUIAutomationElement, depth int, rawDepth int, via string, web bool) bool
 	walk = func(x *wa.IUIAutomationElement, depth, rawDepth int, via string, web bool) bool {
 		if depth > maxDepth || rawDepth > rawCap {
+			st.deep = st.deep || hasChild(walker, x)
 			return true
 		}
 		if b.over() {
@@ -86,6 +104,9 @@ func walkTree(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 			return false
 		}
 		child, err := walker.GetFirstChildElement(x)
+		if err != nil {
+			st.unreadable++
+		}
 		if err != nil || child == nil {
 			return true
 		}
@@ -98,6 +119,9 @@ func walkTree(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 				if classifyReadError(nerr) == outcomeGone {
 					next, gerr := walker.GetNextSiblingElement(child)
 					child.Release()
+					if gerr != nil {
+						st.unreadable++
+					}
 					if gerr != nil || next == nil {
 						return true
 					}
@@ -125,6 +149,9 @@ func walkTree(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 			}
 			next, err := walker.GetNextSiblingElement(child)
 			child.Release()
+			if err != nil {
+				st.unreadable++
+			}
 			if err != nil || next == nil {
 				return true
 			}
