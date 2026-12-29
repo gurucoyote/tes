@@ -56,15 +56,6 @@ func cachedNode(e *wa.IUIAutomationElement) (node, error) {
 	}, nil
 }
 
-func nextSibling(walker *wa.IUIAutomationTreeWalker, e *wa.IUIAutomationElement) *wa.IUIAutomationElement {
-	next, err := walker.GetNextSiblingElement(e)
-	e.Release()
-	if err != nil {
-		return nil
-	}
-	return next
-}
-
 // listWindows shows all top-level windows with kind, PID and process name.
 // A ">" marks the window with the keyboard focus, "*" the candidates for
 // --notifications.

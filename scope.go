@@ -24,7 +24,7 @@ func (s windowScope) titleMatches(w winRef) bool {
 	if s.pid >= 0 || s.titlePart == "" {
 		return true
 	}
-	return strings.Contains(strings.ToLower(w.header()), s.titlePart)
+	return s.names(w.node, w.process)
 }
 
 // resolve answers whether this window is in scope, and which element inside it

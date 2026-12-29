@@ -108,3 +108,25 @@ func TestExitCodeFor(t *testing.T) {
 		}
 	}
 }
+
+// A scope that names nothing must not turn into "everywhere": an action behind
+// it counts as bound to a window.
+func TestWindowScopeNames(t *testing.T) {
+	for _, in := range []string{"pid:-1", "pid:0", "pid:4294967295", "pid:99999999999"} {
+		if s := parseWindowScope(in); s.pid != -1 || s.titlePart == "" {
+			t.Errorf("parseWindowScope(%q) = %+v, puts every window in scope", in, s)
+		}
+	}
+	w := node{name: "a.txt - Editor", class: "Notepad", pid: 1234}
+	for in, want := range map[string]bool{
+		"a.txt": true, "EDITOR": true, "notepad": true, "np.exe": true,
+		"window": false, "pid=": false, "[3]": false, "1234": false, "b.txt": false,
+	} {
+		if got := parseWindowScope(in).names(w, "np.exe"); got != want {
+			t.Errorf("--in %q names %+v: %v, want %v", in, w, got, want)
+		}
+	}
+	if parseNeedle("id:").exact(node{name: "OK"}) {
+		t.Error(`"id:" hit an element without an AutomationId`)
+	}
+}

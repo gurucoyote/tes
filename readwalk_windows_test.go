@@ -197,3 +197,28 @@ func TestReadErrorKeepsItsOutcome(t *testing.T) {
 		})
 	}
 }
+
+// The refusal offers the numbers --pick takes, not a count of its own.
+func TestAmbiguousWindowNamesPickNumbers(t *testing.T) {
+	desk := el("Pane", "desktop", el("Pane", "Taskbar"), el("Window", "a.txt - Editor"), el("Window", "b.txt - Editor"))
+	onFakeTree(t, desk, func(*wa.IUIAutomationTreeWalker) {
+		_, err := resolveWindow("editor", 0)
+		if exitCodeFor(err, true) != 3 {
+			t.Fatalf("err = %v, want exit 3", err)
+		}
+		wantAll(t, err.Error(), "[2] Window  a.txt", "[3] Window  b.txt")
+		wantNone(t, err.Error(), "Taskbar")
+
+		if _, err = resolveWindow("nowhere", 0); exitCodeFor(err, true) != exitNotFound {
+			t.Errorf("err = %v, want exit 5", err)
+		}
+		e, err := resolveWindow("editor", 3)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if nd, _ := cachedNode(e); nd.name != "b.txt - Editor" {
+			t.Errorf("--pick 3 is %q", nd.name)
+		}
+		e.Release()
+	})
+}

@@ -5,7 +5,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	wa "github.com/hnakamur/w32uiautomation"
@@ -66,15 +65,6 @@ func errNeedTarget() error {
 	return &exitError{errors.New("name a window or give --pick"), 2}
 }
 
-// nodePID reads the process id of an element without keeping a reference.
-func nodePID(e *wa.IUIAutomationElement) int32 {
-	nd, err := cachedNode(e)
-	if err != nil {
-		return 0
-	}
-	return nd.pid
-}
-
 // resolveWindow finds exactly one window: by number from the list, or by a
 // part of its title or class name. Numbers are short lived - the list order
 // changes with every focus change - so a title is the safer handle.
@@ -93,16 +83,14 @@ func resolveWindow(title string, index int) (*wa.IUIAutomationElement, error) {
 	needle := strings.ToLower(title)
 	var hits []*wa.IUIAutomationElement
 	var lines []string
-	for e, err := uiaWalker.GetFirstChildElement(uiaRoot); err == nil && e != nil; {
-		name, _ := e.Get_CurrentName()
-		class, _ := e.Get_CurrentCurrentClassName()
-		if strings.Contains(strings.ToLower(name), needle) || strings.Contains(strings.ToLower(class), needle) {
-			e.AddRef()
-			hits = append(hits, e)
-			lines = append(lines, fmt.Sprintf("%q  {%s}  %s", name, class, processName(nodePID(e))))
+	scanWindows(uiaRoot, uiaWalker, func(w winRef) bool {
+		if strings.Contains(strings.ToLower(w.node.name), needle) || strings.Contains(strings.ToLower(w.node.class), needle) {
+			w.elem.AddRef()
+			hits = append(hits, w.elem)
+			lines = append(lines, w.header())
 		}
-		e = nextSibling(uiaWalker, e)
-	}
+		return true
+	})
 	switch len(hits) {
 	case 0:
 		return nil, &exitError{fmt.Errorf("no window %q found", title), exitNotFound}
@@ -112,11 +100,6 @@ func resolveWindow(title string, index int) (*wa.IUIAutomationElement, error) {
 	for _, h := range hits {
 		h.Release()
 	}
-	fmt.Printf("refused: %q matches %d windows, that is not one target (tes-edx)\n", title, len(hits))
-	for i, line := range lines {
-		fmt.Printf("  %d  %s\n", i+1, line)
-	}
-	fmt.Println("use tes --pick N, or name a longer part of the title")
-	os.Exit(3)
-	return nil, nil
+	return nil, &exitError{fmt.Errorf("refused: %q matches %d windows, that is not one target\n  %s\nuse --pick with the number in brackets, or name a longer part of the title",
+		title, len(hits), strings.Join(lines, "\n  ")), 3}
 }

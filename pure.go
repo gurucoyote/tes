@@ -81,6 +81,11 @@ func parseNeedle(s string) needle {
 
 // exact is the action rule: the name equals the needle, the whole name.
 func (n needle) exact(nd node) bool {
+	if n.text == "" {
+		// "id:" with an empty variable behind it would name every element
+		// that has no AutomationId.
+		return false
+	}
 	if n.byID {
 		return strings.ToLower(strings.TrimSpace(nd.autoID)) == n.text
 	}
@@ -110,12 +115,26 @@ type windowScope struct {
 func parseWindowScope(onlyIn string) windowScope {
 	s := windowScope{titlePart: strings.ToLower(strings.TrimSpace(onlyIn)), pid: -1}
 	if after, ok := strings.CutPrefix(s.titlePart, "pid:"); ok {
-		if n, err := strconv.Atoi(strings.TrimSpace(after)); err == nil {
+		// Only a real process number: -1 is the mark for "no pid given", and
+		// would put every window in scope.
+		if n, err := strconv.ParseInt(strings.TrimSpace(after), 10, 32); err == nil && n > 0 {
 			s.pid = int32(n)
 			s.titlePart = ""
 		}
 	}
 	return s
+}
+
+// names reports whether the title part names a window: by its title, its class
+// or its process. The line tes prints for a window is not searched: it also
+// carries the list number and "pid=", so "1" or "pid" would name them all.
+func (s windowScope) names(w node, process string) bool {
+	for _, field := range []string{w.name, w.class, process} {
+		if strings.Contains(strings.ToLower(field), s.titlePart) {
+			return true
+		}
+	}
+	return false
 }
 
 // The verdict answers two questions separately. tes used to answer both with
