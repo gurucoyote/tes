@@ -3,9 +3,8 @@
 # from PowerShell would steal the foreground itself, and tes would then refuse
 # - correctly - to type.
 $ErrorActionPreference = "Stop"
-$ready = "/mnt/c/Users/Public/tes-front.ready"
-if (Test-Path $ready) { Remove-Item $ready }
 $winReady = "C:\Users\Public\tes-front.ready"
+if (Test-Path $winReady) { Remove-Item $winReady }
 
 Add-Type @"
 using System;
