@@ -33,34 +33,6 @@ import (
 	. "github.com/lxn/walk/declarative"
 )
 
-// menuItemSpec is one entry of a menu or the toolbar: a point, a submenu or a
-// separator.
-type menuItemSpec struct {
-	text      string
-	shortcut  string
-	separator bool
-	checkable bool
-	checked   bool
-	disabled  bool
-	items     []menuItemSpec
-	onClick   goja.Callable
-}
-
-// statusItemSpec is one section of the status bar.
-type statusItemSpec struct {
-	text    string
-	tooltip string
-	width   int
-	onClick goja.Callable
-}
-
-// traySpec is the icon next to the clock.
-type traySpec struct {
-	tooltip string
-	text    string
-	onClick goja.Callable
-}
-
 // parseShortcut turns "Ctrl+Shift+N" or "F5" into what walk expects. Unknown
 // names are an error, not a guess: a menu entry with the wrong key would act
 // when somebody presses something else.

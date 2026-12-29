@@ -91,7 +91,7 @@ func runGUIScript(path, resultPath string) error {
 
 	vm := goja.New()
 	state := &guiState{vm: vm, resultPath: resultPath}
-	registerGUIAPI(vm, state)
+	registerGUIAPI(vm, &state.root)
 
 	// The window keeps the message loop on this thread; every order goes to a
 	// helper process, because a UIA client next to a message loop in one
@@ -218,10 +218,11 @@ func runGUIScript(path, resultPath string) error {
 
 	vm.Set("value", func(call goja.FunctionCall) goja.Value {
 		name := call.Argument(0).String()
-		if v, ok := state.valueOf(name); ok {
-			return vm.ToValue(v)
+		v, ok := state.valueOf(name)
+		if !ok {
+			refuse(vm, "value: no element is named %q, or the window is not built yet", name)
 		}
-		return goja.Undefined()
+		return vm.ToValue(v)
 	})
 
 	vm.Set("values", func(goja.FunctionCall) goja.Value {
@@ -247,63 +248,9 @@ func runGUIScript(path, resultPath string) error {
 		return goja.Undefined()
 	})
 
-	if _, err := vm.RunString(string(src)); err != nil {
-		return fmt.Errorf("script: %w", err)
+	if _, err := vm.RunScript(path, string(src)); err != nil {
+		return fmt.Errorf("script: %s", scriptErrorText(err))
 	}
 
 	return buildAndRun(state)
-}
-
-// registerGUIAPI puts the element constructors into the script runtime. Each
-// one reads its object argument into a guiSpec and hands it back as an opaque
-// value, so scripts can nest them freely.
-func registerGUIAPI(vm *goja.Runtime, state *guiState) {
-	elements := []string{
-		"label", "lineEdit", "textEdit", "pushButton", "checkBox", "radioButton",
-		"comboBox", "listBox", "table", "tree", "separator", "spacer",
-		"vbox", "hbox", "grid", "splitter", "groupBox", "tabWidget", "tabPage",
-	}
-	for _, kind := range elements {
-		vm.Set(kind, func(call goja.FunctionCall) goja.Value {
-			// The first argument is the options object - unless it is an
-			// element already: vbox(a, b) lists children and has no options.
-			// Until 13.11.2026 an element in that place was read as options and
-			// dropped without a word, and the window came up empty.
-			args := call.Arguments
-			var spec *guiSpec
-			if len(args) > 0 {
-				if _, isElement := args[0].Export().(*guiSpec); !isElement {
-					s, err := readSpec(vm, kind, args[0])
-					if err != nil {
-						panic(vm.NewGoError(err))
-					}
-					spec = s
-					args = args[1:]
-				}
-			}
-			if spec == nil {
-				spec = newSpec(kind)
-			}
-			for _, arg := range args {
-				child, ok := arg.Export().(*guiSpec)
-				if !ok {
-					panic(vm.NewGoError(fmt.Errorf("%s: arguments after the first must be elements, got %s", kind, arg.ExportType())))
-				}
-				spec.children = append(spec.children, child)
-			}
-			return vm.ToValue(spec)
-		})
-	}
-
-	vm.Set("window", func(call goja.FunctionCall) goja.Value {
-		spec, err := readSpec(vm, "window", call.Argument(0))
-		if err != nil {
-			panic(vm.NewGoError(err))
-		}
-		if state.root != nil {
-			panic(vm.NewGoError(fmt.Errorf("window(...) may be called only once")))
-		}
-		state.root = spec
-		return vm.ToValue(spec)
-	})
 }

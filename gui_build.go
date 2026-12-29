@@ -120,6 +120,9 @@ func buildAndRun(state *guiState) error {
 	// by reading the window from the bottom.
 	var eventLabel *walk.Label
 	children := b.widgets(state.root.children)
+	if state.root.layout != "" && state.root.layout != "vbox" {
+		children = []Widget{Composite{Layout: b.layout(state.root), Children: children}}
+	}
 	children = append(children, Label{
 		AssignTo: &eventLabel,
 		Text:     "",
@@ -159,7 +162,9 @@ func buildAndRun(state *guiState) error {
 	if state.getters == nil {
 		state.getters = map[string]func() any{}
 	}
-	state.getters["ereignisse"] = func() any { return eventLabel.Text() }
+	if _, taken := state.getters["ereignisse"]; !taken {
+		state.getters["ereignisse"] = func() any { return eventLabel.Text() }
+	}
 	for _, f := range b.after {
 		f()
 	}

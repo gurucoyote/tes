@@ -138,6 +138,14 @@ Eigenschaften: text, title, name, items, columns, rows, nodes, children,
 checked, selected, width, height, vertical, readOnly, password, disabled,
 layout (vbox, hbox, grid), gridColumns, statusBar.
 
+Schreibfehler werden nicht geschluckt: eine Eigenschaft, die kein Element
+kennt, bricht das Skript mit Datei, Zeile und Spalte ab, ebenso ein Ereignis,
+das keine Funktion ist, eine Liste, die keine ist, und zwei Elemente mit
+demselben `name`. Eine Eigenschaft, die nur andere Elemente kennen (zum Beispiel
+`checked` an einem label), meldet stderr mit "has no effect here"; width und
+height wirken nur am Fenster. Eine leere Auswahlliste ist erlaubt, `selected: -1`
+wählt nichts aus.
+
 Kinder sind Argumente: `vbox(f, label({text: "a"}))`. Das erste Argument gilt
 nur dann als Optionen, wenn es kein Element ist; `children: [...]` geht weiter.
 
@@ -186,6 +194,7 @@ stehen als droppedEvents im Ergebnis. Aus einem Takt heraus schließt `close()`
 Jedes Element mit `name` meldet seinen Wert zurück, und beim Schließen kommt ein
 JSON heraus. Im Skript: `value("pfad")` liest den aktuellen Wert,
 `values()` alle benannten auf einmal, `setResult(x)` setzt die eigene Antwort.
+Ein Name, den kein Element trägt, ist bei `value()` ein Fehler.
 Ein Ereignis bekommt den Wert seines Elements als Argument:
 
   lineEdit({name: "pfad", text: "C:\\Temp", onTextChanged: (v) => log("neu: " + v)})
