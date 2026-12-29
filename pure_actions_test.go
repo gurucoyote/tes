@@ -41,3 +41,16 @@ func TestTypedFinding(t *testing.T) {
 		}
 	}
 }
+
+func TestIsSecretName(t *testing.T) {
+	for _, name := range []string{"Passwort", "API-Key", "api_key", "API Key", "txtPassword", "PIN", "Access-Token"} {
+		if !isSecretName(name) {
+			t.Errorf("%q is not seen as a secret field", name)
+		}
+	}
+	for _, name := range []string{"", "Name", "Straße", "Keyboard"} {
+		if isSecretName(name) {
+			t.Errorf("%q is seen as a secret field", name)
+		}
+	}
+}

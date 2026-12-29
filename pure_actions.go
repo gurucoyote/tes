@@ -52,3 +52,23 @@ func typedFinding(before, after, text string) (bool, string) {
 	}
 	return false, fmt.Sprintf("text grew by %d characters instead of %d", added, chars)
 }
+
+// secretWords mark fields whose content is a secret. Typing there is refused
+// outright - not even --yes opens that door. The rule is a guard, not proof:
+// a field can be a secret without carrying one of these words.
+var secretWords = []string{
+	"passwort", "password", "passphrase", "kennwort", "geheim",
+	"pin", "token", "schlüssel", "schluessel", "api key", "apikey", "secret",
+}
+
+// isSecretName reports whether the element name points at a secret field.
+func isSecretName(name string) bool {
+	// "API-Key" and "api_key" are the same word as "api key".
+	lower := strings.NewReplacer("-", " ", "_", " ").Replace(strings.ToLower(name))
+	for _, w := range secretWords {
+		if strings.Contains(lower, w) {
+			return true
+		}
+	}
+	return false
+}

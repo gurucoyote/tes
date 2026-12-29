@@ -214,6 +214,15 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 			fmt.Printf(format, args...)
 		}
 	}
+	// Name and window are asked for before the search: the window a field was
+	// found in is no binding, it only says where a search over everything ended.
+	if ok, _, message := permissionType(name, onlyIn, false, true, false, 1, true); !ok {
+		return typeResult{Field: name, Window: onlyIn, Verdict: notDelivered}, fmt.Errorf("%s", message)
+	}
+	if strings.ContainsRune(text, 0) {
+		// A BSTR ends at the first zero, and the conversion panics on one.
+		return typeResult{Field: name, Window: onlyIn, Verdict: notDelivered}, fmt.Errorf("refused: the text contains a zero character")
+	}
 	// A label and its field often share the name (the field is called after its
 	// text). Look for an editable field first, then for anything, and when the
 	// hit turns out to be a label, take the field to its right.
@@ -259,7 +268,14 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	readOnly := hasValue && valueIsReadOnly(pattern)
 	password := isPasswordField(elem)
 
-	ok, st, message := permissionType(name, scope, password, hasValue, readOnly, chars, yes)
+	// The field may have been named by its id or by the label beside it; what
+	// it calls itself counts as well.
+	nd, _ := cachedNode(elem)
+	secret := name
+	if isSecretName(nd.name) || isSecretName(nd.autoID) {
+		secret = nd.name + " " + nd.autoID
+	}
+	ok, st, message := permissionType(secret, scope, password, hasValue, readOnly, chars, yes)
 	if !ok {
 		return typeResult{Field: name, Window: scope, Chars: chars, Verdict: notDelivered},
 			fmt.Errorf("%s\nat: %s", message, header)

@@ -69,28 +69,9 @@ func stageForPattern(patternID int32) stage {
 	return stageBound
 }
 
-// secretWords mark fields whose content is a secret. Typing there is refused
-// outright - not even --yes opens that door. The rule is a guard, not proof:
-// a field can be a secret without carrying one of these words.
-var secretWords = []string{
-	"passwort", "password", "passphrase", "kennwort", "geheim",
-	"pin", "token", "schlüssel", "schluessel", "api key", "apikey", "secret",
-}
-
 // maxTypeChars caps one typing call: a long dump belongs in the document, not
 // in a command line that is repeated by hand.
 const maxTypeChars = 2000
-
-// isSecretName reports whether the element name points at a secret field.
-func isSecretName(name string) bool {
-	lower := strings.ToLower(strings.TrimSpace(name))
-	for _, w := range secretWords {
-		if strings.Contains(lower, w) {
-			return true
-		}
-	}
-	return false
-}
 
 // permissionType is the policy for typing. It is the strictest stage:
 //
