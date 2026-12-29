@@ -30,6 +30,7 @@ func newWkCmd() *cobra.Command {
 		Short: "Send one command to a running WebKit browser window",
 		Long: "Talks to the relay of a tes browser window started with --engine webkit.\n" +
 			"Ops: navigate, back, forward, reload, eval, text, title, href, type, press, click.",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runWk()
 		},

@@ -24,6 +24,8 @@ import (
 	"time"
 )
 
+const relayFile = "tes-webkit-port"
+
 // startRelay opens the listener and writes the port file. The caller keeps the
 // listener for the lifetime of the window.
 func startRelay(drv pageDriver, profile string, focus func()) (int, error) {
@@ -32,7 +34,7 @@ func startRelay(drv pageDriver, profile string, focus func()) (int, error) {
 		return 0, err
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
-	path := filepath.Join(profile, "tes-webkit-port")
+	path := filepath.Join(profile, relayFile)
 	token := rand.Text()
 	body := strconv.Itoa(port) + "\n" + strconv.Itoa(int(drv.pid())) + "\n" + token + "\n"
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
@@ -129,7 +131,7 @@ func evalVoid(drv pageDriver, script string) error {
 }
 
 func dialWebkitRelay(profile string) (*webkitRelayClient, error) {
-	raw, err := os.ReadFile(filepath.Join(profile, "tes-webkit-port"))
+	raw, err := os.ReadFile(filepath.Join(profile, relayFile))
 	if err != nil {
 		return nil, fmt.Errorf("no engine relay in %s", profile)
 	}

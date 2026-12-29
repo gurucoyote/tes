@@ -560,3 +560,19 @@ func charKey(r rune) pageKey {
 	}
 	return k
 }
+
+// checkEngine refuses an unknown engine, and the two whose builds nobody but
+// the caller can name: started with their switches, the Chrome that tes finds
+// by itself takes no profile from them and opens in the user's own one.
+func checkEngine(engine, exe string) error {
+	switch engine {
+	case "", "chromium", "chromium-pipe":
+		return nil
+	case "firefox", "webkit":
+		if exe == "" {
+			return fmt.Errorf("browser: --engine %s needs --exe with the Playwright build", engine)
+		}
+		return nil
+	}
+	return fmt.Errorf("browser: unknown engine %q", engine)
+}

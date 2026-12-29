@@ -291,3 +291,18 @@ func TestPageKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckEngine(t *testing.T) {
+	for _, c := range []struct {
+		engine, exe string
+		ok          bool
+	}{
+		{"", "", true}, {"chromium", "", true}, {"chromium-pipe", "", true},
+		{"firefox", "", false}, {"webkit", "", false}, {"firefox", `C:\ff\firefox.exe`, true},
+		{"safari", `C:\x.exe`, false}, {"Firefox", `C:\x.exe`, false},
+	} {
+		if err := checkEngine(c.engine, c.exe); (err == nil) != c.ok {
+			t.Errorf("engine %q, exe %q: %v", c.engine, c.exe, err)
+		}
+	}
+}

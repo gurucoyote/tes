@@ -98,6 +98,7 @@ bar is clipped away; the caption height is measured through UIA.
 Closing the tes window closes the browser, unless --keep is given.`,
 		Example: `  tes browser --url https://example.org
   tes browser --url file:///C:/Temp/probe.html --frame`,
+		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			return runBrowser()
 		},
@@ -117,7 +118,7 @@ Closing the tes window closes the browser, unless --keep is given.`,
 	f.BoolVar(&browserFlags.overlay, "overlay", false, "keep the browser window separate and only lay it over the widget; keeps the page readable for tes")
 	f.BoolVar(&browserFlags.plain, "plain", false, "parent the browser directly into the widget, without a clip window")
 	f.IntVar(&browserFlags.attach, "attach", 0, "embed the window of this running process instead of starting one")
-	f.StringVar(&browserFlags.engine, "engine", "chromium", "browser engine: chromium, which speaks the DevTools protocol, or webkit, the Playwright build over its inspector pipe")
+	f.StringVar(&browserFlags.engine, "engine", "chromium", "browser engine: chromium over the DevTools port, chromium-pipe, or the Playwright builds firefox and webkit, which need --exe")
 	return cmd
 }
 
@@ -134,15 +135,20 @@ func runBrowser() error {
 	}
 
 	exe := browserFlags.exe
-	if exe == "" {
-		var err error
-		exe, err = findBrowserExe()
-		if err != nil {
+	if browserFlags.attach == 0 {
+		if err := checkEngine(browserFlags.engine, exe); err != nil {
 			return err
 		}
-	}
-	if _, err := os.Stat(exe); err != nil {
-		return fmt.Errorf("browser: %s not found", exe)
+		if exe == "" {
+			var err error
+			exe, err = findBrowserExe()
+			if err != nil {
+				return err
+			}
+		}
+		if _, err := os.Stat(exe); err != nil {
+			return fmt.Errorf("browser: %s not found", exe)
+		}
 	}
 
 	profile := browserFlags.profile
@@ -158,6 +164,7 @@ func runBrowser() error {
 	var foreign win.HWND
 	var cdp *cdpConn
 	var browserPID int32
+	var relayOpen bool
 
 	// launch starts one browser window and leaves its handle in foreign.
 	launch := func(url string) error {
@@ -262,17 +269,21 @@ func runBrowser() error {
 			err = c.attachPage()
 		}
 		if err != nil {
+			stopBrowser()
 			return fmt.Errorf("browser: %s page: %w", browserFlags.engine, err)
 		}
 		if err := drv.navigate(url); err != nil {
-			return fmt.Errorf("browser: %s navigate: %w", browserFlags.engine, err)
+			// The window stays: it shows the error page, and the address can
+			// be corrected.
+			fmt.Fprintf(os.Stderr, "browser: %s: %v\n", browserFlags.engine, err)
 		}
 		if port, err := startRelay(drv, profile, func() { focusRenderer(foreign) }); err != nil {
+			fmt.Fprintln(os.Stderr, "browser: tes wk cannot reach this window:", err)
+		} else {
+			relayOpen = true
 			if debugBrowser() {
-				fmt.Fprintln(os.Stderr, "debug relay:", err)
+				fmt.Fprintln(os.Stderr, "debug relay: port", port)
 			}
-		} else if debugBrowser() {
-			fmt.Fprintln(os.Stderr, "debug relay: port", port)
 		}
 		if debugBrowser() {
 			time.Sleep(2 * time.Second)
@@ -377,7 +388,7 @@ func runBrowser() error {
 			err = launch(url)
 		}
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "browser:", err)
+			fmt.Fprintln(os.Stderr, err)
 			return
 		}
 		settle()
@@ -660,26 +671,24 @@ func runBrowser() error {
 		}()
 	}
 
-	startBrowser := func() {
+	startBrowser := func() error {
 		if browserFlags.attach != 0 {
 			browserFlags.keep = true
 			child, err := waitForWindow(int32(browserFlags.attach), 20*time.Second)
 			if err != nil {
-				fmt.Fprintln(os.Stderr, "browser:", err)
-				return
+				return err
 			}
 			foreign = child
 			browserCaption = captionHeight(child, int32(browserFlags.attach))
 		} else if browserFlags.engine != "" && browserFlags.engine != "chromium" {
 			if err := launchEngine(browserFlags.url); err != nil {
-				fmt.Fprintln(os.Stderr, "browser:", err)
-				return
+				return err
 			}
 		} else if err := launch(browserFlags.url); err != nil {
-			fmt.Fprintln(os.Stderr, "browser:", err)
-			return
+			return err
 		}
 		embed()
+		return nil
 	}
 
 	mw.Closing().Attach(func(canceled *bool, reason walk.CloseReason) {
@@ -688,9 +697,30 @@ func runBrowser() error {
 		}
 	})
 
-	go startBrowser()
+	failed := make(chan error, 1)
+	go func() {
+		err := startBrowser()
+		if err == nil {
+			return
+		}
+		if browserFlags.toolbar {
+			// The bar can still open another address.
+			fmt.Fprintln(os.Stderr, err)
+			return
+		}
+		failed <- err
+		mw.Synchronize(func() { mw.Close() })
+	}()
 	mw.Run()
-	return nil
+	if relayOpen {
+		os.Remove(filepath.Join(profile, relayFile))
+	}
+	select {
+	case err := <-failed:
+		return err
+	default:
+		return nil
+	}
 }
 
 var rendererFocusFound win.HWND
@@ -755,8 +785,11 @@ func stopBrowser() {
 		return
 	}
 	// The started process is the browser's main process; killing it takes the
-	// renderers with it because Chromium watches its parent.
+	// renderers with it because Chromium watches its parent. The profile is
+	// free only when it has ended.
 	browserProcess.Process.Kill()
+	browserProcess.Wait()
+	browserProcess = nil
 }
 
 // waitForWindow looks for a top-level window of the process through UIA, which
