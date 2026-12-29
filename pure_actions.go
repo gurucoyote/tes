@@ -6,6 +6,8 @@ package main
 import (
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // pickTitle chooses the one window a title part means. An exact title wins over
@@ -94,4 +96,33 @@ type screenRect struct{ left, top, right, bottom int32 }
 func besideLabel(label, field screenRect) bool {
 	return field.top < label.bottom && field.bottom > label.top &&
 		field.left > label.left && field.left-label.right < 200
+}
+
+// dangerousWords are matched against the element name, lower case, as whole
+// words at the start of the name. They are a rule of thumb, not a guarantee.
+var dangerousWords = []string{
+	"save", "speichern", "sichern",
+	"don't save", "nicht speichern", "nicht sichern",
+	"delete", "löschen", "loeschen", "entfernen",
+	"send", "senden", "absenden",
+	"exit", "quit", "beenden", "schließen ohne", "verwerfen", "discard",
+	"new", "neu", "reset", "zurücksetzen",
+	"no", "nein", "cancel", "abbrechen",
+}
+
+// isDangerousName reports whether the element name carries a consequence. The
+// word has to end there: "Speichern…" and "Save, then close" count, "Notes"
+// and "Newsletter" do not.
+func isDangerousName(name string) bool {
+	lower := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(name)), "’", "'")
+	for _, word := range dangerousWords {
+		rest, ok := strings.CutPrefix(lower, word)
+		if !ok {
+			continue
+		}
+		if next, _ := utf8.DecodeRuneInString(rest); rest == "" || !unicode.IsLetter(next) && !unicode.IsDigit(next) {
+			return true
+		}
+	}
+	return false
 }

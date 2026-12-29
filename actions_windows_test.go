@@ -28,3 +28,24 @@ func TestEmptyIDMatchesNothing(t *testing.T) {
 		t.Errorf("id: without a value found %v", f.hits)
 	}
 }
+
+func TestPermissionBinding(t *testing.T) {
+	cases := []struct {
+		name               string
+		in                 string
+		dialog, front, yes bool
+		want               bool
+	}{
+		{"OK", "", true, true, false, true},       // the dialog in front
+		{"OK", "", false, true, false, false},     // an ordinary window in front
+		{"OK", "", true, false, true, false},      // some dialog in the background
+		{"OK", "Setup", true, false, false, true}, // named
+		{"Nicht speichern", "Editor", true, true, false, false},
+		{"Nicht speichern", "Editor", true, true, true, true},
+	}
+	for _, c := range cases {
+		if got, _, why := permission(UIA_InvokePatternId, c.name, c.in, c.dialog, c.front, c.yes); got != c.want {
+			t.Errorf("%+v: %v (%s)", c, got, why)
+		}
+	}
+}

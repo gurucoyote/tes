@@ -98,3 +98,19 @@ func TestExactTitles(t *testing.T) {
 		t.Errorf("exactTitles(\"\") = %v, want none", got)
 	}
 }
+
+func TestIsDangerousName(t *testing.T) {
+	for _, name := range []string{
+		"Speichern", "Speichern unter", "Speichern...", "Speichern…", "Löschen (Entf)", "Löschen, endgültig",
+		"Nicht speichern", "Don't Save", "Don’t save", "Save\tCtrl+S", "Cancel", "No", "Nein",
+	} {
+		if !isDangerousName(name) {
+			t.Errorf("%q needs --yes and is not seen", name)
+		}
+	}
+	for _, name := range []string{"", "OK", "Weiter", "Notizen", "Newsletter", "Neuigkeiten", "Saved games", "Nonstop"} {
+		if isDangerousName(name) {
+			t.Errorf("%q is seen as consequential", name)
+		}
+	}
+}

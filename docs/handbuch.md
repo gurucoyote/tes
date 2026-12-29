@@ -907,7 +907,8 @@ Beispiel: scripts/dialog-confirm.js
 Bestätigungspolitik für Aktionen, fünf Stufen:
   free        Haken, Auswahl, Auf-/Zuklappen wirken sofort
   bound       Drücken, Schließen, Vordergrundaktion nur mit --in oder in Dialogen
-  locked      Namen mit Folge (speichern, löschen, senden, beenden, abbrechen)
+  locked      Namen mit Folge (speichern, nicht speichern, löschen, senden,
+              beenden, abbrechen)
               brauchen --yes, auch im Dialog
   background  Das Zielfenster liegt nicht vorn: tes versucht die Aktion zuerst
               über die alte Schicht (LegacyIAccessible), die das Element ändert,

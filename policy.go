@@ -49,17 +49,6 @@ func (s stage) String() string {
 	return "disruptive"
 }
 
-// dangerousWords are matched against the element name, lower case, as a word
-// at the start of the name. They are a rule of thumb, not a guarantee.
-var dangerousWords = []string{
-	"save", "speichern", "sichern",
-	"delete", "löschen", "loeschen", "entfernen",
-	"send", "senden", "absenden",
-	"exit", "quit", "beenden", "schließen ohne", "verwerfen", "discard",
-	"new", "neu", "reset", "zurücksetzen",
-	"no", "nein", "cancel", "abbrechen",
-}
-
 // stageForPattern maps the UIA pattern to its base stage.
 func stageForPattern(patternID int32) stage {
 	switch patternID {
@@ -107,17 +96,6 @@ func permissionType(name, targetWindow string, isPassword, hasValue, readOnly bo
 	return true, stageType, ""
 }
 
-// isDangerousName reports whether the element name carries a consequence.
-func isDangerousName(name string) bool {
-	lower := strings.ToLower(strings.TrimSpace(name))
-	for _, word := range dangerousWords {
-		if lower == word || strings.HasPrefix(lower, word+" ") || strings.HasPrefix(lower, word+"...") {
-			return true
-		}
-	}
-	return false
-}
-
 // backgroundRelease names the patterns that may act on a window which is not
 // in front without --yes, each with the measurement that released it
 // (docs/messmatrix-2026-11-12.md). Everything else keeps the --yes gate: for
@@ -156,8 +134,9 @@ func permission(patternID int32, name, targetWindow string, inDialog bool, inFro
 		}
 		// A background action without a binding is refused: nothing says which
 		// window was meant, so the legacy layer may hit the wrong one and the
-		// pattern fallback raises whatever it finds (tes-69d, review A3).
-		if targetWindow == "" && !inDialog {
+		// pattern fallback raises whatever it finds (tes-69d, review A3). A
+		// dialog is no binding here: it may belong to any program.
+		if targetWindow == "" {
 			return false, stageBound, fmt.Sprintf(
 				"refused: %q targets a window that is not in front without a binding (stage bound). Name the window with --in \"title\", use --pick N, or use --dry-run to look first.", name)
 		}
@@ -186,7 +165,7 @@ func permission(patternID int32, name, targetWindow string, inDialog bool, inFro
 }
 
 // elementInDialog reports whether the element belongs to a dialog, decided from
-// the element's own top-level window. It used to be answered by a desktop-wide
+// the window the element sits in; its own handle is a button's. It used to be answered by a desktop-wide
 // scan that walked every open program window down to depth 4 before every
 // single action, and permission then threw the answer away in almost every
 // case (tes-35x, review G1).
@@ -198,7 +177,11 @@ func elementInDialog(e *wa.IUIAutomationElement) bool {
 	if err != nil || h == 0 {
 		return false
 	}
-	class := strings.ToLower(windowClass(uintptr(h)))
+	top := uintptr(h)
+	if r, _, _ := procGetAncestor.Call(top, 2); r != 0 { // GA_ROOT
+		top = r
+	}
+	class := strings.ToLower(windowClass(top))
 	return class == "#32770" || strings.Contains(class, "dialog")
 }
 
