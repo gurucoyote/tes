@@ -17,6 +17,7 @@ import (
 	"github.com/dop251/goja"
 	"github.com/lxn/walk"
 	. "github.com/lxn/walk/declarative"
+	"github.com/lxn/win"
 )
 
 // Keys on a button. Space presses the focused button, and NVDA's activate
@@ -139,9 +140,11 @@ func buildAndRun(state *guiState) error {
 	}
 	// Menu, toolbar, status bar sections (tes-2vo, tes-lo5). All of them
 	// real Win32 elements, so NVDA finds them in the tree.
-	ui.MenuItems = b.menuItems(state.root.menu)
+	ui.MenuItems = b.menuItems("menu", state.root.menu)
 	if len(state.root.toolbar) > 0 {
-		ui.ToolBar = ToolBar{Items: b.toolbarItems(state.root.toolbar)}
+		// The default style shows a button without an image empty. The text
+		// only style would turn the buttons into menu items for UI Automation.
+		ui.ToolBar = ToolBar{ButtonStyle: ToolBarButtonImageBeforeText, Items: b.menuItems("toolbar", state.root.toolbar)}
 	}
 	if sections := b.statusBarItems(state.root.statusItems); len(sections) > 0 {
 		ui.StatusBarItems = sections
@@ -361,7 +364,7 @@ func (b *guiBinder) layout(s *guiSpec) Layout {
 func (b *guiBinder) widget(s *guiSpec) Widget {
 	switch s.kind {
 	case "label":
-		return Label{Text: s.text}
+		return Label{Text: s.text, Enabled: !s.disabled}
 	case "lineEdit":
 		var le *walk.LineEdit
 		b.registerValue(s, func() any {
@@ -378,6 +381,7 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			})
 		}
 		return LineEdit{
+			Enabled:       !s.disabled,
 			AssignTo:      &le,
 			Text:          s.text,
 			ReadOnly:      s.readOnly,
@@ -400,6 +404,7 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			})
 		}
 		return TextEdit{
+			Enabled:       !s.disabled,
 			AssignTo:      &te,
 			Text:          s.text,
 			ReadOnly:      s.readOnly,
@@ -408,6 +413,7 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 	case "pushButton":
 		return PushButton{
 			Text:      s.text,
+			Enabled:   !s.disabled,
 			OnClicked: b.handler(s, "click"),
 		}
 	case "checkBox":
@@ -426,14 +432,33 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			})
 		}
 		return CheckBox{
+			Enabled:          !s.disabled,
 			AssignTo:         &cb,
 			Text:             s.text,
 			Checked:          s.checked,
 			OnCheckedChanged: b.handler(s, "checked"),
 		}
 	case "radioButton":
+		var rb *walk.RadioButton
+		b.registerValue(s, func() any { return rb != nil && rb.Checked() })
+		b.after = append(b.after, func() {
+			if s.text == "" {
+				setAccessibleName(rb.Handle(), s.name)
+			}
+			if !s.checked {
+				return
+			}
+			// Through the property, because only that tells the group which
+			// button to clear when the user picks another one.
+			if err := rb.Property("CheckedValue").Set(rb.Value()); err != nil {
+				fmt.Fprintf(os.Stderr, "gui: radioButton %q: %v\n", s.text, err)
+			}
+		})
 		return RadioButton{
+			AssignTo:  &rb,
 			Text:      s.text,
+			Value:     true,
+			Enabled:   !s.disabled,
 			OnClicked: b.handler(s, "click"),
 		}
 	case "comboBox":
@@ -452,6 +477,7 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			})
 		}
 		return ComboBox{
+			Enabled:               !s.disabled,
 			AssignTo:              &cb,
 			Model:                 s.items,
 			CurrentIndex:          s.selected,
@@ -473,6 +499,7 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			})
 		}
 		return ListBox{
+			Enabled:               !s.disabled,
 			AssignTo:              &lb,
 			Model:                 s.items,
 			CurrentIndex:          s.selected,
@@ -490,19 +517,39 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 		})
 		if s.name != "" {
 			b.after = append(b.after, func() {
+				// The table is a frame around two list views (walk keeps one
+				// for frozen columns). The focus lands on the inner one, so a
+				// name on the frame alone is never spoken.
 				if tv != nil {
 					setAccessibleName(tv.Handle(), s.name)
+					for h := win.GetWindow(tv.Handle(), win.GW_CHILD); h != 0; h = win.GetWindow(h, win.GW_HWNDNEXT) {
+						setAccessibleName(h, s.name)
+					}
 				}
 			})
 		}
 		return TableView{
+			Enabled:               !s.disabled,
 			AssignTo:              &tv,
 			Model:                 &tableModel{rows: s.rows},
 			Columns:               tableColumns(s.columns),
 			OnCurrentIndexChanged: b.handler(s, "selected"),
 		}
 	case "tree":
-		return TreeView{Model: &treeModel{roots: treeNodes(s.nodes)}}
+		var tv *walk.TreeView
+		b.registerValue(s, func() any {
+			if tv == nil || tv.CurrentItem() == nil {
+				return nil
+			}
+			return map[string]any{"text": tv.CurrentItem().Text()}
+		})
+		b.after = append(b.after, func() { setAccessibleName(tv.Handle(), s.name) })
+		return TreeView{
+			AssignTo:             &tv,
+			Model:                &treeModel{roots: treeNodes(s.nodes)},
+			Enabled:              !s.disabled,
+			OnCurrentItemChanged: b.handler(s, "selected"),
+		}
 	case "separator":
 		if s.vertical {
 			return VSeparator{}
@@ -515,22 +562,24 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 		return HSpacer{}
 	case "vbox", "hbox", "grid":
 		return Composite{
+			Enabled:  !s.disabled,
 			Layout:   b.layout(s),
 			Children: b.widgets(s.children),
 		}
 	case "splitter":
 		if s.vertical {
-			return VSplitter{Children: b.widgets(s.children)}
+			return VSplitter{Enabled: !s.disabled, Children: b.widgets(s.children)}
 		}
-		return HSplitter{Children: b.widgets(s.children)}
+		return HSplitter{Enabled: !s.disabled, Children: b.widgets(s.children)}
 	case "groupBox":
 		return GroupBox{
+			Enabled:  !s.disabled,
 			Title:    s.title,
 			Layout:   b.layout(s),
 			Children: b.widgets(s.children),
 		}
 	case "tabWidget":
-		return TabWidget{Pages: b.pages(s.children)}
+		return TabWidget{Enabled: !s.disabled, Pages: b.pages(s.children)}
 	}
 	fmt.Fprintf(os.Stderr, "gui: unknown element %q, ignored\n", s.kind)
 	return nil
@@ -544,6 +593,7 @@ func (b *guiBinder) pages(specs []*guiSpec) []TabPage {
 			continue
 		}
 		out = append(out, TabPage{
+			Enabled:  !s.disabled,
 			Title:    s.title,
 			Layout:   b.layout(s),
 			Children: b.widgets(s.children),

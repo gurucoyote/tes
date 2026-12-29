@@ -124,8 +124,9 @@ func (b *guiBinder) runAction(what string, cb goja.Callable) {
 }
 
 // menuItems turns the script's objects into declarative menu entries. A point
-// with items becomes a submenu, a point with separator true becomes a line.
-func (b *guiBinder) menuItems(specs []menuItemSpec) []MenuItem {
+// with items becomes a submenu, a point with separator true becomes a line. The
+// toolbar takes the same entries; where names the place in error messages.
+func (b *guiBinder) menuItems(where string, specs []menuItemSpec) []MenuItem {
 	out := make([]MenuItem, 0, len(specs))
 	for _, s := range specs {
 		if s.separator {
@@ -133,7 +134,7 @@ func (b *guiBinder) menuItems(specs []menuItemSpec) []MenuItem {
 			continue
 		}
 		if len(s.items) > 0 {
-			out = append(out, Menu{Text: s.text, Items: b.menuItems(s.items)})
+			out = append(out, Menu{Text: s.text, Items: b.menuItems(where, s.items)})
 			continue
 		}
 		cb := s.onClick
@@ -142,7 +143,7 @@ func (b *guiBinder) menuItems(specs []menuItemSpec) []MenuItem {
 			Checkable: s.checkable,
 			Checked:   s.checked,
 			OnTriggered: func() {
-				b.runAction("menu "+s.text, cb)
+				b.runAction(where+" "+s.text, cb)
 			},
 		}
 		if s.shortcut != "" {
@@ -152,29 +153,6 @@ func (b *guiBinder) menuItems(specs []menuItemSpec) []MenuItem {
 			} else {
 				item.Shortcut = Shortcut{Modifiers: mods, Key: key}
 			}
-		}
-		if s.disabled {
-			item.Enabled = false
-		}
-		out = append(out, item)
-	}
-	return out
-}
-
-// toolbarItems builds the buttons above the window. A separator is a line.
-func (b *guiBinder) toolbarItems(specs []menuItemSpec) []MenuItem {
-	out := make([]MenuItem, 0, len(specs))
-	for _, s := range specs {
-		if s.separator {
-			out = append(out, Separator{})
-			continue
-		}
-		cb := s.onClick
-		item := Action{
-			Text: s.text,
-			OnTriggered: func() {
-				b.runAction("toolbar "+s.text, cb)
-			},
 		}
 		if s.disabled {
 			item.Enabled = false

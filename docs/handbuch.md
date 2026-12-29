@@ -208,8 +208,9 @@ Fenster, über MSAA-Annotation. NVDA liest dann "pfad, Edit" statt nur "Edit",
 und `tes type --field pfad` sowie `tes press` finden das Feld. Ohne Namen
 bleibt es beim nackten Control.
 
-Werte: Textfelder ihren Text, checkBox true/false, comboBox und listBox
-`{index, text}`, table `{row, cells}`. Der Abzug passiert im Closing-Handler:
+Werte: Textfelder ihren Text, checkBox und radioButton true/false, comboBox und
+listBox `{index, text}`, table `{row, cells}`, tree `{text}` des gewählten
+Knotens oder null. Ein radioButton behält seinen Text als zugänglichen Namen. Der Abzug passiert im Closing-Handler:
 nach dem Schließen sind die Steuerelemente weg und antworten leer (gemessen
 12.11.2026 - Text "", checked false, Index 0).
 
