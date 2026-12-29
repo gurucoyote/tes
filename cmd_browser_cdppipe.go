@@ -165,33 +165,15 @@ func (c *cdpPipeClient) insertText(text string) error {
 
 // pressKey uses real key events, which CDP provides.
 func (c *cdpPipeClient) pressKey(key string) error {
-	r := '\x00'
-	vk := 0
-	switch key {
-	case "enter":
-		r, vk = '\r', 13
-	case "tab":
-		r, vk = '\t', 9
-	case "escape":
-		vk = 27
-	case "space":
-		r, vk = ' ', 32
-	case "backspace":
-		vk = 8
-	default:
-		if len(key) != 1 {
-			return fmt.Errorf("press: unsupported key %q", key)
-		}
-		r = rune(key[0])
-		vk = int(r)
-		if r >= 'a' && r <= 'z' {
-			vk -= 32
-		}
+	k, err := namedKey(key)
+	if err != nil {
+		return err
 	}
 	send := func(kind string) error {
-		p := map[string]any{"type": kind, "key": key, "windowsVirtualKeyCode": vk, "nativeVirtualKeyCode": vk}
-		if kind == "char" && r != 0 {
-			p["text"] = string(r)
+		p := map[string]any{"type": kind, "key": k.name, "code": k.code,
+			"windowsVirtualKeyCode": k.vk, "nativeVirtualKeyCode": k.vk}
+		if kind == "char" {
+			p["text"] = k.text
 		}
 		_, err := c.page("Input.dispatchKeyEvent", p)
 		return err
@@ -199,7 +181,7 @@ func (c *cdpPipeClient) pressKey(key string) error {
 	if err := send("keyDown"); err != nil {
 		return err
 	}
-	if r != 0 {
+	if k.text != "" {
 		if err := send("char"); err != nil {
 			return err
 		}

@@ -176,115 +176,53 @@ func (c *firefoxClient) pageTitle() (string, error) {
 // it lands.
 func (c *firefoxClient) insertText(text string) error {
 	for _, r := range text {
-		vk := int(r)
-		code := "Key" + strings.ToUpper(string(r))
-		switch {
-		case r >= 'a' && r <= 'z':
-			vk -= 32
-		case r >= '0' && r <= '9':
-			code = "Digit" + string(r)
-		case r == ' ':
-			vk, code = 32, "Space"
-		}
-		down := map[string]any{
-			"type":     "keydown",
-			"keyCode":  vk,
-			"code":     code,
-			"key":      string(r),
-			"repeat":   false,
-			"location": 0,
-			"text":     string(r),
-		}
-		if _, err := c.page("Page.dispatchKeyEvent", down); err != nil {
-			return err
-		}
-		up := map[string]any{
-			"type":     "keyup",
-			"keyCode":  vk,
-			"code":     code,
-			"key":      string(r),
-			"repeat":   false,
-			"location": 0,
-			"text":     "",
-		}
-		if _, err := c.page("Page.dispatchKeyEvent", up); err != nil {
+		if err := c.sendKey(charKey(r)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// pressKey sends a real key event. The shape is the one ffInput.js builds:
-// type keydown or keyup (lower case), keyCode, code, key, repeat, location and
-// the text for a character.
 func (c *firefoxClient) pressKey(key string) error {
-	r := rune(0)
-	vk := 0
-	// Juggler hands these to nsITextInputProcessor, which wants the DOM key
-	// names ("Enter", "ArrowLeft"), not lower case ones (NS_ERROR_ILLEGAL_VALUE
-	// for "enter", measured 16.11.2026).
-	name := key
-	code := "Key" + strings.ToUpper(key)
-	switch strings.ToLower(key) {
-	case "enter":
-		r, vk, code, name = '\r', 13, "Enter", "Enter"
-	case "tab":
-		r, vk, code, name = '\t', 9, "Tab", "Tab"
-	case "escape":
-		vk, code, name = 27, "Escape", "Escape"
-	case "space":
-		r, vk, code, name = ' ', 32, "Space", " "
-	case "backspace":
-		vk, code, name = 8, "Backspace", "Backspace"
-	case "arrowleft":
-		vk, code, name = 37, "ArrowLeft", "ArrowLeft"
-	case "arrowright":
-		vk, code, name = 39, "ArrowRight", "ArrowRight"
-	case "arrowup":
-		vk, code, name = 38, "ArrowUp", "ArrowUp"
-	case "arrowdown":
-		vk, code, name = 40, "ArrowDown", "ArrowDown"
-	default:
-		if len(key) != 1 {
-			return fmt.Errorf("press: unsupported key %q", key)
-		}
-		r = rune(key[0])
-		vk = int(r)
-		if r >= 'a' && r <= 'z' {
-			vk -= 32
-		}
-		if r >= '0' && r <= '9' {
-			code = "Digit" + key
-		}
-	}
-	send := func(kind, text string) error {
-		p := map[string]any{
-			"type":     kind,
-			"keyCode":  vk,
-			"code":     code,
-			"key":      name,
-			"repeat":   false,
-			"location": 0,
-			"text":     text,
-		}
-		_, err := c.page("Page.dispatchKeyEvent", p)
-		return err
-	}
-	if err := send("keydown", ""); err != nil {
+	k, err := namedKey(key)
+	if err != nil {
 		return err
 	}
 	// Only printable characters carry text; a carriage return in the text field
 	// makes nsITextInputProcessor throw NS_ERROR_ILLEGAL_VALUE.
-	if r != 0 && r != '\r' && r != '\t' {
-		if err := c.insertText(string(r)); err != nil {
+	if k.text == "\r" || k.text == "\t" {
+		k.text = ""
+	}
+	return c.sendKey(k)
+}
+
+// sendKey sends one real key stroke, down and up. The shape is the one
+// ffInput.js builds: type keydown or keyup (lower case), keyCode, code, key,
+// repeat, location and the text for a character. The key names are those of the
+// DOM ("Enter", "ArrowLeft"); nsITextInputProcessor takes no lower case ones
+// (NS_ERROR_ILLEGAL_VALUE for "enter", measured 16.11.2026). The keydown of a
+// character types it, with or without the text, so there is one per character.
+func (c *firefoxClient) sendKey(k pageKey) error {
+	for _, kind := range []string{"keydown", "keyup"} {
+		text := k.text
+		if kind == "keyup" {
+			text = ""
+		}
+		if _, err := c.page("Page.dispatchKeyEvent", map[string]any{
+			"type":     kind,
+			"keyCode":  k.vk,
+			"code":     k.code,
+			"key":      k.name,
+			"repeat":   false,
+			"location": 0,
+			"text":     text,
+		}); err != nil {
 			return err
 		}
 	}
-	return send("keyup", "")
+	return nil
 }
 
-// clickAt sends a real mouse click. The shape is the one ffInput.js builds:
-// button is a number, buttons is a mask.
 func (c *firefoxClient) clickAt(x, y float64) error {
 	steps := []map[string]any{
 		{"type": "mousemove", "button": 0, "buttons": 0},

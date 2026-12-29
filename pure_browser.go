@@ -505,3 +505,58 @@ func navigateResult(raw json.RawMessage) error {
 	}
 	return nil
 }
+
+// pageKey is a key in the terms of a page: the DOM names, the virtual key code
+// and the text it types, if any.
+type pageKey struct {
+	name, code, text string
+	vk               int
+}
+
+func namedKey(key string) (pageKey, error) {
+	switch strings.ToLower(key) {
+	case "enter":
+		return pageKey{"Enter", "Enter", "\r", 13}, nil
+	case "tab":
+		return pageKey{"Tab", "Tab", "\t", 9}, nil
+	case "escape":
+		return pageKey{"Escape", "Escape", "", 27}, nil
+	case "space":
+		return pageKey{" ", "Space", " ", 32}, nil
+	case "backspace":
+		return pageKey{"Backspace", "Backspace", "", 8}, nil
+	case "arrowleft":
+		return pageKey{"ArrowLeft", "ArrowLeft", "", 37}, nil
+	case "arrowup":
+		return pageKey{"ArrowUp", "ArrowUp", "", 38}, nil
+	case "arrowright":
+		return pageKey{"ArrowRight", "ArrowRight", "", 39}, nil
+	case "arrowdown":
+		return pageKey{"ArrowDown", "ArrowDown", "", 40}, nil
+	}
+	if len(key) != 1 || key[0] < ' ' || key[0] > '~' {
+		return pageKey{}, fmt.Errorf("press: unsupported key %q", key)
+	}
+	return charKey(rune(key[0])), nil
+}
+
+// charKey is the key that types r. Only for letters and digits is the virtual
+// key code the character itself; "." as a code would be Delete, "'" the right
+// arrow. Those get none, the text is what counts.
+func charKey(r rune) pageKey {
+	k := pageKey{name: string(r), text: string(r)}
+	switch {
+	case r >= 'a' && r <= 'z':
+		k.vk = int(r) - 32
+		k.code = "Key" + strings.ToUpper(k.text)
+	case r >= 'A' && r <= 'Z':
+		k.vk = int(r)
+		k.code = "Key" + k.text
+	case r >= '0' && r <= '9':
+		k.vk = int(r)
+		k.code = "Digit" + k.text
+	case r == ' ':
+		k.vk, k.code = 32, "Space"
+	}
+	return k
+}

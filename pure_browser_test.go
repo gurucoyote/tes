@@ -268,3 +268,26 @@ func TestNavigateResult(t *testing.T) {
 		t.Error("a page that did not load counts as loaded")
 	}
 }
+
+func TestPageKeys(t *testing.T) {
+	cases := map[string]pageKey{
+		"enter": {"Enter", "Enter", "\r", 13},
+		"Enter": {"Enter", "Enter", "\r", 13},
+		"space": {" ", "Space", " ", 32},
+		"a":     {"a", "KeyA", "a", 65},
+		"A":     {"A", "KeyA", "A", 65},
+		"7":     {"7", "Digit7", "7", 55},
+		".":     {".", "", ".", 0}, // 46 is Delete
+		"'":     {"'", "", "'", 0}, // 39 is the right arrow
+	}
+	for in, want := range cases {
+		if got, err := namedKey(in); err != nil || got != want {
+			t.Errorf("%q: %+v, %v", in, got, err)
+		}
+	}
+	for _, in := range []string{"", "f13", "ä", "\x00"} {
+		if got, err := namedKey(in); err == nil {
+			t.Errorf("%q gives %+v", in, got)
+		}
+	}
+}
