@@ -472,7 +472,7 @@ func modeEvents(auto *wa.IUIAutomation, root *wa.IUIAutomationElement,
 	evCache, err := createCacheRequest(auto)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "CacheRequest:", err)
-		return
+		os.Exit(1)
 	}
 	defer evCache.Release()
 	for _, id := range []wa.PROPERTYID{wa.UIA_NamePropertyId, wa.UIA_ControlTypePropertyId} {
@@ -661,13 +661,22 @@ func pollDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	// The polling round has no budget of its own: the event stream runs until
 	// it is stopped, so nil is right here (Phase 8, tes-ebg).
 	list, _ := collectDialogsOwned(root, walker, 8, nil, pid)
-	now := map[string]*dialog{}
+	reportDialogs(list, seen)
+}
+
+// passesEventFilter applies --filter to the title and the process name.
+func passesEventFilter(d *dialog) bool {
 	filter := strings.ToLower(strings.TrimSpace(eventFilter))
+	return strings.Contains(strings.ToLower(d.Title), filter) ||
+		strings.Contains(strings.ToLower(d.Process), filter)
+}
+
+// reportDialogs compares one look with the last one and updates seen.
+func reportDialogs(list []*dialog, seen map[string]*dialog) {
+	now := map[string]*dialog{}
 	for _, d := range list {
 		key := dialogKey(d)
-		if filter != "" &&
-			!strings.Contains(strings.ToLower(d.Title), filter) &&
-			!strings.Contains(strings.ToLower(d.Process), filter) {
+		if !passesEventFilter(d) {
 			// Not this one, but it stays in the seen map so that a dialog
 			// leaving the filter does not look like it appeared twice.
 			now[key] = d
@@ -688,7 +697,7 @@ func pollDialogs(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		emitEvent(fmt.Sprintf("dialog appeared: %q [%s]", d.Title, strings.Join(names, ", ")))
 	}
 	for key, d := range seen {
-		if _, still := now[key]; still {
+		if _, still := now[key]; still || !passesEventFilter(d) {
 			continue
 		}
 		eventLine("dialog-gone", windowFields(d))

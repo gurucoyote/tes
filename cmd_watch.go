@@ -98,6 +98,8 @@ reach the stream. Dialogs are searched in that process too (2026-11-12).`,
 			if len(args) > 0 {
 				positional(&eventsSeconds, args[0])
 			}
+			// root.go sets the filter only together with --sink.
+			eventFilter = filterText
 			target := uiaRoot
 			if eventsPickSpec != "" {
 				e, err := resolveWindowSpec(uiaRoot, uiaWalker, eventsPickSpec)
