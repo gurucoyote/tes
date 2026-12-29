@@ -294,29 +294,33 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 
 	before, _ := valueRead(pattern)
 	inFront := sameAsForeground(root, walker, windowTitle, int32(elementProcessID(elem)))
-	fgBefore := foregroundWindow()
 	// A window in the background first gets the paths that change the field
 	// without raising it: the legacy layer's SetValue, then WM_SETTEXT for a
 	// classic Edit (review F4). The ValuePattern is the fallback, and when it
 	// raises the window the focus is put back and the result says so.
 	wrote := ""
-	if !inFront {
-		if path, werr := backgroundWrite(elem, elementHWND(elem), text); werr == nil {
-			wrote = path
-			res.Raised = false
-		}
-	}
-	if wrote == "" {
-		if err := valueSet(pattern, text); err != nil {
-			res.Verdict = notDelivered
-			say("act: type %q window=%q chars=%d stage=%s result=error\n", name, scope, chars, st)
-			return res, fmt.Errorf("typing failed: %w", err)
+	write := func() error {
+		if !inFront {
+			if path, werr := backgroundWrite(elem, elementHWND(elem), text); werr == nil {
+				wrote = path
+				return nil
+			}
 		}
 		wrote = "ValuePattern"
-		if fgBefore != 0 && fgBefore != foregroundWindow() {
-			res.Raised = true
-			restoreFocus(fgBefore)
-		}
+		return valueSet(pattern, text)
+	}
+	var werr error
+	if inFront {
+		// Whatever comes to the front now was opened by the person's own
+		// window; there is nothing to give back.
+		werr = write()
+	} else {
+		res.Raised, werr = focusGuard(write)
+	}
+	if werr != nil {
+		res.Verdict = notDelivered
+		say("act: type %q window=%q chars=%d stage=%s result=error\n", name, scope, chars, st)
+		return res, fmt.Errorf("typing failed: %w", werr)
 	}
 	after, err := valueRead(pattern)
 	switch {
@@ -357,7 +361,7 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 // wmSetText is WM_SETTEXT, the message a classic Edit control takes.
 const wmSetText = 0x000C
 
-var procSendMessageW = user32.NewProc("SendMessageW")
+var procSendMessageTimeoutW = user32.NewProc("SendMessageTimeoutW")
 
 // backgroundWrite changes a field without raising its window: the legacy
 // layer's SetValue first, then WM_SETTEXT for a classic Edit with its own
@@ -369,15 +373,19 @@ func backgroundWrite(elem *wa.IUIAutomationElement, hwnd uintptr, text string) (
 	if legacyErr == nil {
 		return "legacy SetValue", nil
 	}
-	if hwnd == 0 {
+	// Any other window takes WM_SETTEXT as its caption and answers TRUE.
+	if hwnd == 0 || !isEditClass(windowClass(hwnd)) {
 		return "", legacyErr
 	}
 	p, perr := syscall.UTF16PtrFromString(text)
 	if perr != nil {
 		return "", perr
 	}
-	r, _, _ := procSendMessageW.Call(hwnd, wmSetText, 0, uintptr(unsafe.Pointer(p)))
-	if r == 0 {
+	// With a time limit: a program that hangs would hold the caller forever.
+	var answer uintptr
+	r, _, _ := procSendMessageTimeoutW.Call(hwnd, wmSetText, 0, uintptr(unsafe.Pointer(p)),
+		2 /* SMTO_ABORTIFHUNG */, 2000, uintptr(unsafe.Pointer(&answer)))
+	if r == 0 || answer == 0 {
 		return "", fmt.Errorf("WM_SETTEXT refused")
 	}
 	return "WM_SETTEXT", nil

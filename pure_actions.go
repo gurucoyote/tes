@@ -72,3 +72,9 @@ func isSecretName(name string) bool {
 	}
 	return false
 }
+
+// isEditClass names the window classes that take WM_SETTEXT as their content:
+// Edit, RichEdit20W, RICHEDIT50W, WindowsForms10.EDIT.app...
+func isEditClass(class string) bool {
+	return strings.Contains(strings.ToLower(class), "edit")
+}

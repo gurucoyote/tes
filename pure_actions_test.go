@@ -54,3 +54,14 @@ func TestIsSecretName(t *testing.T) {
 		}
 	}
 }
+
+func TestIsEditClass(t *testing.T) {
+	for class, want := range map[string]bool{
+		"Edit": true, "RICHEDIT50W": true, "WindowsForms10.EDIT.app.0.141b42a_r6_ad1": true,
+		"Chrome_RenderWidgetHostHWND": false, "Notepad": false, "": false,
+	} {
+		if got := isEditClass(class); got != want {
+			t.Errorf("isEditClass(%q) = %v, want %v", class, got, want)
+		}
+	}
+}
