@@ -146,3 +146,27 @@ func formatChanges(before, after map[string]string) []string {
 	}
 	return parts
 }
+
+// pickName finds the one name that is meant: the exact one first, otherwise
+// the only one that contains the text. Two hits are no choice; a write into the
+// first of them would end up in the wrong file.
+func pickName(names []string, want string) (int, error) {
+	hit := -1
+	var hits []string
+	for i, name := range names {
+		if strings.EqualFold(name, want) {
+			return i, nil
+		}
+		if strings.Contains(strings.ToLower(name), strings.ToLower(want)) {
+			hit = i
+			hits = append(hits, name)
+		}
+	}
+	switch len(hits) {
+	case 0:
+		return -1, fmt.Errorf("no %q open, only %q", want, names)
+	case 1:
+		return hit, nil
+	}
+	return -1, fmt.Errorf("%q fits %d of them: %q", want, len(hits), hits)
+}

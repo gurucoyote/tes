@@ -365,7 +365,7 @@ func activateWorkbook(app *ole.IDispatch, name string) error {
 	return err
 }
 
-// findWorkbook returns the workbook whose name contains the wanted part,
+// findWorkbook returns the one workbook whose name fits the wanted part,
 // without calling Workbook.Activate: Activate is what pulled the workbook - and
 // with it the Excel window - to the front while tes was only reading
 // (tes-edx, review F3). Reading goes through the returned dispatch instead.
@@ -379,7 +379,8 @@ func findWorkbook(app *ole.IDispatch, name string) (*ole.IDispatch, error) {
 		return nil, fmt.Errorf("no workbook list")
 	}
 	n, _ := v.Value().(int32)
-	needle := strings.ToLower(name)
+	var books []*ole.IDispatch
+	var names []string
 	for i := 1; i <= int(n); i++ {
 		entry, err := oleutil.GetProperty(list, "Item", int32(i))
 		if err != nil || entry == nil {
@@ -389,11 +390,35 @@ func findWorkbook(app *ole.IDispatch, name string) (*ole.IDispatch, error) {
 		if wb == nil {
 			continue
 		}
-		if strings.Contains(strings.ToLower(prop(wb, "Name")), needle) {
-			return wb, nil
-		}
+		books = append(books, wb)
+		names = append(names, prop(wb, "Name"))
 	}
-	return nil, fmt.Errorf("no workbook %q open", name)
+	i, err := pickName(names, name)
+	if err != nil {
+		return nil, fmt.Errorf("workbook: %w", err)
+	}
+	return books[i], nil
+}
+
+// activeCell is the active cell of the chosen workbook. Application.ActiveCell
+// belongs to the workbook in front, whatever workbook was asked for.
+func activeCell(app, chosen *ole.IDispatch) *ole.IDispatch {
+	if chosen == nil {
+		return sub(app, "ActiveCell")
+	}
+	windows := sub(chosen, "Windows")
+	if windows == nil {
+		return nil
+	}
+	v, err := oleutil.GetProperty(windows, "Item", int32(1))
+	if err != nil || v == nil {
+		return nil
+	}
+	w := v.ToIDispatch()
+	if w == nil {
+		return nil
+	}
+	return sub(w, "ActiveCell")
 }
 
 // colorHex reads the colour of a sub-object (Interior or Font) and turns
@@ -459,13 +484,8 @@ func propNumber(disp *ole.IDispatch, object string, field string) int {
 	return 0
 }
 
-// sheetList shows the sheets of the active workbook with their used range.
-func sheetList(app *ole.IDispatch, jsonOut bool) {
-	workbook := sub(app, "ActiveWorkbook")
-	if workbook == nil {
-		fmt.Println("no workbook open.")
-		return
-	}
+// sheetList shows the sheets of a workbook with their used range.
+func sheetList(workbook *ole.IDispatch, jsonOut bool) {
 	list := sub(workbook, "Worksheets")
 	if list == nil {
 		fmt.Println("sheet list not readable.")
@@ -497,7 +517,7 @@ func sheetList(app *ole.IDispatch, jsonOut bool) {
 			continue
 		}
 		marker := ""
-		if a := sub(app, "ActiveSheet"); a != nil && prop(a, "Name") == prop(ws, "Name") {
+		if a := sub(workbook, "ActiveSheet"); a != nil && prop(a, "Name") == prop(ws, "Name") {
 			marker = "  (active)"
 		}
 		used := ""
@@ -516,18 +536,13 @@ func sheetList(app *ole.IDispatch, jsonOut bool) {
 		}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetEscapeHTML(false)
-		_ = enc.Encode(map[string]any{"workbook": prop(sub(app, "ActiveWorkbook"), "Name"), "sheets": rows})
+		_ = enc.Encode(map[string]any{"workbook": prop(workbook, "Name"), "sheets": rows})
 	}
 }
 
 // nameList shows the named ranges of the workbook. A name can afterwards
 // be used directly as a range: --excel --range "MeinBereich".
-func nameList(app *ole.IDispatch, jsonOut bool) {
-	workbook := sub(app, "ActiveWorkbook")
-	if workbook == nil {
-		fmt.Println("no workbook open.")
-		return
-	}
+func nameList(workbook *ole.IDispatch, jsonOut bool) {
 	list := sub(workbook, "Names")
 	if list == nil {
 		fmt.Println("name list not readable.")
@@ -573,7 +588,7 @@ func nameList(app *ole.IDispatch, jsonOut bool) {
 		}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetEscapeHTML(false)
-		_ = enc.Encode(map[string]any{"workbook": prop(sub(app, "ActiveWorkbook"), "Name"), "count": n, "names": rows})
+		_ = enc.Encode(map[string]any{"workbook": prop(workbook, "Name"), "count": n, "names": rows})
 	}
 }
 
@@ -616,27 +631,25 @@ func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookCho
 	if workbook == nil {
 		workbook = sub(app, "ActiveWorkbook")
 	}
-	if workbook != nil && !jsonOut {
+	if workbook == nil {
+		fmt.Println("no workbook open.")
+		return
+	}
+	if !jsonOut {
 		fmt.Printf("workbook: %s\n", prop(workbook, "Name"))
 		fmt.Printf("path:     %s\n", prop(workbook, "FullName"))
 		fmt.Printf("modified: saved=%s\n", prop(workbook, "Saved"))
 	}
 	if blaetter {
-		sheetList(app, jsonOut)
+		sheetList(workbook, jsonOut)
 		return
 	}
 	if namen {
-		nameList(app, jsonOut)
+		nameList(workbook, jsonOut)
 		return
 	}
 
-	// A chosen workbook answers ActiveSheet itself; only without a choice the
-	// question goes to the application (tes-edx, review F3).
-	wsSource := app
-	if chosen != nil {
-		wsSource = chosen
-	}
-	ws := sub(wsSource, "ActiveSheet")
+	ws := sub(workbook, "ActiveSheet")
 	if ws != nil && !jsonOut {
 		fmt.Printf("sheet:    %s\n", prop(ws, "Name"))
 	}
@@ -672,7 +685,7 @@ func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookCho
 	// JSON without a range: the state of the active cell, so a calling script
 	// never has to parse the human layout.
 	if jsonOut && area == "" {
-		cell := sub(app, "ActiveCell")
+		cell := activeCell(app, chosen)
 		if cell == nil {
 			fmt.Fprintln(os.Stderr, "active cell not readable.")
 			os.Exit(1)
@@ -711,7 +724,7 @@ func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookCho
 		return
 	}
 
-	cell := sub(app, "ActiveCell")
+	cell := activeCell(app, chosen)
 	if cell == nil {
 		fmt.Println("active cell not readable.")
 		return

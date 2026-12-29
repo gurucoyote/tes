@@ -192,3 +192,12 @@ func TestFormatChanges(t *testing.T) {
 		t.Errorf("got %s, want %s", got, want)
 	}
 }
+
+func TestPickName(t *testing.T) {
+	names := []string{"Plan-alt.xlsx", "Plan.xlsx", "Kosten.xlsx"}
+	for want, index := range map[string]int{"plan.xlsx": 1, "kosten": 2, "alt": 0, "Plan": -1, "Umsatz": -1} {
+		if got, err := pickName(names, want); got != index || (err != nil) != (index < 0) {
+			t.Errorf("pickName(%q) = %d, %v, want %d", want, got, err, index)
+		}
+	}
+}
