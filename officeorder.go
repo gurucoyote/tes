@@ -86,7 +86,14 @@ func wordAppendOrder(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 	}
 	name := prop(doc, "Name")
 	where := fmt.Sprintf("document %q via %s", name, via)
-	if strings.Contains(prop(sub(doc, "Content"), "Text"), text) {
+	// The text alone proves nothing, it may have stood there before; the
+	// document has to have grown as well.
+	after := sub(doc, "Content")
+	if after == nil {
+		return where, "unverifiable", "the call went through, but the body is not readable"
+	}
+	grown, _ := strconv.Atoi(prop(after, "End"))
+	if grown > end && strings.Contains(prop(after, "Text"), text) {
 		return where, "confirmed", "the text is in the document"
 	}
 	return where, "unverifiable", "the call went through, but the text is not in the body"
@@ -120,11 +127,11 @@ func excelSetOrder(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 	if err != nil || rng == nil {
 		return "", "error", "cell " + cell + " not reachable"
 	}
-	if err := put(rng.ToIDispatch(), "Value", value); err != nil {
+	if err := put(rng.ToIDispatch(), "Value", typedValue(value)); err != nil {
 		return "", "error", "write failed: " + err.Error()
 	}
 	back := prop(rng.ToIDispatch(), "Value")
-	if strings.TrimSpace(back) == strings.TrimSpace(value) {
+	if sameCellValue(back, value) {
 		return "cell " + cell + " via " + via, "confirmed", "read back " + back
 	}
 	return "cell " + cell + " via " + via, "unverifiable", "wrote " + value + ", read back " + back
