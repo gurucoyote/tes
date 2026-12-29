@@ -168,7 +168,13 @@ func emitEvent(text string) {
 }
 
 // handlePropertyChanged runs in the UIA thread. Read only, no blocking.
-func handlePropertyChanged(this *ole.IUnknown, sender *wa.IUIAutomationElement, propertyId int32, newValue uintptr) uintptr {
+//
+// The new value is a VARIANT by value, four stack words on 386. A stdcall
+// callback removes its own arguments, so all four have to be declared even
+// though nobody reads them. On amd64 the VARIANT is one pointer and the extra
+// parameters are never looked at.
+func handlePropertyChanged(this *ole.IUnknown, sender *wa.IUIAutomationElement, propertyId int32,
+	_, _, _, _ uintptr) uintptr {
 	if sender == nil {
 		return 0
 	}
