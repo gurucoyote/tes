@@ -164,7 +164,7 @@ func (w winRef) header() string {
 	if w.node.offscreen {
 		s += "  (offscreen)"
 	}
-	return s
+	return cleanText(s)
 }
 
 // findWindowByIndex returns the window with the number from the list.
@@ -190,7 +190,7 @@ func dumpCompact(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		pad := indent + strings.Repeat("  ", depth-1)
 		line := nd.kind
 		if nd.name != "" {
-			line += " " + strings.TrimSpace(nd.name)
+			line += " " + strings.TrimSpace(cleanText(nd.name))
 		}
 		fmt.Printf("%s%s\n", pad, line)
 		if txt, state, _ := textOfElement(child); state == textKnown && strings.TrimSpace(txt) != "" {
@@ -199,7 +199,7 @@ func dumpCompact(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 				if l == "" {
 					continue
 				}
-				fmt.Printf("%s      %s\n", pad, l)
+				fmt.Printf("%s      %s\n", pad, cleanText(l))
 			}
 		}
 		return true
@@ -314,7 +314,7 @@ func modeNotifications(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 		}
 		found++
 		nd, _ := cachedNode(e)
-		fmt.Printf("[%d] embedded dialog  %s  {%s}\n", w.index, nd.name, nd.class)
+		fmt.Printf("[%d] embedded dialog  %s  {%s}\n", w.index, cleanText(nd.name), cleanText(nd.class))
 		deep = dumpCompact(e, walker, maxDepth, b, "    ").deep || deep
 		fmt.Println()
 		e.Release()

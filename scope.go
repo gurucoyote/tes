@@ -61,7 +61,7 @@ func (s windowScope) resolveWithin(w winRef, walker *wa.IUIAutomationTreeWalker,
 	if emb := embeddedDialog(w.elem, walker, 4, b); emb != nil {
 		nd, _ := cachedNode(emb)
 		if nd.name != "" && strings.Contains(strings.ToLower(nd.name), s.titlePart) {
-			return scopeHit{elem: emb, header: nd.name + " (" + w.header() + ")", borrowed: true}, true
+			return scopeHit{elem: emb, header: cleanText(nd.name) + " (" + w.header() + ")", borrowed: true}, true
 		}
 		emb.Release()
 	}

@@ -8,13 +8,15 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 )
 
 func writeJSON(v any) {
 	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
-		fmt.Println("{}")
-		return
+		// An empty object would pass for an answer.
+		fmt.Fprintln(os.Stderr, "json:", err)
+		os.Exit(1)
 	}
 	fmt.Println(string(b))
 }

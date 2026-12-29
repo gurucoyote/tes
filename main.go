@@ -68,7 +68,7 @@ func listWindows(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		if kind == "" {
 			kind = "-"
 		}
-		name := w.node.name
+		name := cleanText(w.node.name)
 		if len([]rune(name)) > 40 {
 			name = string([]rune(name)[:39]) + "…"
 		}

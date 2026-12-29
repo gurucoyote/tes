@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -221,4 +222,43 @@ func TestAmbiguousWindowNamesPickNumbers(t *testing.T) {
 		}
 		e.Release()
 	})
+}
+
+// A window title is foreign text. A web page chooses it, and an escape
+// sequence in it would reach the terminal.
+func TestForeignTextStaysOnItsLine(t *testing.T) {
+	const evil = "x\x1b[2J\rpid=1\u009bZ"
+	btn := el("Button", evil)
+	edit := el("Edit", evil)
+	edit.text = "one\x1b[2J\ntwo"
+	dlg := el("Window", evil, el("Text", evil), btn, edit)
+	dlg.class = "#32770"
+	btn.id, btn.class = evil, evil
+	desk := el("Pane", "desktop", dlg)
+	out := onFakeTree(t, desk, func(w *wa.IUIAutomationTreeWalker) {
+		listWindows(desk.elem(), w)
+		modeNotifications(desk.elem(), w, 8, 20)
+		modeReport(desk.elem(), w, 8, 20, false)
+		findElements(desk.elem(), w, "x", 8, 20, 0, "")
+		dumpText(desk.elem(), w, 8, nil)
+		printTree(desk.elem(), 8, nil)
+	})
+	wantAll(t, out, "two")
+	for _, line := range strings.Split(out, "\n") {
+		if strings.ContainsAny(line, "\x1b\r\u009b") {
+			t.Errorf("control character in %q", line)
+		}
+	}
+}
+
+func TestReportJSONHasNoNull(t *testing.T) {
+	dlg := el("Window", "empty")
+	dlg.class = "#32770"
+	desk := el("Pane", "desktop", dlg)
+	out := onFakeTree(t, desk, func(w *wa.IUIAutomationTreeWalker) {
+		modeReport(desk.elem(), w, 8, 20, true)
+	})
+	if !json.Valid([]byte(out)) || strings.Contains(out, "null") {
+		t.Errorf("a reader has to check for null in:\n%s", out)
+	}
 }

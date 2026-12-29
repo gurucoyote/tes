@@ -130,3 +130,17 @@ func TestWindowScopeNames(t *testing.T) {
 		t.Error(`"id:" hit an element without an AutomationId`)
 	}
 }
+
+func TestCleanText(t *testing.T) {
+	for in, want := range map[string]string{
+		"Grüße 👩‍💻\tx":       "Grüße 👩‍💻\tx",
+		"a\r\nb":             "a  b",
+		"\x1b]0;owned\x07ok": " ]0;owned ok",
+		"\u009b2Jx":          " 2Jx",
+		"a\u2028b\x00":       "a b ",
+	} {
+		if got := cleanText(in); got != want {
+			t.Errorf("cleanText(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

@@ -32,10 +32,10 @@ func (n node) line() string {
 		b.WriteString(" " + strconv.Quote(n.name))
 	}
 	if n.autoID != "" {
-		b.WriteString(" [id=" + n.autoID + "]")
+		b.WriteString(" [id=" + cleanText(n.autoID) + "]")
 	}
 	if n.class != "" {
-		b.WriteString(" {" + n.class + "}")
+		b.WriteString(" {" + cleanText(n.class) + "}")
 	}
 	if n.offscreen {
 		b.WriteString(" (offscreen)")

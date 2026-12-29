@@ -154,6 +154,8 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		Process:   processName(nd.pid),
 		PID:       nd.pid,
 		Embedded:  eingebettet,
+		Texts:     []string{},
+		Buttons:   []button{},
 
 		defaultID: dialogDefaultID(e),
 	}
@@ -481,15 +483,15 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 		if d.Embedded {
 			kind = "embedded in the program window"
 		}
-		fmt.Printf("dialog %d: %s\n", i+1, d.Title)
+		fmt.Printf("dialog %d: %s\n", i+1, cleanText(d.Title))
 		if d.Title == "" {
 			fmt.Printf("dialog %d: (no title)\n", i+1)
 		}
-		fmt.Printf("  process: %s (pid %d), %s, %s\n", d.Process, d.PID, d.ClassName, kind)
+		fmt.Printf("  process: %s (pid %d), %s, %s\n", d.Process, d.PID, cleanText(d.ClassName), kind)
 		if len(d.Texts) > 0 {
 			fmt.Println("  text:")
 			for _, t := range d.Texts {
-				fmt.Printf("    %s\n", t)
+				fmt.Printf("    %s\n", cleanText(t))
 			}
 		}
 		if len(d.Buttons) > 0 {
@@ -509,13 +511,13 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 				if k.Pattern != "" {
 					extra += " (" + k.Pattern + ")"
 				}
-				fmt.Printf("    %s%s\n", k.Name, extra)
+				fmt.Printf("    %s%s\n", cleanText(k.Name), extra)
 			}
 		}
 		if len(d.Fields) > 0 {
 			fmt.Println("  input fields:")
 			for _, f := range d.Fields {
-				fmt.Printf("    %s\n", f)
+				fmt.Printf("    %s\n", cleanText(f))
 			}
 		}
 		fmt.Println()
@@ -561,7 +563,7 @@ func modeReportPress(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 			buttonName = chosen.Buttons[0].Name
 		}
 		if buttonName == "" {
-			fmt.Fprintf(os.Stderr, "dialog %d (%s) has no button to press\n", n, chosen.Title)
+			fmt.Fprintf(os.Stderr, "dialog %d (%s) has no button to press\n", n, cleanText(chosen.Title))
 			os.Exit(2)
 		}
 	} else {
@@ -585,12 +587,12 @@ func modeReportPress(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 				for _, b := range d.Buttons {
 					names = append(names, b.Name)
 				}
-				fmt.Fprintf(os.Stderr, "  dialog %d: %s [%s]\n", i+1, d.Title, strings.Join(names, ", "))
+				fmt.Fprintf(os.Stderr, "  dialog %d: %s [%s]\n", i+1, cleanText(d.Title), cleanText(strings.Join(names, ", ")))
 			}
 			os.Exit(2)
 		case len(titles) > 1:
 			fmt.Fprintf(os.Stderr, "%q appears in %d dialogs (%s); give the dialog number instead\n",
-				target, len(titles), strings.Join(titles, ", "))
+				target, len(titles), cleanText(strings.Join(titles, ", ")))
 			os.Exit(2)
 		}
 		chosen, buttonName = hit, target
@@ -602,7 +604,7 @@ func modeReportPress(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 			number = i + 1
 		}
 	}
-	fmt.Printf("dialog %d: %s\n", number, chosen.Title)
+	fmt.Printf("dialog %d: %s\n", number, cleanText(chosen.Title))
 	fmt.Printf("pressing: %q\n", buttonName)
 	if chosen.Title == "" {
 		fmt.Println("note: the dialog has no title, so the button is searched everywhere")

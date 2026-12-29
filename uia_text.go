@@ -138,7 +138,7 @@ func dumpText(target *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 			fmt.Printf("%s%s\n", indent(depth), nd.line())
 			fmt.Printf("%sTextPattern: %d characters, HRESULT 0x%08x\n", indent(depth+1), utf8.RuneCountInString(txt), uint32(code))
 			for _, line := range splitLines(txt, 60) {
-				fmt.Printf("%s| %s\n", indent(depth+1), line)
+				fmt.Printf("%s| %s\n", indent(depth+1), cleanText(line))
 			}
 		case textAbsent:
 			absent++

@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // orderIndices returns the order to read the elements in.
@@ -193,4 +194,16 @@ func readPositionals(args []string, picked bool, depth, seconds int) (title stri
 		*dst = v
 	}
 	return title, depth, seconds, nil
+}
+
+// cleanText makes foreign text safe to print on one line: a window title can
+// come from a web page, and a carriage return or an escape sequence in it would
+// overwrite the line or reach the terminal. Matching and JSON keep the original.
+func cleanText(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r != '\t' && unicode.IsControl(r) || r == '\u2028' || r == '\u2029' {
+			return ' '
+		}
+		return r
+	}, s)
 }
