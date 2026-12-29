@@ -17,6 +17,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -57,6 +58,7 @@ count.
 The number covers the UIA tree, not the keyboard path.`,
 		Example: `  tes latency --in Outlook --minutes 30 --out latency.jsonl
   scripts/latency-report.py latency.jsonl`,
+		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			return runLatency()
 		},
@@ -74,13 +76,16 @@ The number covers the UIA tree, not the keyboard path.`,
 
 func runLatency() error {
 	if latency.out == "" {
-		return fmt.Errorf("latency: --out is required, the rounds go to a file")
+		return &exitError{errors.New("latency: --out is required, the rounds go to a file"), 2}
+	}
+	if latency.in != "" && latency.pick != "" {
+		return &exitError{errors.New("latency: --in and --pick both name the window, give one"), 2}
 	}
 	if latency.interval <= 0 {
-		return fmt.Errorf("latency: --interval must be positive")
+		return &exitError{errors.New("latency: --interval must be positive"), 2}
 	}
-	if latency.rounds == 0 && latency.minutes <= 0 {
-		return fmt.Errorf("latency: give --minutes or --rounds")
+	if latency.rounds < 0 || latency.rounds == 0 && latency.minutes <= 0 {
+		return &exitError{errors.New("latency: give --minutes or --rounds"), 2}
 	}
 
 	file, err := os.OpenFile(latency.out, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
@@ -150,9 +155,9 @@ func measureRound(spec string) latencySample {
 	}
 
 	target, err := resolveWindowSpec(uiaRoot, uiaWalker, spec)
-	if err != nil || target == nil {
+	if err != nil {
 		s.Window = spec
-		s.Error = "window not found"
+		s.Error = err.Error()
 		s.MS = time.Since(start).Milliseconds()
 		return s
 	}
