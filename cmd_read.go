@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 
 	wa "github.com/hnakamur/w32uiautomation"
@@ -53,8 +52,8 @@ three modes, one set of window and time flags:
               order (top to bottom, then left to right, 8 pixel tolerance)
 
 Depth and seconds are positional after the window: "tes read Notepad 6 25"
-reads six levels deep with a 25 second time limit. WINDOW may be omitted when
---pick is given.
+reads six levels deep with a 25 second time limit. With --pick the window is
+omitted and the numbers come first: "tes read --pick 4 6 30".
 
 The dialogs mode looks at every window and takes no window argument. With
 --press it reads and acts in one call: the target is a number from the report or
@@ -149,27 +148,10 @@ func readMode(hasWindowArg bool) (string, error) {
 	return mode, nil
 }
 
-// readArgs splits "TITEL [tiefe] [sekunden]" and fills the flag values.
+// readArgs reads the window and the limits from the arguments and the flags.
 func readArgs(args []string) (title string, index, depth, seconds int, err error) {
-	depth, seconds = readDepth, readSeconds
-	if len(args) == 0 && readPick == 0 {
-		return "", 0, 0, 0, errors.New("name a window or give --pick")
-	}
-	if len(args) > 0 {
-		title = args[0]
-	}
-	// Positional numbers after the title: depth first, then seconds.
-	if len(args) > 1 {
-		if v, e := strconv.Atoi(args[1]); e == nil {
-			depth = v
-		}
-	}
-	if len(args) > 2 {
-		if v, e := strconv.Atoi(args[2]); e == nil {
-			seconds = v
-		}
-	}
-	return title, readPick, depth, seconds, nil
+	title, depth, seconds, err = readPositionals(args, readPick != 0, readDepth, readSeconds)
+	return title, readPick, depth, seconds, err
 }
 
 // runText prints the text of one window through the TextPattern.

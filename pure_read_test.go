@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"slices"
 	"testing"
 )
@@ -49,4 +51,60 @@ func FuzzOrderIndicesPermutation(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestReadPositionals(t *testing.T) {
+	cases := []struct {
+		args           []string
+		picked         bool
+		title          string
+		depth, seconds int
+		fails          bool
+	}{
+		{args: []string{"Notepad"}, title: "Notepad", depth: 8, seconds: 20},
+		{args: []string{"Notepad", "6", "25"}, title: "Notepad", depth: 6, seconds: 25},
+		{args: []string{"6", "25"}, title: "6", depth: 25, seconds: 20},
+		// README: "tes read --pick 4 6 30" is window 4, depth 6, 30 seconds.
+		{args: []string{"6", "30"}, picked: true, depth: 6, seconds: 30},
+		{args: []string{"6"}, picked: true, depth: 6, seconds: 20},
+		{picked: true, depth: 8, seconds: 20},
+		{args: []string{"Notepad"}, picked: true, fails: true},
+		{args: []string{"Document", "one", "2"}, fails: true},
+		{args: []string{"Notepad", "6", "25", "7"}, fails: true},
+		{args: []string{" "}, fails: true},
+		{fails: true},
+	}
+	for _, c := range cases {
+		title, depth, seconds, err := readPositionals(c.args, c.picked, 8, 20)
+		if c.fails {
+			if exitCodeFor(err, true) != 2 {
+				t.Errorf("%q picked=%v: err %v, want a usage error", c.args, c.picked, err)
+			}
+			continue
+		}
+		if err != nil || title != c.title || depth != c.depth || seconds != c.seconds {
+			t.Errorf("%q picked=%v = %q %d %d %v, want %q %d %d", c.args, c.picked,
+				title, depth, seconds, err, c.title, c.depth, c.seconds)
+		}
+	}
+}
+
+func TestExitCodeFor(t *testing.T) {
+	missing := &exitError{errors.New("no window"), exitNotFound}
+	cases := []struct {
+		err     error
+		started bool
+		want    int
+	}{
+		{nil, true, 0},
+		{errors.New("unknown flag: --x"), false, 2},
+		{errors.New("COM failed"), true, 1},
+		{missing, true, 5},
+		{fmt.Errorf("read: %w", missing), true, 5},
+	}
+	for _, c := range cases {
+		if got := exitCodeFor(c.err, c.started); got != c.want {
+			t.Errorf("exitCodeFor(%v, %v) = %d, want %d", c.err, c.started, got, c.want)
+		}
+	}
 }

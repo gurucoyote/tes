@@ -87,8 +87,8 @@ auf den Schirm zu schreiben; je Lauf eine Kopfzeile mit Zeitpunkt und Aufruf,
 eine kurze Meldung auf stderr nennt die Datei. Gedacht fuer --watch, --events
 und --notifications, damit man Dialoge melden statt suchen kann.
 
-Ein unbekannter Schalter endet mit "unknown option", der Nutzungshilfe und
-Rückgabewert 2 - er wird nicht als Fenstertitel gesucht.
+Ein unbekannter Schalter endet mit "unknown flag" und Rückgabewert 2 - er wird
+nicht als Fenstertitel gesucht.
 
 Vor einer Aktion lohnt --patterns: es sagt, ob drücken, umschalten oder
 auswählen der richtige Weg ist, statt es zu raten. Beispiel Excel: die

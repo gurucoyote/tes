@@ -3,6 +3,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -62,7 +63,7 @@ func windowByIndex(index int) string {
 
 // errNeedTarget is the mistake of every command that needs exactly one window.
 func errNeedTarget() error {
-	return fmt.Errorf("name a window or give --pick")
+	return &exitError{errors.New("name a window or give --pick"), 2}
 }
 
 // nodePID reads the process id of an element without keeping a reference.
@@ -85,7 +86,7 @@ func resolveWindow(title string, index int) (*wa.IUIAutomationElement, error) {
 	if index > 0 {
 		e := findWindowByIndex(uiaRoot, uiaWalker, index)
 		if e == nil {
-			return nil, fmt.Errorf("no window with number %d", index)
+			return nil, &exitError{fmt.Errorf("no window with number %d", index), exitNotFound}
 		}
 		return e, nil
 	}
@@ -104,7 +105,7 @@ func resolveWindow(title string, index int) (*wa.IUIAutomationElement, error) {
 	}
 	switch len(hits) {
 	case 0:
-		return nil, fmt.Errorf("no window %q found", title)
+		return nil, &exitError{fmt.Errorf("no window %q found", title), exitNotFound}
 	case 1:
 		return hits[0], nil
 	}

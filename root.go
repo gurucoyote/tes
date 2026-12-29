@@ -34,9 +34,12 @@ var (
 
 func main() {
 	if err := newRootCmd().Execute(); err != nil {
-		os.Exit(1)
+		os.Exit(exitCodeFor(err, commandStarted))
 	}
 }
+
+// commandStarted is set once cobra has accepted the command line.
+var commandStarted bool
 
 const rootLong = `tes reads the accessibility (UIA) tree of Windows windows and prints it as
 text. It reads dialogs, toasts, Excel and Word without a keyboard, a click or
@@ -78,6 +81,7 @@ func newRootCmd() *cobra.Command {
 			return nil
 		},
 		PersistentPreRunE: func(c *cobra.Command, args []string) error {
+			commandStarted = true
 			if c.Annotations["noUIA"] == "true" {
 				// No UIA tree, but COM may still be needed: the Excel and Word
 				// readers reach their application over COM (tes-edx).

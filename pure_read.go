@@ -3,7 +3,13 @@
 
 package main
 
-import "sort"
+import (
+	"errors"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+)
 
 // orderIndices returns the order to read the elements in.
 //
@@ -133,4 +139,58 @@ func keepRealColumns(columns [][]int) (kept [][]int, lone []int) {
 		}
 	}
 	return kept, lone
+}
+
+// exitError carries the process exit code that belongs to an error. The codes
+// are the ones the README lists.
+type exitError struct {
+	err  error
+	code int
+}
+
+func (e *exitError) Error() string { return e.err.Error() }
+func (e *exitError) Unwrap() error { return e.err }
+
+// exitCodeFor maps the error of a run to its exit code. started says whether
+// the command itself ran: an error before that is a mistake in the arguments.
+func exitCodeFor(err error, started bool) int {
+	var e *exitError
+	switch {
+	case err == nil:
+		return 0
+	case errors.As(err, &e):
+		return e.code
+	case !started:
+		return 2
+	}
+	return 1
+}
+
+// readPositionals splits "[WINDOW] [depth] [seconds]". With --pick the window
+// is already named, so the numbers start at the first argument.
+func readPositionals(args []string, picked bool, depth, seconds int) (title string, d, s int, err error) {
+	usage := func(format string, a ...any) (string, int, int, error) {
+		return "", 0, 0, &exitError{fmt.Errorf(format, a...), 2}
+	}
+	numbers := args
+	if !picked {
+		if len(args) == 0 || strings.TrimSpace(args[0]) == "" {
+			return usage("name a window or give --pick")
+		}
+		title, numbers = args[0], args[1:]
+	}
+	if len(numbers) > 2 {
+		return usage("too many arguments: %q; put a title with spaces in quotes", numbers[2:])
+	}
+	for i, dst := range []*int{&depth, &seconds}[:len(numbers)] {
+		v, e := strconv.Atoi(numbers[i])
+		if e != nil {
+			if picked {
+				return usage("%q is not a number; give a window title or --pick, not both", numbers[i])
+			}
+			return usage("%q is not a number; put a title with spaces in quotes", numbers[i])
+		}
+		*dst = v
+	}
+	return title, depth, seconds, nil
 }
