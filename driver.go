@@ -2,7 +2,11 @@
 
 package main
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+	"unicode/utf8"
+)
 
 // pageDriver is what the toolbar, the relay and the debug helpers need from an
 // engine. WebKit and Firefox look very different inside, but they answer the
@@ -27,15 +31,25 @@ type pageDriver interface {
 func pressKeyJS(eval func(string) (string, error), insert func(string) error, key string) error {
 	switch key {
 	case "enter":
-		_, err := eval(`(function(){
+		// Only the focused element counts. Falling back to the first button of
+		// the page would press something nobody has chosen.
+		did, err := eval(`(function(){
 			var e = document.activeElement;
+			if (e && (e.isContentEditable || e.tagName === "TEXTAREA")) return "newline";
+			if (e && e.matches && e.matches("button, a[href], summary, input[type=button], input[type=submit], input[type=reset], input[type=image]")) { e.click(); return "click"; }
 			if (e && e.form && e.form.requestSubmit) { e.form.requestSubmit(); return "submit"; }
 			if (e && e.form) { e.form.submit(); return "submit"; }
-			var b = document.querySelector("button, input[type=submit]");
-			if (b) { b.click(); return "click"; }
 			return "nothing";
 		})()`)
-		return err
+		switch {
+		case err != nil:
+			return err
+		case did == "newline":
+			return insert("\n")
+		case did == "nothing":
+			return errors.New("press: enter has no effect, no field, button or link has the focus")
+		}
+		return nil
 	case "tab":
 		_, err := eval(`(function(){
 			var all = Array.prototype.slice.call(document.querySelectorAll("a[href],button,input,select,textarea,[tabindex]")).filter(function(el){ return el.offsetParent !== null; });
@@ -50,7 +64,7 @@ func pressKeyJS(eval func(string) (string, error), insert func(string) error, ke
 		_, err := eval(`document.activeElement && document.activeElement.blur(); "blur"`)
 		return err
 	}
-	if len(key) != 1 {
+	if utf8.RuneCountInString(key) != 1 {
 		return fmt.Errorf("press: unsupported key %q", key)
 	}
 	return insert(key)
@@ -58,15 +72,19 @@ func pressKeyJS(eval func(string) (string, error), insert func(string) error, ke
 
 // clickAtJS clicks at page coordinates through the page itself.
 func clickAtJS(eval func(string) (string, error), x, y float64) error {
-	_, err := eval(fmt.Sprintf(`(function(){
+	// The dispatched click event activates the element by itself; a click()
+	// on top would send a form twice and turn a checkbox back.
+	tag, err := eval(fmt.Sprintf(`(function(){
 		var el = document.elementFromPoint(%f, %f);
 		if (!el) return "none";
 		["mousedown","mouseup","click"].forEach(function(t){
 			el.dispatchEvent(new MouseEvent(t, {bubbles: true, cancelable: true, clientX: %f, clientY: %f}));
 		});
-		el.click && el.click();
 		return el.tagName;
 	})()`, x, y, x, y))
+	if err == nil && tag == "none" {
+		return fmt.Errorf("click: no element at %g,%g", x, y)
+	}
 	return err
 }
 
