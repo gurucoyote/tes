@@ -202,8 +202,27 @@ func startTray(mw *walk.MainWindow, spec *traySpec, run func(string, goja.Callab
 	cb := spec.onClick
 	if cb != nil {
 		ni.MouseDown().Attach(func(x, y int, button walk.MouseButton) {
-			run("tray", cb)
+			if button == walk.LeftButton {
+				run("tray", cb)
+			}
 		})
+		// walk does not pass on the Enter key of the notification area, so the
+		// keyboard reaches the callback through the context menu.
+		open := walk.NewAction()
+		label := spec.text
+		if label == "" {
+			label = tip
+		}
+		if label == "" {
+			label = "Open"
+		}
+		if err := open.SetText(label); err != nil {
+			return nil, fmt.Errorf("tray menu: %w", err)
+		}
+		open.Triggered().Attach(func() { run("tray", cb) })
+		if err := ni.ContextMenu().Actions().Add(open); err != nil {
+			return nil, fmt.Errorf("tray menu: %w", err)
+		}
 	}
 	if err := ni.SetVisible(true); err != nil {
 		return nil, fmt.Errorf("tray visible: %w", err)
