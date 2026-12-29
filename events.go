@@ -72,6 +72,11 @@ func pumpMessages(d time.Duration) {
 	}
 }
 
+// pinnedHandlers keeps every handler reachable. UIA holds only a raw pointer
+// that the garbage collector does not see; a handler whose last Go reference is
+// the registration call would be collected while events still arrive.
+var pinnedHandlers []any
+
 // --- Handler for property changes ------------------------------------------
 
 type propHandler struct {
@@ -217,6 +222,7 @@ func newPropHandler() *propHandler {
 		HandlePropertyChangedEvent: syscall.NewCallback(handlePropertyChanged),
 	}
 	h.RawVTable = (*any)(unsafe.Pointer(vt))
+	pinnedHandlers = append(pinnedHandlers, h)
 	return h
 }
 
@@ -307,6 +313,7 @@ func newStructHandler() *structHandler {
 		HandleAutomationEvent: syscall.NewCallback(handleAutomationEvent),
 	}
 	h.RawVTable = (*any)(unsafe.Pointer(vt))
+	pinnedHandlers = append(pinnedHandlers, h)
 	return h
 }
 
@@ -373,6 +380,7 @@ func newFocusHandler() *focusHandler {
 		HandleFocusChangedEvent: syscall.NewCallback(handleFocusChanged),
 	}
 	h.RawVTable = (*any)(unsafe.Pointer(vt))
+	pinnedHandlers = append(pinnedHandlers, h)
 	return h
 }
 
