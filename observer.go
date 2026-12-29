@@ -26,14 +26,6 @@ import (
 	"time"
 )
 
-// observerEvent is one line the GUI may show. It carries data only.
-type observerEvent struct {
-	Time   string `json:"time"`
-	Kind   string `json:"kind"` // dialog, appeared, vanished, title
-	Window string `json:"window"`
-	Detail string `json:"detail,omitempty"`
-}
-
 type observer struct {
 	interval time.Duration
 	locks    *windowLocks
@@ -209,30 +201,4 @@ func isDialogClass(class string) bool {
 		return true
 	}
 	return false
-}
-
-// condenser removes the noise before anything is shown: the same event on the
-// same window within five seconds is one event, and at most one event leaves
-// per 300 ms.
-func condense(in <-chan observerEvent, every time.Duration, quiet time.Duration) <-chan observerEvent {
-	out := make(chan observerEvent, 16)
-	go func() {
-		defer close(out)
-		lastSeen := map[string]time.Time{}
-		var lastSent time.Time
-		for e := range in {
-			key := e.Kind + "|" + e.Window
-			if t, ok := lastSeen[key]; ok && time.Since(t) < quiet {
-				lastSeen[key] = time.Now()
-				continue
-			}
-			if !lastSent.IsZero() && time.Since(lastSent) < every {
-				continue
-			}
-			lastSeen[key] = time.Now()
-			lastSent = time.Now()
-			out <- e
-		}
-	}()
-	return out
 }
