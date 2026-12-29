@@ -67,6 +67,11 @@ type actTarget struct {
 	windowsBefore int
 	titleBefore   string
 	fgBefore      uintptr
+	// pids are the processes a raised window can belong to: the one of the
+	// element and the one of its top level window, which differ for store
+	// apps. Read before the action, because a UIA call blocks while a modal
+	// dialog holds it.
+	pids [2]uint32
 	// before is a shallow witness of the window content, taken only where an
 	// effect would show inside the window instead of in the window set (A6).
 	before string
@@ -243,6 +248,7 @@ func (t *actTarget) perform() actionOutcome {
 	}
 	t.windowsBefore, t.titleBefore = windowSet()
 	t.fgBefore = foregroundWindow()
+	t.pids = [2]uint32{elementProcessID(t.elem), windowPID(t.topHWND())}
 	if t.needsWindowWitness() {
 		t.before = t.windowWitness()
 	}
@@ -271,10 +277,29 @@ func (t *actTarget) perform() actionOutcome {
 	// Raised answers "did tes bring the window forward". A target that was in
 	// front can open a dialog that takes the foreground; that is the program's
 	// own doing, not tes raising anything (tes-35x, measured 16.11.2026).
-	if !t.inFront && t.fgBefore != 0 && t.fgBefore != foregroundWindow() {
+	// The pattern steps give the focus back themselves; the legacy layer and
+	// BM_CLICK raise nothing by intent, but the program may.
+	if !t.raised && !t.inFront && out.Verdict.delivered() && t.cameForwardSoon() {
 		out.Raised = true
+		if !restoreFocus(t.fgBefore) {
+			out.Notes = append(out.Notes, "The window came to the front and the focus could not be given back.")
+		}
 	}
 	return out
+}
+
+// cameForwardSoon waits as long as focusGuard does: a dialog the action opens
+// takes the foreground a moment after the effect has shown.
+func (t *actTarget) cameForwardSoon() bool {
+	for deadline := time.Now().Add(400 * time.Millisecond); ; time.Sleep(20 * time.Millisecond) {
+		now := foregroundWindow()
+		if cameForward(t.fgBefore, now, windowPID(now), t.pids) {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+	}
 }
 
 // rungs is the order of the steps for this action and this stage.
@@ -325,13 +350,6 @@ func (t *actTarget) legacyRung(pid32 uint32) rung {
 			// An error is an answer without delivery; no answer at all means
 			// the call is still running in the program.
 			t.ran = t.ran || !returned || err == nil
-			// raised means tes brought the window forward. When the target was
-			// already in front, a foreground change is the target's own doing -
-			// a dialog it opened, for instance - and must not be reported as
-			// ours (tes-35x, measured 16.11.2026).
-			if !t.inFront && t.fgBefore != 0 && t.fgBefore != foregroundWindow() {
-				t.raised = true
-			}
 			if !returned {
 				// A modal dialog is holding the call: that dialog is the
 				// effect, and the actor must stay free for other orders.

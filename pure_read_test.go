@@ -144,3 +144,27 @@ func TestCleanText(t *testing.T) {
 		}
 	}
 }
+
+func TestCameForward(t *testing.T) {
+	target := [2]uint32{7, 8}
+	for _, c := range []struct {
+		name        string
+		before, now uintptr
+		pid         uint32
+		want        bool
+	}{
+		{"target raised", 1, 2, 7, true},
+		{"frame of a store app raised", 1, 2, 8, true},
+		{"user switched to another program", 1, 3, 9, false},
+		{"nothing changed", 1, 1, 7, false},
+		{"between two windows", 1, 0, 0, false},
+		{"unknown before", 0, 2, 7, false},
+	} {
+		if got := cameForward(c.before, c.now, c.pid, target); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+	if cameForward(1, 2, 0, [2]uint32{}) {
+		t.Error("a window without a process counts as the target")
+	}
+}

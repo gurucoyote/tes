@@ -207,3 +207,10 @@ func cleanText(s string) string {
 		return r
 	}, s)
 }
+
+// cameForward reports whether the target took the foreground. A change to any
+// other program is the user switching windows, which nobody may undo.
+func cameForward(before, now uintptr, nowPID uint32, target [2]uint32) bool {
+	return before != 0 && now != 0 && now != before && nowPID != 0 &&
+		(nowPID == target[0] || nowPID == target[1])
+}
