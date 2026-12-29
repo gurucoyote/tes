@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 	"unsafe"
+
+	"github.com/lxn/win"
 )
 
 // The engine in these tests is the test program itself, started once more with
@@ -51,7 +53,11 @@ func fakeEngine() {
 	fmt.Sscan(os.Getenv(engineEnv), &stray)
 	kind, _ := syscall.GetFileType(stray)
 	var n uint32
-	msg := fmt.Sprintf(`{"method":"up","args":%q,"stray":%d}`+"\x00", strings.Join(os.Args[1:], "|"), kind)
+	var si startupInfo
+	kernel32DLL.NewProc("GetStartupInfoW").Call(uintptr(unsafe.Pointer(&si)))
+	console, _, _ := kernel32DLL.NewProc("GetConsoleWindow").Call()
+	msg := fmt.Sprintf(`{"method":"up","args":%q,"stray":%d,"show":%d,"console":%d}`+"\x00",
+		strings.Join(os.Args[1:], "|"), kind, si.ShowWindow, console)
 	if syscall.WriteFile(out, []byte(msg), &n, nil) != nil {
 		os.Exit(3)
 	}
@@ -78,7 +84,7 @@ func startEngine(t *testing.T, args []string, keep bool) (*pipeConn, string) {
 		exe, _ = os.Executable()
 	}
 	up := make(chan string, 1)
-	c, err := spawnPipe(exe, args, frameNul, keep, func(msg []byte) { up <- string(msg) })
+	c, err := spawnPipe(exe, args, frameNul, win.SW_SHOWNOACTIVATE, keep, func(msg []byte) { up <- string(msg) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +101,7 @@ func startEngine(t *testing.T, args []string, keep bool) (*pipeConn, string) {
 func TestPipeEngineGetsArgsAndOnlyItsHandles(t *testing.T) {
 	args := []string{`--user-data-dir=C:\Users\Max Muster\tes profile`, `-profile`, `C:\a b\`, `say "hi"`, ``}
 	_, ev := startEngine(t, args, false)
-	want := fmt.Sprintf(`"args":%q,"stray":0`, strings.Join(args, "|"))
+	want := fmt.Sprintf(`"args":%q,"stray":0,"show":4,"console":0`, strings.Join(args, "|"))
 	if !strings.Contains(ev, want) {
 		t.Errorf("engine reports %s\nwant %s", ev, want)
 	}

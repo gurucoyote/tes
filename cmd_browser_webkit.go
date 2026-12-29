@@ -32,7 +32,9 @@ type webkitClient struct {
 // to a page.
 func startWebkit(exe, profile string) (*webkitClient, error) {
 	c := &webkitClient{}
-	conn, err := spawnPipe(exe, []string{"--inspector-pipe", "--user-data-dir=" + profile}, frameNul, browserFlags.keep, c.targets.event)
+	// Without --no-startup-window the build opens a window of its own next to
+	// the one of createPage (WinMain.cpp), and that empty one was embedded.
+	conn, err := spawnPipe(exe, []string{"--inspector-pipe", "--user-data-dir=" + profile, "--no-startup-window"}, frameNul, firstShow(), browserFlags.keep, c.targets.event)
 	if err != nil {
 		return nil, err
 	}

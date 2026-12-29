@@ -22,7 +22,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -122,7 +121,25 @@ Closing the tes window closes the browser, unless --keep is given.`,
 	return cmd
 }
 
-var browserProcess *exec.Cmd
+var browserProcess *os.Process
+
+// firstShow is the state a browser is asked to open its window in. One that is
+// going to be embedded must not take the foreground for the time before that.
+// Chromium follows it only without --window-size and --window-position, and
+// hidden is no choice: it shows and activates the window then
+// (browser_window_state.cc, hwnd_message_handler.cc).
+func firstShow() uint16 {
+	if browserFlags.separate {
+		return 0
+	}
+	return win.SW_SHOWNOACTIVATE
+}
+
+// park puts a window that will be embedded outside the screen until then.
+func park(h win.HWND) {
+	win.SetWindowPos(h, 0, -20000, -20000, 0, 0, win.SWP_NOSIZE|win.SWP_NOZORDER|win.SWP_NOACTIVATE)
+}
+
 var browserCaption int32
 
 func runBrowser() error {
@@ -182,18 +199,23 @@ func runBrowser() error {
 			// written into DevToolsActivePort in the profile.
 			"--remote-debugging-port=0",
 			"--app=" + url,
-			fmt.Sprintf("--window-size=%d,%d", browserFlags.width, browserFlags.height),
 		}
-		browserProcess = exec.Command(exe, args...)
-		if err := browserProcess.Start(); err != nil {
+		if browserFlags.separate {
+			args = append(args, fmt.Sprintf("--window-size=%d,%d", browserFlags.width, browserFlags.height))
+		}
+		var err error
+		if browserProcess, err = startWindowed(exe, args, firstShow()); err != nil {
 			return fmt.Errorf("browser: start: %w", err)
 		}
-		pid := int32(browserProcess.Process.Pid)
+		pid := int32(browserProcess.Pid)
 		browserPID = pid
 		child, err := waitForWindow(pid, 20*time.Second)
 		if err != nil {
 			stopBrowser()
 			return err
+		}
+		if !browserFlags.separate {
+			park(child)
 		}
 		// Let the page finish its first layout as a normal window.
 		time.Sleep(2 * time.Second)
@@ -251,15 +273,16 @@ func runBrowser() error {
 		}
 		engineDriver = drv
 		browserPID = drv.pid()
-		child, err := waitForWindow(drv.pid(), 30*time.Second)
-		if err != nil {
-			drv.close()
-			engineDriver = nil
-			return err
-		}
-		foreign = child
-		browserCaption = 0
-
+		parked := make(chan struct{})
+		go func() {
+			defer close(parked)
+			if browserFlags.separate {
+				return
+			}
+			if h, err := waitForWindow(drv.pid(), 30*time.Second); err == nil {
+				park(h)
+			}
+		}()
 		switch c := drv.(type) {
 		case *webkitClient:
 			err = c.attachPage()
@@ -272,6 +295,18 @@ func runBrowser() error {
 			stopBrowser()
 			return fmt.Errorf("browser: %s page: %w", browserFlags.engine, err)
 		}
+		// Firefox and WebKit open the window together with the page.
+		child, err := waitForWindow(drv.pid(), 30*time.Second)
+		if err != nil {
+			stopBrowser()
+			return err
+		}
+		<-parked // or it would move the window out of the widget again
+		if !browserFlags.separate {
+			park(child)
+		}
+		foreign = child
+		browserCaption = 0
 		if err := drv.navigate(url); err != nil {
 			// The window stays: it shows the error page, and the address can
 			// be corrected.
@@ -377,7 +412,7 @@ func runBrowser() error {
 	// list instead of restoring a live session. Chromium's own buttons are not
 	// reachable in app mode, and without a debugging port tes cannot ask the
 	// browser to go back.
-	var settle func()
+	var settle, adopt func()
 	history := []string{}
 	pos := -1
 	if browserFlags.url != "" {
@@ -396,6 +431,9 @@ func runBrowser() error {
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return
+		}
+		if !browserFlags.separate && !browserFlags.overlay {
+			adopt()
 		}
 		settle()
 	}
@@ -584,7 +622,7 @@ func runBrowser() error {
 	// the window as a top-level one and the page tree vanished (measured
 	// 12.11.2026), so the browser keeps its small caption.
 	var ownStyle uintptr
-	adopt := func() {
+	adopt = func() {
 		style := win.GetWindowLongPtr(foreign, win.GWL_STYLE)
 		if style&win.WS_CHILD == 0 {
 			ownStyle = style
@@ -820,13 +858,13 @@ func stopBrowser() {
 		engineDriver = nil
 		return
 	}
-	if browserProcess == nil || browserProcess.Process == nil {
+	if browserProcess == nil {
 		return
 	}
 	// The started process is the browser's main process; killing it takes the
 	// renderers with it because Chromium watches its parent. The profile is
 	// free only when it has ended.
-	browserProcess.Process.Kill()
+	browserProcess.Kill()
 	browserProcess.Wait()
 	browserProcess = nil
 }
@@ -862,7 +900,7 @@ func waitForWindow(pid int32, limit time.Duration) (win.HWND, error) {
 		if h != 0 {
 			return h, nil
 		}
-		time.Sleep(100 * time.Millisecond)
+		time.Sleep(30 * time.Millisecond)
 	}
 	return 0, fmt.Errorf("browser: no window of the started browser appeared")
 }

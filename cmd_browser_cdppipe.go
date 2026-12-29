@@ -40,6 +40,9 @@ func startChromiumPipe(exe, profile, url string) (*cdpPipeClient, error) {
 		// NVDA does not ask for a window it does not recognise as a browser.
 		// This flag makes the engine announce itself from the start.
 		"--force-renderer-accessibility",
+		// Before it is embedded the window is outside the screen, and it has
+		// to do its layout there.
+		"--disable-features=CalculateNativeWinOcclusion",
 	}
 	if url != "" {
 		args = append(args, url)
@@ -51,7 +54,7 @@ func startChromiumPipe(exe, profile, url string) (*cdpPipeClient, error) {
 	if os.Getenv("TES_CDP_FRAME") == "len" {
 		mode = frameLenLE
 	}
-	conn, err := spawnPipe(exe, args, mode, browserFlags.keep, nil)
+	conn, err := spawnPipe(exe, args, mode, firstShow(), browserFlags.keep, nil)
 	if err != nil {
 		return nil, err
 	}

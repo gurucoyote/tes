@@ -117,8 +117,9 @@ func openInheritable(path string, access, create uint32) (syscall.Handle, error)
 }
 
 // startProcess starts exe with fds as its C descriptors 0 and up. The child
-// inherits these handles and those in also, and no others.
-func startProcess(exe string, args []string, fds, also []syscall.Handle) (syscall.ProcessInformation, error) {
+// inherits these handles and those in also, and no others. show is the state
+// the program is asked to give its first window, 0 for no wish.
+func startProcess(exe string, args []string, show uint16, fds, also []syscall.Handle) (syscall.ProcessInformation, error) {
 	var pi syscall.ProcessInformation
 	line := syscall.EscapeArg(exe)
 	for _, a := range args {
@@ -161,11 +162,18 @@ func startProcess(exe string, args []string, fds, also []syscall.Handle) (syscal
 	si.Cb = uint32(unsafe.Sizeof(si))
 	si.Flags = syscall.STARTF_USESTDHANDLES
 	si.StdInput, si.StdOutput, si.StdErr = fds[0], fds[1], fds[2]
+	if show != 0 {
+		si.Flags |= syscall.STARTF_USESHOWWINDOW
+		si.ShowWindow = show
+	}
 	si.CbReserved2 = uint16(len(block))
 	si.Reserved2 = &block[0]
-	const extendedStartupInfo = 0x00080000 // EXTENDED_STARTUPINFO_PRESENT
+	const (
+		extendedStartupInfo = 0x00080000 // EXTENDED_STARTUPINFO_PRESENT
+		createNoWindow      = 0x08000000 // a console program gets no console window
+	)
 	r, _, err := procCreateProcessW.Call(uintptr(unsafe.Pointer(path)), uintptr(unsafe.Pointer(cmdline)), 0, 0, 1,
-		extendedStartupInfo, 0, 0, uintptr(unsafe.Pointer(&si)), uintptr(unsafe.Pointer(&pi)))
+		extendedStartupInfo|createNoWindow, 0, 0, uintptr(unsafe.Pointer(&si)), uintptr(unsafe.Pointer(&pi)))
 	runtime.KeepAlive(inherit) // the list only points to it
 	if r == 0 {
 		return pi, fmt.Errorf("create process: %w", err)
@@ -182,8 +190,8 @@ type pipeConn struct {
 
 // spawnPipe starts exe with args, hands it fds 3 and 4, and returns the parent
 // side of both pipes. When tes ends, however it ends, the engine finds its pipe
-// closed and quits; keep prevents that.
-func spawnPipe(exe string, args []string, mode frameMode, keep bool, onEvent func([]byte)) (*pipeConn, error) {
+// closed and quits; keep prevents that. show is as in startProcess.
+func spawnPipe(exe string, args []string, mode frameMode, show uint16, keep bool, onEvent func([]byte)) (*pipeConn, error) {
 	var ours, theirs []syscall.Handle
 	started := false
 	defer func() {
@@ -232,7 +240,7 @@ func spawnPipe(exe string, args []string, mode frameMode, keep bool, onEvent fun
 		// Holding our ends itself, the engine sees no end when tes leaves.
 		also = ours
 	}
-	pi, err := startProcess(exe, args, []syscall.Handle{nul, out, out, childRead, childWrite}, also)
+	pi, err := startProcess(exe, args, show, []syscall.Handle{nul, out, out, childRead, childWrite}, also)
 	if err != nil {
 		return nil, err
 	}
@@ -254,4 +262,20 @@ func (c *pipeConn) close() {
 		c.process = 0
 		c.w.Close()
 	}
+}
+
+// startWindowed starts a program that talks over something else than pipes.
+func startWindowed(exe string, args []string, show uint16) (*os.Process, error) {
+	nul, err := openInheritable("NUL", syscall.GENERIC_READ|syscall.GENERIC_WRITE, syscall.OPEN_EXISTING)
+	if err != nil {
+		return nil, err
+	}
+	defer syscall.CloseHandle(nul)
+	pi, err := startProcess(exe, args, show, []syscall.Handle{nul, nul, nul}, nil)
+	if err != nil {
+		return nil, err
+	}
+	syscall.CloseHandle(pi.Thread)
+	defer syscall.CloseHandle(pi.Process) // the pid stays taken until FindProcess has its own
+	return os.FindProcess(int(pi.ProcessId))
 }

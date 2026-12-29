@@ -518,7 +518,8 @@ eingebettet, mit --embed: das Browserfenster wird echtes Kind der Fläche, Titel
 und Leiste in einem Fenster. Der Seiteninhalt ist für tes lesbar, 209 bis 626
 Knoten je Seite, aber NVDA kommt nur über Objekt-Navigation an die Seite heran
 und bietet keinen Lesemodus. Zweimal von Martin bestätigt (12.11.2026), deshalb
-nicht mehr die Vorgabe.
+nicht mehr die Vorgabe. Der Browser startet dafür ohne Aktivierung und wartet
+außerhalb des Bildschirms, bis er eingebettet ist; ebenso bei --overlay.
 
 Der Grund ist Chromium, nicht tes: den Baum des Seiteninhalts gibt es nur für
 ein oberstes Fenster seines Prozesses frei. Drei Versuche halfen nicht:
