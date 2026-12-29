@@ -73,8 +73,10 @@ func excelRangeData(app *ole.IDispatch, area string) (map[string]any, error) {
 	if ws == nil {
 		return nil, fmt.Errorf("no sheet readable")
 	}
-	var cells []any
-	cells = cellsForMacro(ws, area, 200, cells)
+	cells, err := cellsForMacro(ws, area, 200)
+	if err != nil {
+		return nil, err
+	}
 	return map[string]any{
 		"workbook": prop(workbook, "Name"),
 		"sheet":    prop(ws, "Name"),
@@ -84,15 +86,18 @@ func excelRangeData(app *ole.IDispatch, area string) (map[string]any, error) {
 	}, nil
 }
 
-// cellsForMacro collects the cells as simple objects for JavaScript.
-func cellsForMacro(ws *ole.IDispatch, area string, maxCells int, collect []any) []any {
+// cellsForMacro collects the cells as simple objects for JavaScript. A range
+// that cannot be read is an error: an empty list would tell the macro that the
+// cells are empty.
+func cellsForMacro(ws *ole.IDispatch, area string, maxCells int) ([]any, error) {
+	collect := []any{}
 	v, err := oleutil.GetProperty(ws, "Range", area)
 	if err != nil || v == nil {
-		return collect
+		return nil, fmt.Errorf("range %q not reachable: %v", area, err)
 	}
 	r := v.ToIDispatch()
 	if r == nil {
-		return collect
+		return nil, fmt.Errorf("range %q not reachable", area)
 	}
 	// Rows and Columns are ranges themselves, the count is in Count.
 	rows, columns := 0, 0
@@ -102,14 +107,15 @@ func cellsForMacro(ws *ole.IDispatch, area string, maxCells int, collect []any) 
 	if cs := sub(r, "Columns"); cs != nil {
 		columns = number(cs, "Count")
 	}
-	if rows*columns > maxCells {
-		return collect
+	// Whole columns overflow the 32-bit product, so it is a division.
+	if columns == 0 || rows > maxCells/columns {
+		return nil, fmt.Errorf("range %q: %d rows by %d columns is more than the limit of %d cells", area, rows, columns, maxCells)
 	}
 	// Through Range.Cells with a running index: Item with two indices
 	// finds nothing in late binding (proven 09.11.2026).
 	cells := sub(r, "Cells")
 	if cells == nil {
-		return collect
+		return nil, fmt.Errorf("range %q: cells not readable", area)
 	}
 	for n := 1; n <= rows*columns; n++ {
 		cv, err := oleutil.GetProperty(cells, "Item", int32(n))
@@ -130,7 +136,7 @@ func cellsForMacro(ws *ole.IDispatch, area string, maxCells int, collect []any) 
 			"bold":         boldOf(c),
 		})
 	}
-	return collect
+	return collect, nil
 }
 
 // startMacro builds a fresh VM, plugs in the actions and runs the code.
@@ -259,34 +265,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 	})
 
 	// retry and assert as helpers in the macro, as in roderik.
-	_ = vm.Set("retry", func(call goja.FunctionCall) goja.Value {
-		fn, ok := goja.AssertFunction(call.Argument(0))
-		if !ok {
-			panic(vm.NewGoError(fmt.Errorf("retry: first argument must be a function")))
-		}
-		attempts, pause := 3, 500
-		if arg := call.Argument(1); !goja.IsUndefined(arg) && !goja.IsNull(arg) {
-			obj := arg.ToObject(vm)
-			if v := obj.Get("attempts"); v != nil && !goja.IsUndefined(v) {
-				attempts = int(v.ToInteger())
-			}
-			if v := obj.Get("pause"); v != nil && !goja.IsUndefined(v) {
-				pause = int(v.ToInteger())
-			}
-		}
-		var last error
-		for i := 0; i < attempts; i++ {
-			if _, err := fn(goja.Undefined()); err == nil {
-				return vm.ToValue(true)
-			} else {
-				last = err
-			}
-			if i < attempts-1 {
-				time.Sleep(time.Duration(pause) * time.Millisecond)
-			}
-		}
-		panic(vm.NewGoError(fmt.Errorf("retry: failed after %d attempts: %v", attempts, last)))
-	})
+	_ = vm.Set("retry", macroRetry(vm, time.Now().Add(timeout)))
 
 	_ = vm.Set("assert", func(call goja.FunctionCall) goja.Value {
 		if call.Argument(0).ToBoolean() {
@@ -314,8 +293,8 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 			panic(vm.NewGoError(fmt.Errorf("typeKeys: object with text and in missing")))
 		}
 		obj := call.Argument(0).ToObject(vm)
-		text := obj.Get("text").String()
-		window := strings.TrimSpace(obj.Get("in").String())
+		text := macroText(vm, obj, "typeKeys", "text")
+		window := strings.TrimSpace(macroText(vm, obj, "typeKeys", "in"))
 		yes := false
 		if v := obj.Get("yes"); v != nil && !goja.IsUndefined(v) && !goja.IsNull(v) {
 			yes = v.ToBoolean()
@@ -335,9 +314,9 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 			panic(vm.NewGoError(fmt.Errorf("typeInto: object with field, text and in missing")))
 		}
 		obj := call.Argument(0).ToObject(vm)
-		field := strings.TrimSpace(obj.Get("field").String())
-		text := obj.Get("text").String()
-		window := strings.TrimSpace(obj.Get("in").String())
+		field := strings.TrimSpace(macroText(vm, obj, "typeInto", "field"))
+		text := macroText(vm, obj, "typeInto", "text")
+		window := strings.TrimSpace(macroText(vm, obj, "typeInto", "in"))
 		yes := false
 		if v := obj.Get("yes"); v != nil && !goja.IsUndefined(v) && !goja.IsNull(v) {
 			yes = v.ToBoolean()
@@ -359,11 +338,15 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 			panic(vm.NewGoError(fmt.Errorf("shot: object with in or pick missing")))
 		}
 		obj := call.Argument(0).ToObject(vm)
-		title := strings.TrimSpace(obj.Get("in").String())
-		out := strings.TrimSpace(obj.Get("out").String())
-		index := 0
+		title, out, index := "", "", 0
+		if v := obj.Get("out"); v != nil && !goja.IsUndefined(v) && !goja.IsNull(v) {
+			out = strings.TrimSpace(v.String()) // without it takeShot names the file
+		}
 		if v := obj.Get("pick"); v != nil && !goja.IsUndefined(v) && !goja.IsNull(v) {
 			index = int(v.ToInteger())
+		}
+		if index == 0 {
+			title = strings.TrimSpace(macroText(vm, obj, "shot", "in"))
 		}
 		res, err := takeShot(k.root, k.walker, title, index, out)
 		if err != nil {
