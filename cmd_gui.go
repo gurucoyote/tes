@@ -18,7 +18,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"time"
 
 	"github.com/dop251/goja"
 	"github.com/lxn/walk"
@@ -137,7 +136,11 @@ func runGUIScript(path, resultPath string) error {
 		// report the window as gone.
 		var then goja.Callable
 		if v := jsProp(obj, "then"); v != nil && !goja.IsUndefined(v) && !goja.IsNull(v) {
-			then, _ = goja.AssertFunction(v)
+			fn, ok := goja.AssertFunction(v)
+			if !ok {
+				refuse(vm, "act: then must be a function, got %v", v)
+			}
+			then = fn
 		}
 		if then == nil {
 			reply, err := client.submit(r)
@@ -151,11 +154,8 @@ func runGUIScript(path, resultPath string) error {
 			if err != nil {
 				reply = actReply{Num: r.Num, Action: r.Action, Verdict: "error", Error: err.Error()}
 			}
-			if state.mw == nil {
-				return
-			}
-			state.mw.Synchronize(func() {
-				then(goja.Undefined(), state.vm.ToValue(replyMap(reply)))
+			state.window.do(func() {
+				state.call("act then", then, vm.ToValue(replyMap(reply)))
 			})
 		}()
 		return vm.ToValue(map[string]any{"pending": true})
@@ -175,9 +175,9 @@ func runGUIScript(path, resultPath string) error {
 	// observer's events as {time, kind, window, detail}. Both are what makes
 	// the window work like a program instead of a form (tes-3lf).
 	vm.Set("tick", func(call goja.FunctionCall) goja.Value {
-		ms := call.Argument(0).ToInteger()
-		if ms < int64(minTick/time.Millisecond) {
-			panic(vm.NewGoError(fmt.Errorf("tick: interval must be at least %d ms", minTick/time.Millisecond)))
+		every, err := tickInterval(call.Argument(0).ToInteger())
+		if err != nil {
+			panic(vm.NewGoError(err))
 		}
 		fn, ok := goja.AssertFunction(call.Argument(1))
 		if !ok {
@@ -186,7 +186,7 @@ func runGUIScript(path, resultPath string) error {
 		if state.mw != nil {
 			panic(vm.NewGoError(fmt.Errorf("tick has to be called before the window is built")))
 		}
-		state.ticks = append(state.ticks, tickSpec{every: time.Duration(ms) * time.Millisecond, fn: fn})
+		state.ticks = append(state.ticks, tickSpec{every: every, fn: fn})
 		return goja.Undefined()
 	})
 

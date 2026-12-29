@@ -1,8 +1,11 @@
 package main
 
 import (
+	"math"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/dop251/goja"
 )
@@ -104,6 +107,70 @@ func TestGUIValueFieldNames(t *testing.T) {
 	got, err := vm.RunString(`v.row + "/" + v.cells[0]`)
 	if err != nil || got.String() != "2/a" {
 		t.Errorf("got %v %v, want 2/a", got, err)
+	}
+}
+
+func TestWindowQueueKeepsEarlyWork(t *testing.T) {
+	var q windowQueue
+	var got []string
+	q.do(func() { got = append(got, "early") })
+	if len(got) != 0 {
+		t.Fatal("ran before the window existed")
+	}
+	q.open(func(f func()) { f() })
+	q.do(func() { got = append(got, "late") })
+	if strings.Join(got, ",") != "early,late" {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestTickInterval(t *testing.T) {
+	for _, ms := range []int64{0, 19, -5, math.MaxInt64, 1e15} {
+		if d, err := tickInterval(ms); err == nil {
+			t.Errorf("%d ms was taken as %s", ms, d)
+		}
+	}
+	if d, err := tickInterval(500); err != nil || d != 500*time.Millisecond {
+		t.Errorf("500 ms: %s %v", d, err)
+	}
+}
+
+// Two ticks with the same interval fire together. Neither may take the turn of
+// the other, and only a run that is still going counts as skipped.
+func TestTicksDoNotStarveEachOther(t *testing.T) {
+	ui := make(chan func(), 100)
+	stop := make(chan struct{})
+	var a, b, skips, slow atomic.Int32
+	post := func(f func()) { ui <- f }
+	count := func(n *atomic.Int32) func(time.Duration) { return func(time.Duration) { n.Add(1) } }
+	go runTick(20*time.Millisecond, stop, post, func() { a.Add(1); time.Sleep(3 * time.Millisecond) }, count(&skips), count(&slow))
+	go runTick(20*time.Millisecond, stop, post, func() { b.Add(1); time.Sleep(3 * time.Millisecond) }, count(&skips), count(&slow))
+	end := time.After(600 * time.Millisecond)
+	for done := false; !done; {
+		select {
+		case f := <-ui:
+			f()
+		case <-end:
+			done = true
+		}
+	}
+	close(stop)
+	if a.Load() < 10 || b.Load() < 10 {
+		t.Errorf("runs: %d and %d, want both near 30", a.Load(), b.Load())
+	}
+}
+
+func TestSlowTickIsSkippedAndReported(t *testing.T) {
+	stop := make(chan struct{})
+	ui := make(chan func(), 100)
+	var skips, slow, runs atomic.Int32
+	go runTick(20*time.Millisecond, stop, func(f func()) { ui <- f },
+		func() { runs.Add(1); time.Sleep(110 * time.Millisecond) },
+		func(time.Duration) { skips.Add(1) }, func(time.Duration) { slow.Add(1) })
+	(<-ui)()
+	close(stop)
+	if len(ui) > 1 || skips.Load() == 0 || slow.Load() != 1 {
+		t.Errorf("waiting %d, skipped %d, slow %d; want at most 1, some, 1", len(ui), skips.Load(), slow.Load())
 	}
 }
 

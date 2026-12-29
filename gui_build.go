@@ -35,6 +35,9 @@ type guiState struct {
 	mw   *walk.MainWindow
 	vm   *goja.Runtime
 
+	// window is the way for other goroutines to the window thread.
+	window windowQueue
+
 	// getters read the current value of every named element. They are filled
 	// while the window is built, because the widget pointers only exist then.
 	getters map[string]func() any
@@ -65,6 +68,8 @@ type guiState struct {
 	eventQueue   []observerEvent
 	eventDropped int
 	tickSkips    int
+	// scriptErrors belongs to the window thread, like the callbacks it counts.
+	scriptErrors int
 
 	// snapshot holds the values taken while the window still existed. After
 	// Close() the widgets are disposed and answer empty, so the values have to
@@ -154,6 +159,7 @@ func buildAndRun(state *guiState) error {
 		return fmt.Errorf("create window: %w", err)
 	}
 	state.mw = mw
+	state.window.open(mw.Synchronize)
 
 	// The tray icon belongs to the window and disappears with it.
 	tray, trayErr := startTray(mw, state.root.tray, b.runAction)
@@ -206,12 +212,6 @@ func buildAndRun(state *guiState) error {
 			state.stopPump()
 		}
 	})
-
-	// Closing from a callback, or from a script that runs while the window is
-	// up, has to happen on the UI thread.
-	b.onClose = func() {
-		mw.Synchronize(func() { mw.Close() })
-	}
 
 	// Enter presses the focused button (tes-84u). The hook must live on the
 	// thread that runs the message loop, and that is this one.
@@ -300,28 +300,21 @@ func (b *guiBinder) registerValue(s *guiSpec, get func() any) {
 }
 
 // guiBinder carries the pieces widgets need at build time: the script runtime
-// for callbacks and the window handle for close().
+// for callbacks.
 type guiBinder struct {
-	state   *guiState
-	onClose func()
+	state *guiState
 	// after holds work that needs a created widget, e.g. the accessible name.
 	// Runs once the window exists.
 	after []func()
 }
 
-// handler turns a script callback into a walk event handler. The recover is
-// not optional: a script error must print and not take the process down.
+// handler turns a script callback into a walk event handler.
 func (b *guiBinder) handler(s *guiSpec, event string) walk.EventHandler {
 	cb, ok := s.events[event]
 	if !ok {
 		return nil
 	}
 	return func() {
-		defer func() {
-			if r := recover(); r != nil {
-				fmt.Fprintf(os.Stderr, "gui: script error in %s.%s: %v\n", s.kind, event, r)
-			}
-		}()
 		// The callback gets the current value of its own element, so a script
 		// can react to the text without asking for it again. goja.Callable
 		// takes this first and then the arguments - passing the value as the
@@ -330,9 +323,7 @@ func (b *guiBinder) handler(s *guiSpec, event string) walk.EventHandler {
 		if v, ok := b.state.valueOf(s.name); ok && b.state.vm != nil {
 			arg = b.state.vm.ToValue(v)
 		}
-		if _, err := cb(goja.Undefined(), arg); err != nil {
-			fmt.Fprintf(os.Stderr, "gui: script error in %s.%s: %v\n", s.kind, event, err)
-		}
+		b.state.call(s.kind+"."+event, cb, arg)
 	}
 }
 

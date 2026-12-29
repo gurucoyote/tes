@@ -107,19 +107,10 @@ func parseShortcut(text string) (walk.Modifiers, walk.Key, error) {
 	return mods, key, nil
 }
 
-// runAction calls a menu or tray callback on the window thread and swallows
-// script errors, like every other callback here.
+// runAction calls a menu, toolbar, status bar or tray callback.
 func (b *guiBinder) runAction(what string, cb goja.Callable) {
-	if cb == nil {
-		return
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			fmt.Fprintf(os.Stderr, "gui: script error in %s: %v\n", what, r)
-		}
-	}()
-	if _, err := cb(goja.Undefined()); err != nil {
-		fmt.Fprintf(os.Stderr, "gui: script error in %s: %v\n", what, err)
+	if cb != nil {
+		b.state.call(what, cb)
 	}
 }
 

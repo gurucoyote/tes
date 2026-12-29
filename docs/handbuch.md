@@ -183,7 +183,10 @@ Takt und Fensterereignisse (tes-3lf, seit 13.11.2026):
 Der Takt hat einen Mindestabstand von 20 ms. Dauert eine Runde länger als ihr
 Intervall, wird die nächste übersprungen und nicht gestapelt, damit nie zwei
 Läufe auf denselben Steuerelementen sitzen; die Zahl steht als skippedTicks im
-Ergebnis, die Dauer auf stderr. Ereignisse des Beobachters landen in einer
+Ergebnis, die Dauer auf stderr. Mehrere Takte zählen getrennt, keiner nimmt dem
+anderen die Runde. Nach dem Schließen läuft kein Rückruf mehr. Ein Fehler in
+einem Rückruf steht mit Zeile auf stderr und wird im Ergebnis als scriptErrors
+gezählt; das Fenster bleibt offen und der Rückgabewert 0. Ereignisse des Beobachters landen in einer
 Warteschlange (2000 Plätze, Pumpe alle 100 ms); nur ein echtes Duplikat
 (gleiche Art, Fenster und Detail innerhalb 300 ms) wird gefiltert, Verluste
 stehen als droppedEvents im Ergebnis. Aus einem Takt heraus schließt `close()`

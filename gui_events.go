@@ -14,6 +14,7 @@ package main
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -44,7 +45,7 @@ func startEventDisplay(mw *walk.MainWindow, label *walk.Label, deliver func(obse
 	}
 	obs := newObserver(nil)
 	if err := obs.start(); err != nil {
-		return nil, err
+		return func() {}, err
 	}
 	d := &eventDisplay{label: label, mw: mw}
 	d.stop = obs.stopNow
@@ -63,6 +64,9 @@ func startEventDisplay(mw *walk.MainWindow, label *walk.Label, deliver func(obse
 				seen[key] = time.Now()
 				continue
 			}
+			// Titles change all day long; what is older than the quiet time
+			// decides nothing any more.
+			maps.DeleteFunc(seen, func(_ string, t time.Time) bool { return time.Since(t) >= 300*time.Millisecond })
 			seen[key] = time.Now()
 			d.add(fmt.Sprintf("%s %s %s", e.Time, e.Kind, e.Window))
 			if deliver != nil {

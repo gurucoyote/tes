@@ -22,31 +22,28 @@ import (
 	"fmt"
 	"os"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/dop251/goja"
 )
 
-// tickSpec is one repeating callback, as asked for with tick(ms, fn).
-type tickSpec struct {
-	every time.Duration
-	fn    goja.Callable
-}
-
-// minTick is the shortest interval a script may ask for. Below that the window
-// thread would only run ticks and nothing else.
-const minTick = 20 * time.Millisecond
-
-// callTick runs one tick on the window thread and swallows script errors.
-func (s *guiState) callTick(t *tickSpec) {
+// call runs a script callback on the window thread and swallows its errors: a
+// script error is written and counted, it does not take the process down. After
+// the closing handler nothing runs any more, because the controls answer empty
+// then and a late callback would act on those empty values.
+func (s *guiState) call(what string, fn goja.Callable, args ...goja.Value) {
+	if s.snapshot != nil {
+		return
+	}
 	defer func() {
 		if r := recover(); r != nil {
-			fmt.Fprintf(os.Stderr, "gui: script error in tick: %v\n", r)
+			s.scriptErrors++
+			fmt.Fprintf(os.Stderr, "gui: script error in %s: %v\n", what, r)
 		}
 	}()
-	if _, err := t.fn(goja.Undefined()); err != nil {
-		fmt.Fprintf(os.Stderr, "gui: script error in tick: %v\n", err)
+	if _, err := fn(goja.Undefined(), args...); err != nil {
+		s.scriptErrors++
+		fmt.Fprintf(os.Stderr, "gui: script error in %s: %s\n", what, scriptErrorText(err))
 	}
 }
 
@@ -54,53 +51,21 @@ func (s *guiState) callTick(t *tickSpec) {
 // the window exists, because the callbacks touch widgets. The returned stop
 // function is safe to call more than once.
 func (s *guiState) startTicks() func() {
-	if len(s.ticks) == 0 || s.mw == nil {
-		return func() {}
-	}
 	stop := make(chan struct{})
 	var once sync.Once
-	var busy atomic.Int32
-	for i := range s.ticks {
-		t := &s.ticks[i]
-		go func() {
-			ticker := time.NewTicker(t.every)
-			defer ticker.Stop()
-			var last time.Duration
-			var runningSince atomic.Int64
-			for {
-				select {
-				case <-stop:
-					return
-				case <-ticker.C:
-					// A tick that is still running must not be re-entered: two
-					// runs touching the same widgets is the bug nobody sees.
-					// The skip is counted and written with the duration that
-					// caused it, so a slow script is visible instead of silent.
-					if !busy.CompareAndSwap(0, 1) {
-						s.eventMu.Lock()
-						s.tickSkips++
-						skips := s.tickSkips
-						s.eventMu.Unlock()
-						running := time.Duration(0)
-						if since := runningSince.Load(); since > 0 {
-							running = time.Since(time.Unix(0, since))
-						}
-						fmt.Fprintf(os.Stderr, "gui: tick skipped (number %d), the running one is at %s of a %s interval\n", skips, running.Round(time.Millisecond), t.every)
-						continue
-					}
-					start := time.Now()
-					runningSince.Store(start.UnixNano())
-					s.mw.Synchronize(func() {
-						defer busy.Store(0)
-						s.callTick(t)
-					})
-					last = time.Since(start)
-					if last > t.every {
-						fmt.Fprintf(os.Stderr, "gui: tick took %s, longer than its %s interval\n", last.Round(time.Millisecond), t.every)
-					}
-				}
-			}
-		}()
+	for _, t := range s.ticks {
+		go runTick(t.every, stop, s.window.do,
+			func() { s.call("tick", t.fn) },
+			func(running time.Duration) {
+				s.eventMu.Lock()
+				s.tickSkips++
+				skips := s.tickSkips
+				s.eventMu.Unlock()
+				fmt.Fprintf(os.Stderr, "gui: tick skipped (number %d), the running one is at %s of a %s interval\n", skips, running.Round(time.Millisecond), t.every)
+			},
+			func(took time.Duration) {
+				fmt.Fprintf(os.Stderr, "gui: tick took %s, longer than its %s interval\n", took.Round(time.Millisecond), t.every)
+			})
 	}
 	return func() { once.Do(func() { close(stop) }) }
 }
@@ -140,9 +105,6 @@ func (s *guiState) takeEvents() []observerEvent {
 // startEventPump delivers queued events whenever the window thread has time.
 // A slow tick delays them, it does not lose them.
 func (s *guiState) startEventPump() func() {
-	if s.mw == nil {
-		return func() {}
-	}
 	stop := make(chan struct{})
 	go func() {
 		ticker := time.NewTicker(eventPumpInterval)
@@ -156,7 +118,7 @@ func (s *guiState) startEventPump() func() {
 				if len(queued) == 0 {
 					continue
 				}
-				s.mw.Synchronize(func() {
+				s.window.do(func() {
 					for _, e := range queued {
 						s.deliverEvent(e)
 					}
@@ -181,15 +143,6 @@ func (s *guiState) deliverEvent(e observerEvent) {
 		"detail": e.Detail,
 	})
 	for _, fn := range s.eventFns {
-		func() {
-			defer func() {
-				if r := recover(); r != nil {
-					fmt.Fprintf(os.Stderr, "gui: script error in onEvent: %v\n", r)
-				}
-			}()
-			if _, err := fn(goja.Undefined(), payload); err != nil {
-				fmt.Fprintf(os.Stderr, "gui: script error in onEvent: %v\n", err)
-			}
-		}()
+		s.call("onEvent", fn, payload)
 	}
 }
