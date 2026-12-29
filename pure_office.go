@@ -6,8 +6,10 @@ package main
 import (
 	"fmt"
 	"image"
+	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -169,4 +171,37 @@ func pickName(names []string, want string) (int, error) {
 		return hit, nil
 	}
 	return -1, fmt.Errorf("%q fits %d of them: %q", want, len(hits), hits)
+}
+
+// officeNumber writes the number kinds of a COM VARIANT that need care. Go
+// prints a double from a million on as 1.234567e+06, and go-ole has no value at
+// all for a currency amount (an integer in ten thousandths) or a cell error.
+func officeNumber(vt uint16, val int64) (string, bool) {
+	switch vt {
+	case 5: // VT_R8
+		return strconv.FormatFloat(math.Float64frombits(uint64(val)), 'f', -1, 64), true
+	case 6: // VT_CY
+		sign := ""
+		n := uint64(val)
+		if val < 0 {
+			sign, n = "-", -n
+		}
+		text := fmt.Sprintf("%s%d.%04d", sign, n/10000, n%10000)
+		return strings.TrimRight(strings.TrimRight(text, "0"), "."), true
+	case 10: // VT_ERROR
+		// Excel hands out CVErr numbers under the prefix 0x800A.
+		names := map[uint32]string{2000: "#NULL!", 2007: "#DIV/0!", 2015: "#VALUE!",
+			2023: "#REF!", 2029: "#NAME?", 2036: "#NUM!", 2042: "#N/A"}
+		if name, ok := names[uint32(val)-0x800A0000]; ok {
+			return name, true
+		}
+		return fmt.Sprintf("error 0x%08X", uint32(val)), true
+	}
+	return "", false
+}
+
+// cellCount multiplies in 64 bits: a whole sheet has 2^34 cells, which is 0 in
+// the int of a 32-bit program and passed every size limit.
+func cellCount(rows, columns int) int64 {
+	return int64(rows) * int64(columns)
 }

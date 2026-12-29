@@ -50,8 +50,7 @@ is not meaningful while Excel sits behind another window.`,
 				modeExcelSet(excelSet, excelWorkbook)
 				return nil
 			}
-			modeExcel(excelRange, excelSheets, excelNames, excelJSON, excelWorkbook)
-			return nil
+			return modeExcel(excelRange, excelSheets, excelNames, excelJSON, excelWorkbook)
 		},
 	}
 	f := cmd.Flags()
@@ -62,6 +61,8 @@ is not meaningful while Excel sits behind another window.`,
 	f.BoolVar(&excelJSON, "json", false, "print the result as JSON")
 	f.StringVar(&excelWorkbook, "workbook", "", "workbook to read when several are open")
 	f.StringVar(&excelWorkbook, "in", "", "same as --workbook")
+	cmd.MarkFlagsMutuallyExclusive("set", "range", "sheets", "names")
+	cmd.MarkFlagsMutuallyExclusive("set", "json")
 	return cmd
 }
 
@@ -89,5 +90,6 @@ ValuePattern, so writing goes through "tes send-text".`,
 	f := cmd.Flags()
 	f.StringVar(&wordAppend, "append", "", "write one paragraph at the end of the document through COM")
 	f.BoolVar(&wordJSON, "json", false, "print the result as JSON")
+	cmd.MarkFlagsMutuallyExclusive("append", "json")
 	return cmd
 }

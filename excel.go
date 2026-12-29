@@ -10,6 +10,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -232,9 +233,16 @@ func modeWordAppend(text string) {
 
 // prop reads a property through COM, as text.
 func prop(disp *ole.IDispatch, name string, params ...any) string {
+	if disp == nil {
+		return ""
+	}
 	v, err := oleutil.GetProperty(disp, name, params...)
 	if err != nil || v == nil {
 		return ""
+	}
+	defer v.Clear()
+	if text, ok := officeNumber(uint16(v.VT), v.Val); ok {
+		return text
 	}
 	switch v.VT {
 	case ole.VT_BSTR:
@@ -252,6 +260,9 @@ func prop(disp *ole.IDispatch, name string, params ...any) string {
 
 // sub reads a sub-object property, for example Font or Interior.
 func sub(disp *ole.IDispatch, name string) *ole.IDispatch {
+	if disp == nil {
+		return nil
+	}
 	v, err := oleutil.GetProperty(disp, name)
 	if err != nil || v == nil {
 		return nil
@@ -283,35 +294,42 @@ type areaData struct {
 
 // cellRangeQuiet collects the cells; with json=true without output per cell,
 // so that stdout stays pure JSON.
-func cellRangeQuiet(sheet *ole.IDispatch, area string, maxCells int, collect []cellValue, jsonOut bool) []cellValue {
+func cellRangeQuiet(sheet *ole.IDispatch, area string, maxCells int, jsonOut bool) ([]cellValue, error) {
 	v, err := oleutil.GetProperty(sheet, "Range", area)
-	if err != nil || v == nil {
-		fmt.Println("range not readable:", area)
-		return collect
+	if err != nil {
+		return nil, fmt.Errorf("range %s not readable: %w", area, err)
 	}
 	r := v.ToIDispatch()
 	if r == nil {
-		fmt.Println("range not readable:", area)
-		return collect
+		return nil, fmt.Errorf("range %s not readable", area)
+	}
+	// Rows, Columns and Item only know the first area of A1:B2,D4.
+	if n := propNumber(r, "Areas", "Count"); n > 1 {
+		return nil, fmt.Errorf("range %s has %d areas, name them one by one", area, n)
 	}
 	rows := propNumber(r, "Rows", "Count")
 	columns := propNumber(r, "Columns", "Count")
+	if rows == 0 || columns == 0 {
+		return nil, fmt.Errorf("size of range %s not readable", area)
+	}
 	if !jsonOut {
 		fmt.Printf("range %s: %d rows, %d columns\n", area, rows, columns)
 	}
-	if rows*columns > maxCells {
-		fmt.Printf("too large (%d cells), limit is %d. Choose a smaller range.\n", rows*columns, maxCells)
-		return collect
+	if n := cellCount(rows, columns); n > int64(maxCells) {
+		return nil, fmt.Errorf("range %s is too large (%d cells), limit is %d", area, n, maxCells)
 	}
+	collect := []cellValue{}
 	for i := 1; i <= rows; i++ {
 		for j := 1; j <= columns; j++ {
+			// Excel refuses calls while a cell is being edited. A cell left out
+			// without a word would look like an empty one.
 			cv, err := oleutil.GetProperty(r, "Item", i, j)
-			if err != nil || cv == nil {
-				continue
+			if err != nil {
+				return nil, fmt.Errorf("cell %d,%d of %s not readable: %w", i, j, area, err)
 			}
 			c := cv.ToIDispatch()
 			if c == nil {
-				continue
+				return nil, fmt.Errorf("cell %d,%d of %s not readable", i, j, area)
 			}
 			text := prop(c, "Text")
 			// Raw value next to the display: for the comparison with the file,
@@ -349,7 +367,7 @@ func cellRangeQuiet(sheet *ole.IDispatch, area string, maxCells int, collect []c
 			})
 		}
 	}
-	return collect
+	return collect, nil
 }
 
 // activateWorkbook brings a named workbook to the front. Only the writing and
@@ -485,11 +503,10 @@ func propNumber(disp *ole.IDispatch, object string, field string) int {
 }
 
 // sheetList shows the sheets of a workbook with their used range.
-func sheetList(workbook *ole.IDispatch, jsonOut bool) {
+func sheetList(workbook *ole.IDispatch, jsonOut bool) error {
 	list := sub(workbook, "Worksheets")
 	if list == nil {
-		fmt.Println("sheet list not readable.")
-		return
+		return errors.New("sheet list not readable")
 	}
 	n := 0
 	if v, err := oleutil.GetProperty(list, "Count"); err == nil && v != nil {
@@ -536,22 +553,21 @@ func sheetList(workbook *ole.IDispatch, jsonOut bool) {
 		}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetEscapeHTML(false)
-		_ = enc.Encode(map[string]any{"workbook": prop(workbook, "Name"), "sheets": rows})
+		return enc.Encode(map[string]any{"workbook": prop(workbook, "Name"), "sheets": rows})
 	}
+	return nil
 }
 
 // nameList shows the named ranges of the workbook. A name can afterwards
 // be used directly as a range: --excel --range "MeinBereich".
-func nameList(workbook *ole.IDispatch, jsonOut bool) {
+func nameList(workbook *ole.IDispatch, jsonOut bool) error {
 	list := sub(workbook, "Names")
 	if list == nil {
-		fmt.Println("name list not readable.")
-		return
+		return errors.New("name list not readable")
 	}
 	v, err := oleutil.GetProperty(list, "Count")
 	if err != nil || v == nil {
-		fmt.Println("name list not readable.")
-		return
+		return errors.New("name list not readable")
 	}
 	n, _ := v.Value().(int32)
 	type nameInfo struct {
@@ -588,18 +604,18 @@ func nameList(workbook *ole.IDispatch, jsonOut bool) {
 		}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetEscapeHTML(false)
-		_ = enc.Encode(map[string]any{"workbook": prop(workbook, "Name"), "count": n, "names": rows})
+		return enc.Encode(map[string]any{"workbook": prop(workbook, "Name"), "count": n, "names": rows})
 	}
+	return nil
 }
 
 // modeExcel reads the running Excel application: active cell, sheets or
 // a named range.
-func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookChoice string) {
+func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookChoice string) error {
 	defer guardForeground()()
 	hwnd := findWindowByClassWin32("XLMAIN")
 	if hwnd == 0 {
-		fmt.Fprintln(os.Stderr, "no Excel window open (class XLMAIN not found).")
-		return
+		return errors.New("no Excel window open (class XLMAIN not found)")
 	}
 	if !jsonOut {
 		fmt.Printf("excel window: 0x%x\n\n", hwnd)
@@ -614,14 +630,12 @@ func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookCho
 		// list instead of being activated (tes-edx, review F3).
 		wb, err := findWorkbook(app, workbookChoice)
 		if err != nil {
-			fmt.Println("workbook not found:", err)
-			return
+			return err
 		}
 		chosen = wb
 	}
 	if app == nil {
-		fmt.Println("no connection to the running application:", via)
-		return
+		return fmt.Errorf("no connection to the running application: %s", via)
 	}
 	if !jsonOut {
 		fmt.Println("application reached via:", via)
@@ -632,8 +646,7 @@ func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookCho
 		workbook = sub(app, "ActiveWorkbook")
 	}
 	if workbook == nil {
-		fmt.Println("no workbook open.")
-		return
+		return errors.New("no workbook readable: none is open, or it sits in protected view")
 	}
 	if !jsonOut {
 		fmt.Printf("workbook: %s\n", prop(workbook, "Name"))
@@ -641,12 +654,10 @@ func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookCho
 		fmt.Printf("modified: saved=%s\n", prop(workbook, "Saved"))
 	}
 	if blaetter {
-		sheetList(workbook, jsonOut)
-		return
+		return sheetList(workbook, jsonOut)
 	}
 	if namen {
-		nameList(workbook, jsonOut)
-		return
+		return nameList(workbook, jsonOut)
 	}
 
 	ws := sub(workbook, "ActiveSheet")
@@ -656,14 +667,15 @@ func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookCho
 
 	if area != "" {
 		if ws == nil {
-			fmt.Println("no sheet readable.")
-			return
+			return errors.New("no sheet readable")
 		}
-		var cells []cellValue
 		if !jsonOut {
 			fmt.Println()
 		}
-		cells = cellRangeQuiet(ws, area, 200, cells, jsonOut)
+		cells, err := cellRangeQuiet(ws, area, 200, jsonOut)
+		if err != nil {
+			return err
+		}
 		if jsonOut {
 			d := areaData{
 				Workbook: prop(workbook, "Name"),
@@ -675,11 +687,9 @@ func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookCho
 			}
 			enc := json.NewEncoder(os.Stdout)
 			enc.SetEscapeHTML(false)
-			if err := enc.Encode(d); err != nil {
-				fmt.Println("json error:", err)
-			}
+			return enc.Encode(d)
 		}
-		return
+		return nil
 	}
 
 	// JSON without a range: the state of the active cell, so a calling script
@@ -687,8 +697,7 @@ func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookCho
 	if jsonOut && area == "" {
 		cell := activeCell(app, chosen)
 		if cell == nil {
-			fmt.Fprintln(os.Stderr, "active cell not readable.")
-			os.Exit(1)
+			return errors.New("active cell not readable")
 		}
 		state := map[string]any{
 			"workbook":     prop(workbook, "Name"),
@@ -718,16 +727,12 @@ func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookCho
 		}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetEscapeHTML(false)
-		if err := enc.Encode(state); err != nil {
-			fmt.Println("json error:", err)
-		}
-		return
+		return enc.Encode(state)
 	}
 
 	cell := activeCell(app, chosen)
 	if cell == nil {
-		fmt.Println("active cell not readable.")
-		return
+		return errors.New("active cell not readable")
 	}
 	fmt.Printf("\ncell:     %s\n", prop(cell, "Address"))
 	fmt.Printf("display:  %q\n", prop(cell, "Text"))
@@ -748,4 +753,5 @@ func modeExcel(area string, blaetter bool, namen bool, jsonOut bool, workbookCho
 			fmt.Printf("border:   line style=%s, weight=%s\n", prop(e, "LineStyle"), prop(e, "Weight"))
 		}
 	}
+	return nil
 }

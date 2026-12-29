@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -199,5 +200,39 @@ func TestPickName(t *testing.T) {
 		if got, err := pickName(names, want); got != index || (err != nil) != (index < 0) {
 			t.Errorf("pickName(%q) = %d, %v, want %d", want, got, err, index)
 		}
+	}
+}
+
+func TestOfficeNumber(t *testing.T) {
+	double := func(f float64) int64 { return int64(math.Float64bits(f)) }
+	for _, c := range []struct {
+		vt   uint16
+		val  int64
+		want string
+	}{
+		{5, double(1234567), "1234567"},
+		{5, double(-0.05), "-0.05"},
+		{5, double(42), "42"},
+		{6, 425000, "42.5"},
+		{6, 1000000, "100"},
+		{6, 0, "0"},
+		{6, -500, "-0.05"},
+		{6, math.MinInt64, "-922337203685477.5808"},
+		{10, 0x800A07FA, "#N/A"},
+		{10, -2146826281, "#DIV/0!"}, // the same kind of number, sign extended
+		{10, 0x80004005, "error 0x80004005"},
+	} {
+		if got, ok := officeNumber(c.vt, c.val); !ok || got != c.want {
+			t.Errorf("officeNumber(%d, %d) = %q, want %q", c.vt, c.val, got, c.want)
+		}
+	}
+	if _, ok := officeNumber(8, 0); ok {
+		t.Error("a string is no number")
+	}
+}
+
+func TestCellCountOfAWholeSheet(t *testing.T) {
+	if n := cellCount(1048576, 16384); n != 1<<34 {
+		t.Errorf("a whole sheet has %d cells, want %d", n, int64(1)<<34)
 	}
 }
