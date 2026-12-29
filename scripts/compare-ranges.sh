@@ -28,6 +28,11 @@ norm() {
 
 norm < "$A" > "$NA"
 norm < "$B" > "$NB"
+# The pipe above hides a failing jq, and two empty lists are equal.
+[ -s "$NA" ] && [ -s "$NB" ] || {
+	echo "compare-ranges: no cells read, nothing compared (is jq installed?)" >&2
+	exit 1
+}
 
 echo "first:  $FIRST"
 echo "second: $SECOND"

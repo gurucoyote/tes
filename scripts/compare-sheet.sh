@@ -51,6 +51,11 @@ jq -r '.cells[] | [.address, .value, .numberFormat, .fill, .fontColor, (if .bold
 
 # ebenezer calls the text format "builtin:49", tes shows "@".
 jq -r '.log[0] | sub("^@@";"") | split("\n")[]' "$FILE" | sed 's/builtin:49/@/g' | sort > "$RIGHT"
+# The pipe above hides a failing ebenezer; its empty answer is no difference.
+[ -s "$LEFT" ] && [ -s "$RIGHT" ] || {
+	echo "compare-sheet: no cells read from $FILEPATH, nothing compared" >&2
+	exit 1
+}
 
 COUNT=$(wc -l < "$LEFT" | tr -d ' ')
 echo "range $RANGE, $COUNT cells"
