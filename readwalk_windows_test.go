@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -280,4 +281,19 @@ func TestDialogWithoutDefaultButton(t *testing.T) {
 			t.Errorf("default button %q, want OK", got)
 		}
 	})
+}
+
+// The browser goroutines and the actor both list windows.
+func TestProcessNamesFromManyThreads(t *testing.T) {
+	var wg sync.WaitGroup
+	for g := int32(0); g < 8; g++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := int32(1); i < 3000; i++ {
+				processName(2000000000 + i*8 + g)
+			}
+		}()
+	}
+	wg.Wait()
 }

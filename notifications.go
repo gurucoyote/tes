@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"syscall"
 	"unsafe"
 
@@ -31,18 +32,18 @@ var (
 // PID once per window, and every miss opens the process and queries its image
 // name - on a desktop with many terminals that was the same process opened
 // twenty times in one scan (tes-edx, review G5).
-var processNameCache = map[int32]string{}
+var processNameCache sync.Map
 
 // processName returns the file name of the process for a PID.
 func processName(pid int32) string {
 	if pid == 0 {
 		return "?"
 	}
-	if cached, ok := processNameCache[pid]; ok {
-		return cached
+	if cached, ok := processNameCache.Load(pid); ok {
+		return cached.(string)
 	}
 	name := processNameUncached(pid)
-	processNameCache[pid] = name
+	processNameCache.Store(pid, name)
 	return name
 }
 

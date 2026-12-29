@@ -333,18 +333,16 @@ func TestRowsAligned(t *testing.T) {
 	if rowsAligned([][]int{{0}, {1}}, off) {
 		t.Error("rows 9 pixels apart were still taken as one row")
 	}
-	// Majority rule: two of three matches are enough.
+	// Majority rule: two matching rows of three are enough, one is not.
 	mixed := []positioned{
-		{top: 10, left: 0, right: 40},
-		{top: 10, left: 100, right: 140},
-		{top: 10, left: 200, right: 240},
-		{top: 200, left: 100, right: 140},
+		{top: 10, left: 0}, {top: 50, left: 0}, {top: 90, left: 0},
+		{top: 10, left: 100}, {top: 50, left: 100}, {top: 200, left: 100}, {top: 300, left: 100},
 	}
-	if !rowsAligned([][]int{{0}, {1, 2}, {3}}, mixed) {
+	if !rowsAligned([][]int{{0, 1, 2}, {3, 4, 5}}, mixed) {
 		t.Error("two matching rows of three were not enough")
 	}
-	if rowsAligned([][]int{{0}, {1}}, mixed) == false {
-		t.Error("a single matching row was not recognised")
+	if rowsAligned([][]int{{0, 1, 2}, {3, 5, 6}}, mixed) {
+		t.Error("one matching row of three was enough")
 	}
 	if rowsAligned([][]int{{0}}, mixed) {
 		t.Error("one column alone cannot be a table")
