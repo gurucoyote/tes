@@ -23,106 +23,44 @@ import (
 
 type webkitClient struct {
 	conn        *pipeConn
+	targets     webkitTargets
 	pageProxyID string
-	targetID    string
 	frameID     string
 }
 
 // startWebkit starts the browser and returns a client that is not yet attached
 // to a page.
 func startWebkit(exe, profile string) (*webkitClient, error) {
-	conn, err := spawnPipe(exe, []string{"--inspector-pipe", "--user-data-dir=" + profile}, frameNul, browserFlags.keep)
+	c := &webkitClient{}
+	conn, err := spawnPipe(exe, []string{"--inspector-pipe", "--user-data-dir=" + profile}, frameNul, browserFlags.keep, c.targets.event)
 	if err != nil {
 		return nil, err
 	}
-	return &webkitClient{conn: conn}, nil
+	c.conn = conn
+	return c, nil
 }
 
 func (c *webkitClient) pid() int32 { return c.conn.pid }
 
-// waitTarget waits for the page target and remembers its id.
-func (c *webkitClient) waitTarget(d time.Duration) bool {
-	deadline := time.Now().Add(d)
-	for time.Now().Before(deadline) {
-		ev := c.conn.nextEvent(200 * time.Millisecond)
-		if ev == nil {
-			continue
+// waitTarget waits until the page has a target other than old.
+func (c *webkitClient) waitTarget(old string, d time.Duration) string {
+	return waitFor(d, func() string {
+		if t := c.targets.target(c.pageProxyID); t != old {
+			return t
 		}
-		var e struct {
-			Method      string `json:"method"`
-			PageProxyID string `json:"pageProxyId"`
-			Params      struct {
-				TargetInfo struct {
-					TargetID string `json:"targetId"`
-					Type     string `json:"type"`
-				} `json:"targetInfo"`
-			} `json:"params"`
-		}
-		if json.Unmarshal(ev, &e) != nil || e.Method != "Target.targetCreated" {
-			continue
-		}
-		if e.Params.TargetInfo.TargetID == "" || e.PageProxyID != c.pageProxyID {
-			continue
-		}
-		c.targetID = e.Params.TargetInfo.TargetID
-		return true
-	}
-	return c.targetID != ""
+		return ""
+	})
 }
 
 // nested sends a page command through the page proxy and waits for the answer,
 // which arrives as Target.dispatchMessageFromTarget.
 func (c *webkitClient) nested(method string, params map[string]any) (json.RawMessage, error) {
-	run := func() (json.RawMessage, error) {
-		c.conn.mu.Lock()
-		c.conn.nextID++
-		id := c.conn.nextID
-		c.conn.mu.Unlock()
-		inner, _ := json.Marshal(map[string]any{"id": id, "method": method, "params": params})
-		if _, err := c.conn.call("Target.sendMessageToTarget", map[string]any{
-			"targetId": c.targetID,
-			"message":  string(inner),
-		}, map[string]any{"pageProxyId": c.pageProxyID}); err != nil {
-			return nil, err
-		}
-		deadline := time.Now().Add(20 * time.Second)
-		for time.Now().Before(deadline) {
-			ev := c.conn.nextEvent(300 * time.Millisecond)
-			if ev == nil {
-				continue
-			}
-			var e struct {
-				Method string `json:"method"`
-				Params struct {
-					Message string `json:"message"`
-				} `json:"params"`
-			}
-			if json.Unmarshal(ev, &e) != nil || e.Method != "Target.dispatchMessageFromTarget" {
-				continue
-			}
-			var in struct {
-				ID     int             `json:"id"`
-				Result json.RawMessage `json:"result"`
-				Error  json.RawMessage `json:"error"`
-			}
-			if json.Unmarshal([]byte(e.Params.Message), &in) != nil || in.ID != id {
-				continue
-			}
-			if len(in.Error) > 0 {
-				return nil, fmt.Errorf("%s: %s", method, string(in.Error))
-			}
-			return in.Result, nil
-		}
-		return nil, fmt.Errorf("%s: no reply within 20 s", method)
-	}
-
-	res, err := run()
+	target := c.waitTarget("", 4*time.Second)
+	res, err := c.conn.callTarget(c.pageProxyID, target, method, params)
 	if err != nil && strings.Contains(err.Error(), "Missing target") {
-		c.targetID = ""
-		if !c.waitTarget(4 * time.Second) {
-			return nil, err
+		if target = c.waitTarget(target, 4*time.Second); target != "" {
+			return c.conn.callTarget(c.pageProxyID, target, method, params)
 		}
-		return run()
 	}
 	return res, err
 }
@@ -153,7 +91,7 @@ func (c *webkitClient) attachPage() error {
 	if c.pageProxyID == "" {
 		return fmt.Errorf("createPage: no pageProxyId in %s", string(raw))
 	}
-	if !c.waitTarget(6 * time.Second) {
+	if c.waitTarget("", 6*time.Second) == "" {
 		return fmt.Errorf("no page target for proxy %s", c.pageProxyID)
 	}
 	if _, err := c.nested("Page.enable", nil); err != nil {

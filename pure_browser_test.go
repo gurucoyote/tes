@@ -1,8 +1,14 @@
 package main
 
 import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"io"
 	"net"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -81,4 +87,153 @@ func TestRelayBoundsARequest(t *testing.T) {
 		t.Errorf("the relay took %d bytes without an end", sent)
 	}
 	got()
+}
+
+// fakePipe is an engine that hands every command to serve; what serve sends
+// goes to the client.
+func fakePipe(t *testing.T, onEvent func([]byte), serve func(id int, msg map[string]any, send func(string))) *pipeMessages {
+	t.Helper()
+	inR, inW := io.Pipe()
+	outR, outW := io.Pipe()
+	t.Cleanup(func() { inW.Close(); outW.Close() })
+	go func() {
+		defer outW.Close()
+		rd := bufio.NewReader(inR)
+		for {
+			raw, err := rd.ReadBytes(0)
+			if err != nil {
+				return
+			}
+			var msg map[string]any
+			if json.Unmarshal(raw[:len(raw)-1], &msg) != nil {
+				return
+			}
+			serve(int(msg["id"].(float64)), msg, func(s string) { outW.Write([]byte(s + "\x00")) })
+		}
+	}()
+	return newPipeMessages(outR, inW, frameNul, onEvent)
+}
+
+func TestPipeRepliesFindTheirCaller(t *testing.T) {
+	var mu sync.Mutex
+	var held []string
+	c := fakePipe(t, nil, func(id int, msg map[string]any, send func(string)) {
+		mu.Lock()
+		defer mu.Unlock()
+		// Answers come back in the reverse order.
+		held = append(held, fmt.Sprintf(`{"id":%d,"result":%q}`, id, msg["method"]))
+		if len(held) == 10 {
+			for _, h := range slices.Backward(held) {
+				send(h)
+			}
+		}
+	})
+	var wg sync.WaitGroup
+	for i := range 10 {
+		wg.Go(func() {
+			want := fmt.Sprintf("M%d", i)
+			if raw, err := c.call(want, nil, nil); err != nil || string(raw) != `"`+want+`"` {
+				t.Errorf("%s: %s, %v", want, raw, err)
+			}
+		})
+	}
+	wg.Wait()
+	if len(c.wait) != 0 {
+		t.Errorf("%d commands still wait", len(c.wait))
+	}
+}
+
+func TestPipeEndOfEngine(t *testing.T) {
+	c := fakePipe(t, nil, func(id int, msg map[string]any, send func(string)) {
+		if msg["method"] == "last" {
+			send(fmt.Sprintf(`{"id":%d,"result":1}`, id))
+		}
+	})
+	if _, err := c.call("last", nil, nil); err != nil {
+		t.Errorf("the last answer was lost: %v", err)
+	}
+	c.r.Close()
+	start := time.Now()
+	if _, err := c.call("late", nil, nil); err == nil || time.Since(start) > 5*time.Second {
+		t.Errorf("after %v: %v", time.Since(start), err)
+	}
+}
+
+// A page sends any number of events between two commands. They must neither
+// crowd out an answer nor the target that a navigation brought.
+func TestWebkitAnswersBehindManyEvents(t *testing.T) {
+	var targets webkitTargets
+	c := fakePipe(t, targets.event, func(id int, msg map[string]any, send func(string)) {
+		for range 1000 {
+			send(`{"method":"Target.dispatchMessageFromTarget","pageProxyId":"7","params":{"message":"{\"method\":\"Network.dataReceived\"}"}}`)
+		}
+		if msg["method"] == "load" {
+			send(`{"method":"Target.targetCreated","pageProxyId":"7","params":{"targetInfo":{"targetId":"page-1","type":"page"}}}`)
+			send(`{"method":"Target.targetCreated","pageProxyId":"8","params":{"targetInfo":{"targetId":"popup","type":"page"}}}`)
+			send(`{"method":"Target.targetCreated","pageProxyId":"7","params":{"targetInfo":{"targetId":"page-2","type":"page","isProvisional":true}}}`)
+			send(fmt.Sprintf(`{"id":%d,"result":{}}`, id))
+			return
+		}
+		if msg["method"] == "commit" {
+			send(`{"method":"Target.didCommitProvisionalTarget","pageProxyId":"7","params":{"oldTargetId":"page-1","newTargetId":"page-2"}}`)
+			send(`{"method":"Target.targetDestroyed","pageProxyId":"7","params":{"targetId":"page-1"}}`)
+			send(fmt.Sprintf(`{"id":%d,"result":{}}`, id))
+			return
+		}
+		params := msg["params"].(map[string]any)
+		var inner struct{ ID int }
+		json.Unmarshal([]byte(params["message"].(string)), &inner)
+		answer, _ := json.Marshal(fmt.Sprintf(`{"id":%d,"result":%q}`, inner.ID, params["targetId"]))
+		send(fmt.Sprintf(`{"id":%d,"result":{}}`, id))
+		send(`{"method":"Target.dispatchMessageFromTarget","pageProxyId":"7","params":{"message":` + string(answer) + `}}`)
+	})
+	for _, step := range []struct{ method, target string }{{"load", "page-1"}, {"commit", "page-2"}} {
+		if _, err := c.call(step.method, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		target := targets.target("7")
+		if target != step.target {
+			t.Errorf("after %s the page is %q, want %q", step.method, target, step.target)
+		}
+		// Two page commands at once: neither may take the other's answer.
+		var wg sync.WaitGroup
+		for range 2 {
+			wg.Go(func() {
+				if raw, err := c.callTarget("7", target, "Runtime.evaluate", nil); err != nil || string(raw) != `"`+target+`"` {
+					t.Errorf("answer %s, %v", raw, err)
+				}
+			})
+		}
+		wg.Wait()
+	}
+}
+
+func TestJugglerMainFrame(t *testing.T) {
+	var j jugglerPages
+	step := func(msg, wantFrame, wantExec string) {
+		t.Helper()
+		j.event([]byte(msg))
+		if frame, exec := j.mainFrame("s1"); frame != wantFrame || exec != wantExec {
+			t.Errorf("after %s\nframe %q context %q, want %q %q", msg, frame, exec, wantFrame, wantExec)
+		}
+	}
+	context := func(session, id, frame, world string) string {
+		return fmt.Sprintf(`{"method":"Runtime.executionContextCreated","sessionId":%q,"params":{"executionContextId":%q,"auxData":{"frameId":%q,"name":%q}}}`, session, id, frame, world)
+	}
+	step(`{"method":"Browser.attachedToTarget","params":{"sessionId":"s1","targetInfo":{"targetId":"t1"}}}`, "", "")
+	step(`{"method":"Page.frameAttached","sessionId":"s1","params":{"frameId":"main"}}`, "main", "")
+	step(context("s1", "id-1", "main", ""), "main", "id-1")
+	step(context("s1", "id-2", "main", "__utility"), "main", "id-1")
+	// An advertisement in an iframe, and a popup.
+	step(`{"method":"Page.frameAttached","sessionId":"s1","params":{"frameId":"ad","parentFrameId":"main"}}`, "main", "id-1")
+	step(context("s1", "id-3", "ad", ""), "main", "id-1")
+	step(`{"method":"Browser.attachedToTarget","params":{"sessionId":"s2","targetInfo":{"targetId":"t2"}}}`, "main", "id-1")
+	step(context("s2", "id-4", "main", ""), "main", "id-1")
+	// The next document.
+	step(`{"method":"Runtime.executionContextDestroyed","sessionId":"s1","params":{"executionContextId":"id-1"}}`, "main", "")
+	step(context("s1", "id-5", "main", ""), "main", "id-5")
+	step(`{"method":"Runtime.executionContextsCleared","sessionId":"s1","params":{}}`, "main", "")
+	if s := j.session("t2"); s != "s2" {
+		t.Errorf("session of t2 is %q", s)
+	}
 }

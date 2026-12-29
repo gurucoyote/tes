@@ -21,24 +21,12 @@ package main
 // comparison (TES_CDP_FRAME=len).
 
 import (
-	"encoding/binary"
-	"encoding/json"
 	"fmt"
-	"maps"
 	"os"
 	"runtime"
 	"slices"
-	"sync"
 	"syscall"
-	"time"
 	"unsafe"
-)
-
-type frameMode int
-
-const (
-	frameLenLE frameMode = iota
-	frameNul
 )
 
 const (
@@ -185,29 +173,17 @@ func startProcess(exe string, args []string, fds, also []syscall.Handle) (syscal
 	return pi, nil
 }
 
-type pipeReply struct {
-	Result json.RawMessage
-	Error  json.RawMessage
-}
-
 // pipeConn is one connection to a running engine.
 type pipeConn struct {
-	write   syscall.Handle
-	read    syscall.Handle
+	*pipeMessages
 	process syscall.Handle
 	pid     int32
-	frame   frameMode
-
-	mu     sync.Mutex
-	nextID int
-	wait   map[int]chan pipeReply
-	events chan []byte
 }
 
 // spawnPipe starts exe with args, hands it fds 3 and 4, and returns the parent
 // side of both pipes. When tes ends, however it ends, the engine finds its pipe
 // closed and quits; keep prevents that.
-func spawnPipe(exe string, args []string, mode frameMode, keep bool) (*pipeConn, error) {
+func spawnPipe(exe string, args []string, mode frameMode, keep bool, onEvent func([]byte)) (*pipeConn, error) {
 	var ours, theirs []syscall.Handle
 	started := false
 	defer func() {
@@ -263,148 +239,12 @@ func spawnPipe(exe string, args []string, mode frameMode, keep bool) (*pipeConn,
 	started = true
 	syscall.CloseHandle(pi.Thread)
 
-	c := &pipeConn{
-		write:   parentWrite,
-		read:    parentRead,
+	return &pipeConn{
+		pipeMessages: newPipeMessages(os.NewFile(uintptr(parentRead), "engine"),
+			os.NewFile(uintptr(parentWrite), "engine"), mode, onEvent),
 		process: pi.Process,
 		pid:     int32(pi.ProcessId),
-		frame:   mode,
-		wait:    map[int]chan pipeReply{},
-		events:  make(chan []byte, 256),
-	}
-	go c.readLoop()
-	return c, nil
-}
-
-func (c *pipeConn) readLoop() {
-	buf := make([]byte, 0, 8192)
-	chunk := make([]byte, 8192)
-	for {
-		var got uint32
-		if err := syscall.ReadFile(c.read, chunk, &got, nil); err != nil || got == 0 {
-			return
-		}
-		buf = append(buf, chunk[:got]...)
-		for {
-			msg, rest, ok := c.cutMessage(buf)
-			if !ok {
-				break
-			}
-			buf = rest
-			c.dispatch(msg)
-		}
-	}
-}
-
-// cutMessage removes one complete frame from the buffer.
-func (c *pipeConn) cutMessage(buf []byte) ([]byte, []byte, bool) {
-	if c.frame == frameNul {
-		for k, b := range buf {
-			if b == 0 {
-				return append([]byte(nil), buf[:k]...), buf[k+1:], true
-			}
-		}
-		return nil, buf, false
-	}
-	if len(buf) < 4 {
-		return nil, buf, false
-	}
-	n := int(binary.LittleEndian.Uint32(buf))
-	if n <= 0 || len(buf) < 4+n {
-		return nil, buf, false
-	}
-	return append([]byte(nil), buf[4:4+n]...), buf[4+n:], true
-}
-
-func (c *pipeConn) dispatch(msg []byte) {
-	var head struct {
-		ID     int             `json:"id"`
-		Result json.RawMessage `json:"result"`
-		Error  json.RawMessage `json:"error"`
-		Method string          `json:"method"`
-	}
-	if json.Unmarshal(msg, &head) != nil {
-		return
-	}
-	if head.ID != 0 {
-		c.mu.Lock()
-		ch, ok := c.wait[head.ID]
-		delete(c.wait, head.ID)
-		c.mu.Unlock()
-		if ok {
-			ch <- pipeReply{Result: head.Result, Error: head.Error}
-		}
-		return
-	}
-	if head.Method != "" {
-		select {
-		case c.events <- append([]byte(nil), msg...):
-		default:
-		}
-	}
-}
-
-// call sends one command and waits for the reply with the same id. extra fields
-// go to the top level of the message, which is how the engines address pages.
-func (c *pipeConn) call(method string, params map[string]any, extra map[string]any) (json.RawMessage, error) {
-	if params == nil {
-		params = map[string]any{}
-	}
-	c.mu.Lock()
-	c.nextID++
-	id := c.nextID
-	ch := make(chan pipeReply, 1)
-	c.wait[id] = ch
-	c.mu.Unlock()
-
-	msg := map[string]any{"id": id, "method": method, "params": params}
-	maps.Copy(msg, extra)
-	body, err := json.Marshal(msg)
-	if err != nil {
-		return nil, err
-	}
-	if err := c.send(body); err != nil {
-		return nil, err
-	}
-	select {
-	case res := <-ch:
-		if len(res.Error) > 0 {
-			return nil, fmt.Errorf("%s: %s", method, string(res.Error))
-		}
-		return res.Result, nil
-	case <-time.After(20 * time.Second):
-		return nil, fmt.Errorf("%s: no reply within 20 s", method)
-	}
-}
-
-func (c *pipeConn) send(body []byte) error {
-	var frame []byte
-	if c.frame == frameNul {
-		frame = append(append([]byte(nil), body...), 0)
-	} else {
-		frame = make([]byte, 4+len(body))
-		binary.LittleEndian.PutUint32(frame, uint32(len(body)))
-		copy(frame[4:], body)
-	}
-	done := 0
-	for done < len(frame) {
-		var wrote uint32
-		if err := syscall.WriteFile(c.write, frame[done:], &wrote, nil); err != nil {
-			return err
-		}
-		done += int(wrote)
-	}
-	return nil
-}
-
-// nextEvent waits for one unsolicited event, or returns nil after d.
-func (c *pipeConn) nextEvent(d time.Duration) []byte {
-	select {
-	case ev := <-c.events:
-		return ev
-	case <-time.After(d):
-		return nil
-	}
+	}, nil
 }
 
 func (c *pipeConn) close() {
@@ -412,5 +252,6 @@ func (c *pipeConn) close() {
 		syscall.TerminateProcess(c.process, 1)
 		syscall.CloseHandle(c.process)
 		c.process = 0
+		c.w.Close()
 	}
 }

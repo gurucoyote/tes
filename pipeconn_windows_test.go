@@ -64,7 +64,7 @@ func fakeEngine() {
 	os.Exit(7)
 }
 
-func startEngine(t *testing.T, args []string, keep bool) *pipeConn {
+func startEngine(t *testing.T, args []string, keep bool) (*pipeConn, string) {
 	t.Helper()
 	sa := syscall.SecurityAttributes{Length: uint32(unsafe.Sizeof(syscall.SecurityAttributes{})), InheritHandle: 1}
 	var r, w syscall.Handle
@@ -77,20 +77,26 @@ func startEngine(t *testing.T, args []string, keep bool) *pipeConn {
 	if exe == "" {
 		exe, _ = os.Executable()
 	}
-	c, err := spawnPipe(exe, args, frameNul, keep)
+	up := make(chan string, 1)
+	c, err := spawnPipe(exe, args, frameNul, keep, func(msg []byte) { up <- string(msg) })
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(c.close)
-	return c
+	select {
+	case msg := <-up:
+		return c, msg
+	case <-time.After(10 * time.Second):
+		t.Fatal("the engine says nothing")
+		return nil, ""
+	}
 }
 
 func TestPipeEngineGetsArgsAndOnlyItsHandles(t *testing.T) {
 	args := []string{`--user-data-dir=C:\Users\Max Muster\tes profile`, `-profile`, `C:\a b\`, `say "hi"`, ``}
-	c := startEngine(t, args, false)
-	ev := c.nextEvent(10 * time.Second)
+	_, ev := startEngine(t, args, false)
 	want := fmt.Sprintf(`"args":%q,"stray":0`, strings.Join(args, "|"))
-	if !strings.Contains(string(ev), want) {
+	if !strings.Contains(ev, want) {
 		t.Errorf("engine reports %s\nwant %s", ev, want)
 	}
 }
@@ -107,12 +113,29 @@ func exitCode(c *pipeConn, limit uint32) (code uint32, ended bool) {
 // engine, or it stays behind.
 func TestPipeEngineSeesTheEndOfTes(t *testing.T) {
 	for _, keep := range []bool{false, true} {
-		c := startEngine(t, nil, keep)
-		c.nextEvent(10 * time.Second)
-		syscall.CloseHandle(c.write)
+		c, _ := startEngine(t, nil, keep)
+		c.w.Close()
 		code, ended := exitCode(c, 1500)
 		if ended == keep || (ended && code != 7) {
 			t.Errorf("keep=%v: ended=%v, code %d", keep, ended, code)
 		}
+	}
+}
+
+func TestPipeEngineThatDiesEndsTheWait(t *testing.T) {
+	c, _ := startEngine(t, nil, false)
+	start := time.Now()
+	if _, err := c.call("quit", nil, nil); err == nil || time.Since(start) > 5*time.Second {
+		t.Errorf("after %v: %v", time.Since(start), err)
+	}
+}
+
+func TestPipeCloseEndsTheReader(t *testing.T) {
+	c, _ := startEngine(t, nil, false)
+	c.close()
+	select {
+	case <-c.gone:
+	case <-time.After(5 * time.Second):
+		t.Error("the reader still waits")
 	}
 }

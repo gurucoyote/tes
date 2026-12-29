@@ -28,10 +28,10 @@ import (
 
 type firefoxClient struct {
 	conn      *pipeConn
+	pages     jugglerPages
 	sessionID string
 	contextID string
 	frameID   string
-	execID    string
 }
 
 func startFirefox(exe, profile string, headless bool) (*firefoxClient, error) {
@@ -42,11 +42,13 @@ func startFirefox(exe, profile string, headless bool) (*firefoxClient, error) {
 		args = append(args, "-wait-for-browser", "-foreground")
 	}
 	args = append(args, "-profile", profile, "-juggler-pipe", "-silent")
-	conn, err := spawnPipe(exe, args, frameNul, browserFlags.keep)
+	c := &firefoxClient{}
+	conn, err := spawnPipe(exe, args, frameNul, browserFlags.keep, c.pages.event)
 	if err != nil {
 		return nil, err
 	}
-	return &firefoxClient{conn: conn}, nil
+	c.conn = conn
+	return c, nil
 }
 
 func (c *firefoxClient) pid() int32 { return c.conn.pid }
@@ -89,29 +91,7 @@ func (c *firefoxClient) attachPage() error {
 	}
 
 	// The session for that page arrives as an event.
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) && c.sessionID == "" {
-		ev := c.conn.nextEvent(300 * time.Millisecond)
-		if ev == nil {
-			continue
-		}
-		var e struct {
-			Method string `json:"method"`
-			Params struct {
-				SessionID  string `json:"sessionId"`
-				TargetInfo struct {
-					TargetID string `json:"targetId"`
-				} `json:"targetInfo"`
-			} `json:"params"`
-		}
-		if json.Unmarshal(ev, &e) != nil || e.Method != "Browser.attachedToTarget" {
-			continue
-		}
-		if e.Params.TargetInfo.TargetID != page.TargetID {
-			continue
-		}
-		c.sessionID = e.Params.SessionID
-	}
+	c.sessionID = waitFor(10*time.Second, func() string { return c.pages.session(page.TargetID) })
 	if c.sessionID == "" {
 		return fmt.Errorf("no session for target %s", page.TargetID)
 	}
@@ -125,93 +105,52 @@ func (c *firefoxClient) attachPage() error {
 		}
 	}
 
-	// Frame and execution context arrive as events. Either one carries the
-	// frame id that Page.navigate insists on.
-	deadline = time.Now().Add(15 * time.Second)
-	for time.Now().Before(deadline) && c.frameID == "" {
-		ev := c.conn.nextEvent(300 * time.Millisecond)
-		if ev == nil {
-			continue
-		}
-		var head struct {
-			Method string `json:"method"`
-			Params struct {
-				FrameID            string `json:"frameId"`
-				ExecutionContextID any    `json:"executionContextId"`
-				AuxData            struct {
-					FrameID string `json:"frameId"`
-				} `json:"auxData"`
-			} `json:"params"`
-		}
-		if json.Unmarshal(ev, &head) != nil {
-			continue
-		}
-		switch head.Method {
-		case "Page.frameAttached":
-			if c.frameID == "" {
-				c.frameID = head.Params.FrameID
-			}
-		case "Runtime.executionContextCreated":
-			if head.Params.ExecutionContextID != nil {
-				c.execID = fmt.Sprint(head.Params.ExecutionContextID)
-			}
-			if c.frameID == "" && head.Params.AuxData.FrameID != "" {
-				c.frameID = head.Params.AuxData.FrameID
-			}
-		}
-	}
+	// The frame arrives as an event as well. Page.navigate insists on its id.
+	c.frameID = waitFor(15*time.Second, func() string {
+		frame, _ := c.pages.mainFrame(c.sessionID)
+		return frame
+	})
 	if c.frameID == "" {
 		return fmt.Errorf("no frame id for the new page")
 	}
 	return nil
 }
 
+// waitExec waits until the main document has an execution context other than
+// old. An iframe has contexts of its own, and a script would run in there.
+func (c *firefoxClient) waitExec(old string, d time.Duration) string {
+	return waitFor(d, func() string {
+		if _, id := c.pages.mainFrame(c.sessionID); id != old {
+			return id
+		}
+		return ""
+	})
+}
+
 func (c *firefoxClient) navigate(url string) error {
+	_, old := c.pages.mainFrame(c.sessionID)
 	params := map[string]any{"url": url, "referer": "", "frameId": c.frameID}
 	if _, err := c.page("Page.navigate", params); err != nil {
 		return err
 	}
-	// The new document brings a new execution context, and Juggler wants its
-	// id as a string for Runtime.evaluate.
-	c.awaitExecID(2 * time.Second)
+	// The new document brings a new execution context. A step inside the same
+	// document does not, so this does not wait for long.
+	c.waitExec(old, 2*time.Second)
 	return nil
 }
 
-// awaitExecID collects the execution context of the page. It keeps the newest
-// one for the whole window: navigation destroys the old contexts, and an old id
-// answers "Failed to find execution context with id = id-1" (measured).
-func (c *firefoxClient) awaitExecID(d time.Duration) {
-	deadline := time.Now().Add(d)
-	for time.Now().Before(deadline) {
-		ev := c.conn.nextEvent(150 * time.Millisecond)
-		if ev == nil {
-			continue
-		}
-		var head struct {
-			Method string `json:"method"`
-			Params struct {
-				ExecutionContextID any `json:"executionContextId"`
-			} `json:"params"`
-		}
-		if json.Unmarshal(ev, &head) != nil || head.Method != "Runtime.executionContextCreated" {
-			continue
-		}
-		if head.Params.ExecutionContextID != nil {
-			c.execID = fmt.Sprint(head.Params.ExecutionContextID)
-		}
-	}
-}
-
 func (c *firefoxClient) evalJS(script string) (string, error) {
-	params := map[string]any{"expression": script, "returnByValue": true}
-	if c.execID != "" {
-		params["executionContextId"] = c.execID
+	id := c.waitExec("", 5*time.Second)
+	if id == "" {
+		return "", fmt.Errorf("eval: the page has no document")
 	}
+	params := map[string]any{"expression": script, "returnByValue": true, "executionContextId": id}
 	raw, err := c.page("Runtime.evaluate", params)
+	// A navigation in between: "Failed to find execution context with id = id-1"
+	// (measured), so the script has not run yet.
 	if err != nil && strings.Contains(err.Error(), "execution context") {
-		c.awaitExecID(1500 * time.Millisecond)
-		if c.execID != "" {
-			params["executionContextId"] = c.execID
+		if id = c.waitExec(id, 1500*time.Millisecond); id != "" {
+			params["executionContextId"] = id
 			raw, err = c.page("Runtime.evaluate", params)
 		}
 	}
