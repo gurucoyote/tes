@@ -424,7 +424,7 @@ func handleAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 			fmt.Println(refusal.Finding)
 			logAction(word, name, refusal.Window, refusal.PID, refusal.Path, "-",
 				notDelivered, "refused", refusal.Finding)
-			os.Exit(3)
+			os.Exit(refusal.Code)
 		}
 	}
 	defer t.release()
@@ -479,7 +479,8 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 	out := closeWindow(root, walker, title, index, dryRun)
 	if out.NotFound {
 		fmt.Println("no matching window found.")
-		return
+		logAction("close", title, "", 0, "", "-", notDelivered, "not found", "")
+		os.Exit(exitNotFound)
 	}
 	if out.Ambiguous {
 		fmt.Printf("refused: %s\n", out.Finding)
@@ -487,6 +488,7 @@ func modeClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 			fmt.Printf("  %s\n", c)
 		}
 		fmt.Println("name a longer part of the title or use --pick N")
+		logAction("close", title, "", 0, "", "-", notDelivered, "refused", out.Finding)
 		os.Exit(3)
 	}
 	if dryRun {
@@ -590,7 +592,7 @@ func modePatterns(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWal
 		for _, a := range f.similar {
 			fmt.Printf("  similar: %q\n", a)
 		}
-		return
+		os.Exit(exitNotFound)
 	}
 	nd, _ := cachedNode(elem)
 	fmt.Printf("element: %s %q\n  at: %s\n", nd.kind, nd.name, f.path)

@@ -11,7 +11,7 @@ package main
 
 import (
 	"fmt"
-	"strings"
+	"os"
 
 	"github.com/spf13/cobra"
 )
@@ -21,7 +21,8 @@ func newFocusCmd() *cobra.Command {
 		Use:   "focus [part of a window title]",
 		Short: "Bring a window to the front and say whether it worked",
 		Long: `Bring the named window to the front. The title is matched case-insensitively as
-a part of the title; an exact match wins over a part of it. This is meant for
+a part of the title; an exact match wins over a part of it, and several matches
+are refused. This is meant for
 measurements - steering a program is what tes act is for, and that never moves
 a window.`,
 		Example: `  tes focus "tes Enterprobe"`,
@@ -33,22 +34,23 @@ a window.`,
 				}
 				return nil
 			}
-			want := strings.ToLower(strings.TrimSpace(args[0]))
-			var handle uintptr
-			var found string
+			var keys, titles []string
 			for key, w := range windowsThroughWin32() {
-				title := strings.ToLower(w.title)
-				if title == want {
-					handle, found = parseHandle(key), w.title
-					break
-				}
-				if handle == 0 && strings.Contains(title, want) {
-					handle, found = parseHandle(key), w.title
-				}
+				keys, titles = append(keys, key), append(titles, w.title)
 			}
-			if handle == 0 {
-				return fmt.Errorf("no window matches %q", args[0])
+			idx, hits := pickTitle(titles, args[0])
+			if len(hits) > 1 {
+				fmt.Printf("refused: %q matches %d windows\n", args[0], len(hits))
+				for _, i := range hits {
+					fmt.Printf("  %q\n", titles[i])
+				}
+				os.Exit(3)
 			}
+			if idx < 0 {
+				fmt.Fprintf(os.Stderr, "no window matches %q\n", args[0])
+				os.Exit(exitNotFound)
+			}
+			handle, found := parseHandle(keys[idx]), titles[idx]
 			if !restoreFocus(handle) {
 				return fmt.Errorf("%q did not come to the front", found)
 			}
