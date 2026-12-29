@@ -578,6 +578,44 @@ func runBrowser() error {
 		}()
 	}
 
+	// adopt makes the browser a child of the widget.
+	//
+	// Only the child bit is added. Stripping WS_CAPTION made Chromium rebuild
+	// the window as a top-level one and the page tree vanished (measured
+	// 12.11.2026), so the browser keeps its small caption.
+	var ownStyle uintptr
+	adopt := func() {
+		style := win.GetWindowLongPtr(foreign, win.GWL_STYLE)
+		if style&win.WS_CHILD == 0 {
+			ownStyle = style
+		}
+		style &^= win.WS_POPUP
+		style |= win.WS_CHILD | win.WS_VISIBLE
+		win.SetWindowLongPtr(foreign, win.GWL_STYLE, style)
+		win.SetParent(foreign, host.Handle())
+	}
+
+	// release gives a browser that stays its own window back. Windows destroys
+	// the children of a window with it, also those of another process.
+	release := func() {
+		if foreign == 0 || host == nil {
+			return
+		}
+		if browserFlags.overlay {
+			ex := win.GetWindowLongPtr(foreign, win.GWL_EXSTYLE)
+			win.SetWindowLongPtr(foreign, win.GWL_EXSTYLE, ex&^win.WS_EX_TOOLWINDOW)
+			return
+		}
+		var at win.RECT
+		if win.GetParent(foreign) != host.Handle() || !win.GetWindowRect(host.Handle(), &at) {
+			return
+		}
+		win.SetParent(foreign, 0)
+		win.SetWindowLongPtr(foreign, win.GWL_STYLE, ownStyle)
+		win.SetWindowPos(foreign, 0, at.Left, at.Top, 0, 0,
+			win.SWP_NOSIZE|win.SWP_NOZORDER|win.SWP_NOACTIVATE|win.SWP_FRAMECHANGED)
+	}
+
 	// watchLayout holds the browser inside the widget. Chromium rebuilds and
 	// moves its window at moments we do not control: first paint, navigation,
 	// a DPI change. Without this the page landed outside the visible area and
@@ -610,11 +648,7 @@ func runBrowser() error {
 						return
 					}
 					if win.GetParent(foreign) != host.Handle() {
-						style := win.GetWindowLongPtr(foreign, win.GWL_STYLE)
-						style &^= win.WS_POPUP
-						style |= win.WS_CHILD | win.WS_VISIBLE
-						win.SetWindowLongPtr(foreign, win.GWL_STYLE, style)
-						win.SetParent(foreign, host.Handle())
+						adopt()
 					}
 					place()
 				})
@@ -660,14 +694,7 @@ func runBrowser() error {
 			watchLayout()
 			return
 		}
-		style := win.GetWindowLongPtr(foreign, win.GWL_STYLE)
-		// Only the child bit is added. Stripping WS_CAPTION made Chromium
-		// rebuild the window as a top-level one and the page tree vanished
-		// (measured 12.11.2026), so the browser keeps its small caption.
-		style &^= win.WS_POPUP
-		style |= win.WS_CHILD | win.WS_VISIBLE
-		win.SetWindowLongPtr(foreign, win.GWL_STYLE, style)
-		win.SetParent(foreign, host.Handle())
+		adopt()
 		place()
 		watchLayout()
 		go func() {
@@ -701,7 +728,9 @@ func runBrowser() error {
 	}
 
 	mw.Closing().Attach(func(canceled *bool, reason walk.CloseReason) {
-		if !browserFlags.keep {
+		if browserFlags.keep {
+			release()
+		} else {
 			stopBrowser()
 		}
 	})
