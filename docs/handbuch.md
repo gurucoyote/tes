@@ -407,6 +407,8 @@ schneidet auf ein eigenes Rechteck in Bildkoordinaten, --tile 16 die Kachelgrö�
 
 Rückgabewerte: 0 gleich, 1 Unterschiede gefunden, 2 nicht vergleichbar (etwa
 verschiedene Bildgrößen nach dem Schnitt), 3 Aufnahme gescheitert.
+Ohne Schnitt werden die ganzen Bilder verglichen. --json und --diff schließen
+sich aus, und --out darf nicht das Referenzbild sein.
 
 Grenzen, gemessen 11.11.2026: verglichen wird nur, was im Fenster sichtbar ist;
 ein geänderter Absatz unterhalb der Seitenkante erscheint nicht. Fenster mit

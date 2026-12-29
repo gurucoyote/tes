@@ -1,5 +1,3 @@
-//go:build windows
-
 package main
 
 // Comparing two screenshots. The picture is the last resort, not the first
@@ -18,10 +16,9 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"math"
 	"os"
 	"sort"
-
-	wa "github.com/hnakamur/w32uiautomation"
 )
 
 func minInt(a, b int) int {
@@ -36,6 +33,21 @@ func maxInt(a, b int) int {
 		return a
 	}
 	return b
+}
+
+// shotResult is what a capture reports, and the note beside the picture.
+type shotResult struct {
+	Path      string `json:"path"`
+	Width     int    `json:"width"`
+	Height    int    `json:"height"`
+	Plausible bool   `json:"plausible"`
+	Colors    int    `json:"colors"`
+	Method    string `json:"method"`
+	Note      string `json:"note,omitempty"`
+	// BodyBox is where the document body sits inside the picture; empty when
+	// the window has no text element. The comparison uses it as the default
+	// cut: title bar and status bar differ for reasons that are not the content.
+	BodyBox [4]int `json:"bodyBox"`
 }
 
 // region is a changed area in picture coordinates.
@@ -66,16 +78,19 @@ func (r region) describe(imgW, imgH int) string {
 }
 
 // tileDifference is the mean absolute channel difference of two rectangles,
-// 0 for equal pictures and 255 for black against white.
+// 0 for equal pictures and 255 for black against white. The coordinates count
+// from the corner of each picture: a cropped one keeps the coordinates of its
+// original, and At outside the bounds answers black for both.
 func tileDifference(a, b image.Image, x0, y0, x1, y1 int) float64 {
 	total, count := 0.0, 0
+	oa, ob := a.Bounds().Min, b.Bounds().Min
 	for y := y0; y < y1; y++ {
 		for x := x0; x < x1; x++ {
-			ar, ag, ab, _ := a.At(x, y).RGBA()
-			br, bg, bb, _ := b.At(x, y).RGBA()
-			total += float64(absInt(int64(ar>>8)-int64(br>>8)) +
-				absInt(int64(ag>>8)-int64(bg>>8)) +
-				absInt(int64(ab>>8)-int64(bb>>8)))
+			ar, ag, ab, _ := a.At(oa.X+x, oa.Y+y).RGBA()
+			br, bg, bb, _ := b.At(ob.X+x, ob.Y+y).RGBA()
+			total += math.Abs(float64(ar>>8)-float64(br>>8)) +
+				math.Abs(float64(ag>>8)-float64(bg>>8)) +
+				math.Abs(float64(ab>>8)-float64(bb>>8))
 			count += 3
 		}
 	}
@@ -146,75 +161,6 @@ func mergeRegions(hits []region) []region {
 	return out
 }
 
-// documentBodyBox returns the document area inside the window picture, in
-// picture coordinates. Without a text element the box stays empty and the
-// comparison uses the whole picture.
-func documentBodyBox(win *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) [4]int {
-	// Word offers the page area as an element with the automation id "Body";
-	// its parent carries the same text and covers the whole window frame
-	// (measured 11.11.2026: 1263x552 instead of 816x440). Prefer the named one.
-	body := findById(win, walker, "Body", 14)
-	if body == nil {
-		body = findTextKind(win, walker, 12)
-	}
-	if body == nil {
-		return [4]int{}
-	}
-	defer body.Release()
-	wr, err := win.Get_CurrentBoundingRectangle()
-	if err != nil {
-		return [4]int{}
-	}
-	br, err := body.Get_CurrentBoundingRectangle()
-	if err != nil {
-		return [4]int{}
-	}
-	left := int(br.Left - wr.Left)
-	top := int(br.Top - wr.Top)
-	width := int(br.Right - br.Left)
-	height := int(br.Bottom - br.Top)
-	if width < 16 || height < 16 {
-		return [4]int{}
-	}
-	return [4]int{left, top, width, height}
-}
-
-// findById searches a subtree for an element with the given automation id.
-func findById(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	id string, maxDepth int) *wa.IUIAutomationElement {
-	var found *wa.IUIAutomationElement
-	var walk func(x *wa.IUIAutomationElement, depth int) bool
-	walk = func(x *wa.IUIAutomationElement, depth int) bool {
-		if depth > maxDepth {
-			return true
-		}
-		child, err := walker.GetFirstChildElement(x)
-		if err != nil || child == nil {
-			return true
-		}
-		for {
-			if got, err := child.Get_CurrentAutomationId(); err == nil && got == id {
-				child.AddRef()
-				found = child
-				child.Release()
-				return false
-			}
-			if !walk(child, depth+1) {
-				child.Release()
-				return false
-			}
-			next, err := walker.GetNextSiblingElement(child)
-			child.Release()
-			if err != nil || next == nil {
-				return true
-			}
-			child = next
-		}
-	}
-	walk(e, 1)
-	return found
-}
-
 // pictureBox reads the body box from the note beside a picture, written when
 // the picture was taken. Without the note the picture is compared whole.
 func pictureBox(path string) [4]int {
@@ -239,10 +185,12 @@ func loadPicture(path string) (image.Image, error) {
 	return png.Decode(f)
 }
 
-// cropImage cuts a picture to the given box; an empty box keeps it whole.
-func cropImage(img image.Image, box [4]int) image.Image {
-	if box[0] == 0 && box[1] == 0 && box[2] == 0 && box[3] == 0 {
-		return img
+// cropImage cuts a picture to the given box; an empty box keeps it whole. A
+// box that leaves nothing to compare is an error: comparing the whole picture
+// instead would answer a question nobody asked.
+func cropImage(img image.Image, box [4]int) (image.Image, error) {
+	if box == [4]int{} {
+		return img, nil
 	}
 	b := img.Bounds()
 	left := minInt(maxInt(box[0], b.Min.X), b.Max.X)
@@ -250,11 +198,27 @@ func cropImage(img image.Image, box [4]int) image.Image {
 	right := minInt(maxInt(box[0]+box[2], left), b.Max.X)
 	bottom := minInt(maxInt(box[1]+box[3], top), b.Max.Y)
 	if right-left < 8 || bottom-top < 8 {
-		return img
+		return nil, fmt.Errorf("the cut x %d, y %d, %d by %d leaves less than 8 pixels of a %dx%d picture",
+			box[0], box[1], box[2], box[3], b.Dx(), b.Dy())
 	}
 	return img.(interface {
 		SubImage(r image.Rectangle) image.Image
-	}).SubImage(image.Rect(left, top, right, bottom))
+	}).SubImage(image.Rect(left, top, right, bottom)), nil
+}
+
+// diffBoxes says how the new picture and the reference are cut. The body sits
+// at a different place in each window, so each picture gets its own box; a
+// rectangle from the command line applies to both. Without a cut, or when one
+// picture has no known body, both stay whole: cutting only one of them makes
+// every comparison fail on the size.
+func diffBoxes(cropBody bool, crop, body, refBody [4]int) (box, refBox [4]int) {
+	if !cropBody {
+		return crop, crop
+	}
+	if body == [4]int{} || refBody == [4]int{} {
+		return [4]int{}, [4]int{}
+	}
+	return body, refBody
 }
 
 // reportPictureDiff prints the comparison in sentences and returns the number
@@ -270,10 +234,14 @@ func reportPictureDiff(reference, current string, box, refBox [4]int, tile int, 
 		fmt.Println("cannot read the new picture:", err)
 		return -1
 	}
-	// Each picture is cut with its own body box: two windows rarely sit at the
-	// same place, so the offset of the document differs even at equal size.
-	before = cropImage(before, refBox)
-	after = cropImage(after, box)
+	if before, err = cropImage(before, refBox); err != nil {
+		fmt.Println("cannot cut the reference picture:", err)
+		return -1
+	}
+	if after, err = cropImage(after, box); err != nil {
+		fmt.Println("cannot cut the new picture:", err)
+		return -1
+	}
 	if before.Bounds().Dx() != after.Bounds().Dx() || before.Bounds().Dy() != after.Bounds().Dy() {
 		fmt.Printf("not comparable: before %dx%d, now %dx%d pixels.\n",
 			before.Bounds().Dx(), before.Bounds().Dy(), after.Bounds().Dx(), after.Bounds().Dy())

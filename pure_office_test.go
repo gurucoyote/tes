@@ -1,6 +1,11 @@
 package main
 
 import (
+	"image"
+	"image/color"
+	"image/png"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -20,5 +25,90 @@ func TestCondenseKeepsDifferentEventsOfOneLook(t *testing.T) {
 	}
 	if len(got) != 3 || got[1] != "Save changes?" || got[2] != "Setup" {
 		t.Errorf("got %q, want Splash, Save changes? and Setup once each", got)
+	}
+}
+
+// picture is a grey image with one black square, written as PNG.
+func picture(t *testing.T, name string, square image.Rectangle) string {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 200, 200))
+	for i := range img.Pix {
+		img.Pix[i] = 200
+		if i%4 == 3 {
+			img.Pix[i] = 255
+		}
+	}
+	for y := square.Min.Y; y < square.Max.Y; y++ {
+		for x := square.Min.X; x < square.Max.X; x++ {
+			img.Set(x, y, color.Black)
+		}
+	}
+	path := filepath.Join(t.TempDir(), name)
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, img); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestPictureDiffWithCut(t *testing.T) {
+	plain := picture(t, "plain.png", image.Rectangle{})
+	// The square lies in the lower right part, inside the cut.
+	marked := picture(t, "marked.png", image.Rect(170, 170, 190, 190))
+	atOther := picture(t, "other.png", image.Rect(120, 120, 140, 140))
+	cut := [4]int{100, 100, 100, 100}
+
+	if n := reportPictureDiff(plain, marked, cut, cut, 16, 8); n != 1 {
+		t.Errorf("change inside the cut: %d regions, want 1", n)
+	}
+	if n := reportPictureDiff(marked, marked, cut, cut, 16, 8); n != 0 {
+		t.Errorf("same picture: %d regions, want 0", n)
+	}
+	// The same content at another place, each picture cut with its own box.
+	if n := reportPictureDiff(marked, atOther, [4]int{100, 100, 50, 50}, [4]int{150, 150, 50, 50}, 16, 8); n != 0 {
+		t.Errorf("same body at two places: %d regions, want 0", n)
+	}
+	// A cut outside the picture is not a comparison of the whole picture.
+	if n := reportPictureDiff(plain, plain, [4]int{500, 500, 50, 50}, [4]int{500, 500, 50, 50}, 16, 8); n != -1 {
+		t.Errorf("cut outside the picture: %d, want -1", n)
+	}
+}
+
+func TestDiffBoxes(t *testing.T) {
+	none, crop := [4]int{}, [4]int{1, 2, 30, 40}
+	body, refBody := [4]int{5, 5, 90, 90}, [4]int{9, 9, 90, 90}
+	for _, c := range []struct {
+		name                     string
+		cropBody                 bool
+		crop, body, refBody      [4]int
+		wantBox, wantReferenceBx [4]int
+	}{
+		{"no cut keeps both whole", false, none, body, refBody, none, none},
+		{"rectangle applies to both", false, crop, body, refBody, crop, crop},
+		{"each its own body", true, none, body, refBody, body, refBody},
+		{"reference without a note", true, none, body, none, none, none},
+	} {
+		box, ref := diffBoxes(c.cropBody, c.crop, c.body, c.refBody)
+		if box != c.wantBox || ref != c.wantReferenceBx {
+			t.Errorf("%s: got %v and %v", c.name, box, ref)
+		}
+	}
+}
+
+func TestSamePath(t *testing.T) {
+	path := picture(t, "base.png", image.Rectangle{})
+	dir := filepath.Dir(path)
+	if !samePath(path, filepath.Join(dir, "..", filepath.Base(dir), "base.png")) {
+		t.Error("the same file through another spelling was not recognised")
+	}
+	if !samePath(filepath.Join(dir, "new.png"), filepath.Join(dir, "NEW.png")) {
+		t.Error("a file that does not exist yet was not recognised")
+	}
+	if samePath(path, filepath.Join(dir, "new.png")) {
+		t.Error("two different files count as one")
 	}
 }

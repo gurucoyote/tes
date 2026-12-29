@@ -73,7 +73,7 @@ is compared; the caller sets zoom and scroll position.`,
 			if shotTile > 0 {
 				raw = append(raw, "--tile", strconv.Itoa(shotTile))
 			}
-			if shotThreshold > 0 {
+			if shotThreshold >= 0 {
 				raw = append(raw, "--threshold", strconv.FormatFloat(shotThreshold, 'f', -1, 64))
 			}
 			modeShot(uiaRoot, uiaWalker, raw)

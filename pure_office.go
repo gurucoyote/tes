@@ -3,7 +3,12 @@ package main
 // The parts of the office, event and screenshot readers that need no Windows
 // API, so that `go test` covers them on any host (see pure.go).
 
-import "time"
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
 
 // observerEvent is one line the GUI may show. It carries data only.
 type observerEvent struct {
@@ -38,4 +43,17 @@ func condense(in <-chan observerEvent, every time.Duration, quiet time.Duration)
 		}
 	}()
 	return out
+}
+
+// samePath reports whether two names lead to the same file. Windows ignores
+// case, and the same file can be named through a share or a relative path.
+func samePath(a, b string) bool {
+	if ia, err := os.Stat(a); err == nil {
+		if ib, err := os.Stat(b); err == nil {
+			return os.SameFile(ia, ib)
+		}
+	}
+	aa, errA := filepath.Abs(a)
+	bb, errB := filepath.Abs(b)
+	return errA == nil && errB == nil && strings.EqualFold(aa, bb)
 }

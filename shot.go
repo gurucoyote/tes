@@ -51,18 +51,73 @@ type bitmapInfoHeader struct {
 	clrUsed, clrImportant        int32
 }
 
-type shotResult struct {
-	Path      string `json:"path"`
-	Width     int    `json:"width"`
-	Height    int    `json:"height"`
-	Plausible bool   `json:"plausible"`
-	Colors    int    `json:"colors"`
-	Method    string `json:"method"`
-	Note      string `json:"note,omitempty"`
-	// BodyBox is where the document body sits inside the picture; empty when
-	// the window has no text element. The comparison uses it as the default
-	// cut: title bar and status bar differ for reasons that are not the content.
-	BodyBox [4]int `json:"bodyBox"`
+// documentBodyBox returns the document area inside the window picture, in
+// picture coordinates. Without a text element the box stays empty and the
+// comparison uses the whole picture.
+func documentBodyBox(win *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) [4]int {
+	// Word offers the page area as an element with the automation id "Body";
+	// its parent carries the same text and covers the whole window frame
+	// (measured 11.11.2026: 1263x552 instead of 816x440). Prefer the named one.
+	body := findById(win, walker, "Body", 14)
+	if body == nil {
+		body = findTextKind(win, walker, 12)
+	}
+	if body == nil {
+		return [4]int{}
+	}
+	defer body.Release()
+	wr, err := win.Get_CurrentBoundingRectangle()
+	if err != nil {
+		return [4]int{}
+	}
+	br, err := body.Get_CurrentBoundingRectangle()
+	if err != nil {
+		return [4]int{}
+	}
+	left := int(br.Left - wr.Left)
+	top := int(br.Top - wr.Top)
+	width := int(br.Right - br.Left)
+	height := int(br.Bottom - br.Top)
+	if width < 16 || height < 16 {
+		return [4]int{}
+	}
+	return [4]int{left, top, width, height}
+}
+
+// findById searches a subtree for an element with the given automation id.
+func findById(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	id string, maxDepth int) *wa.IUIAutomationElement {
+	var found *wa.IUIAutomationElement
+	var walk func(x *wa.IUIAutomationElement, depth int) bool
+	walk = func(x *wa.IUIAutomationElement, depth int) bool {
+		if depth > maxDepth {
+			return true
+		}
+		child, err := walker.GetFirstChildElement(x)
+		if err != nil || child == nil {
+			return true
+		}
+		for {
+			if got, err := child.Get_CurrentAutomationId(); err == nil && got == id {
+				child.AddRef()
+				found = child
+				child.Release()
+				return false
+			}
+			if !walk(child, depth+1) {
+				child.Release()
+				return false
+			}
+			next, err := walker.GetNextSiblingElement(child)
+			child.Release()
+			if err != nil || next == nil {
+				return true
+			}
+			child = next
+		}
+	}
+	walk(e, 1)
+	return found
 }
 
 // shotTarget finds the window to photograph: by number from the window list or
@@ -288,6 +343,27 @@ func modeShot(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 			}
 		}
 	}
+	// Everything that can be refused is refused before a file is written.
+	var cropBox [4]int
+	if crop != "" {
+		var err error
+		if cropBox, err = parseCrop(crop); err != nil {
+			fmt.Fprintln(os.Stderr, "crop:", err)
+			os.Exit(2)
+		}
+	}
+	if cropBody && crop != "" {
+		fmt.Fprintln(os.Stderr, "give one of --crop and --crop-body")
+		os.Exit(2)
+	}
+	if diffRef != "" && jsonOut {
+		fmt.Fprintln(os.Stderr, "--json does not go with --diff: the comparison answers in sentences and by exit code")
+		os.Exit(2)
+	}
+	if diffRef != "" && out != "" && samePath(diffRef, out) {
+		fmt.Fprintln(os.Stderr, "--out would overwrite the reference picture of --diff")
+		os.Exit(2)
+	}
 	res, err := takeShot(root, walker, title, index, out)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "shot:", err)
@@ -309,21 +385,11 @@ func modeShot(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	if diffRef == "" {
 		return
 	}
-	box := [4]int{}
-	if cropBody {
-		box = res.BodyBox
-		if box == [4]int{} {
-			fmt.Println("note: no document body found, comparing the whole picture.")
-		}
-	} else if crop != "" {
-		n, err := parseCrop(crop)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "crop:", err)
-			os.Exit(2)
-		}
-		box = n
+	box, refBox := diffBoxes(cropBody, cropBox, res.BodyBox, pictureBox(diffRef))
+	if cropBody && box == [4]int{} {
+		fmt.Println("note: no document body known for both pictures, comparing the whole pictures.")
 	}
-	regions := reportPictureDiff(diffRef, res.Path, box, pictureBox(diffRef), tile, threshold)
+	regions := reportPictureDiff(diffRef, res.Path, box, refBox, tile, threshold)
 	if regions > 0 {
 		os.Exit(1)
 	}
