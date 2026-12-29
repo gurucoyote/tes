@@ -205,3 +205,25 @@ func officeNumber(vt uint16, val int64) (string, bool) {
 func cellCount(rows, columns int) int64 {
 	return int64(rows) * int64(columns)
 }
+
+// cellHolds decides whether a cell took the written value. The display alone
+// cannot tell: 42 in a currency cell reads "42,00 EUR". Formula is the content
+// without the number format, and Excel writes function names in capitals.
+func cellHolds(want, formula, display string) bool {
+	if strings.TrimSpace(want) == display || want == formula {
+		return true
+	}
+	if number, ok := typedValue(want).(float64); ok {
+		got, err := strconv.ParseFloat(formula, 64)
+		return err == nil && got == number
+	}
+	return strings.HasPrefix(want, "=") && strings.EqualFold(want, formula)
+}
+
+// endsWithText looks for the appended text where it was put, at the end. The
+// same words somewhere else in the document prove nothing. Word ends every
+// paragraph with a CR, whatever line ends the text came with.
+func endsWithText(body, text string) bool {
+	line := strings.NewReplacer("\r\n", "\r", "\n", "\r")
+	return strings.HasSuffix(strings.TrimSpace(line.Replace(body)), strings.TrimSpace(line.Replace(text)))
+}

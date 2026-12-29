@@ -236,3 +236,32 @@ func TestCellCountOfAWholeSheet(t *testing.T) {
 		t.Errorf("a whole sheet has %d cells, want %d", n, int64(1)<<34)
 	}
 }
+
+func TestCellHolds(t *testing.T) {
+	for _, c := range []struct {
+		want, formula, display string
+		holds                  bool
+	}{
+		{"42", "42", "42,00 \u20ac", true},
+		{"0.5", "0.5", "50 %", true},
+		{" 42", "42", "42", true},
+		{"Notiz", "Notiz", "Notiz", true},
+		{"=sum(b1:b2)", "=SUM(B1:B2)", "7", true},
+		{"42", "41", "41", false},
+		{"Notiz", "notiz", "notiz", false},
+		{"42", "", "", false},
+	} {
+		if got := cellHolds(c.want, c.formula, c.display); got != c.holds {
+			t.Errorf("cellHolds(%q, %q, %q) = %v", c.want, c.formula, c.display, got)
+		}
+	}
+}
+
+func TestEndsWithText(t *testing.T) {
+	if !endsWithText("Eins\rNotiz von tes\r", "Notiz von tes") || !endsWithText("Eins\rzwei\rdrei\r", "zwei\ndrei\n") {
+		t.Error("the appended text was not recognised")
+	}
+	if endsWithText("Notiz von tes\rEins\r", "Notiz von tes") {
+		t.Error("an old occurrence counts as appended")
+	}
+}

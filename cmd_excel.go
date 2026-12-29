@@ -3,6 +3,8 @@
 package main
 
 import (
+	"os"
+
 	"github.com/spf13/cobra"
 )
 
@@ -47,8 +49,7 @@ is not meaningful while Excel sits behind another window.`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			if excelSet != "" {
-				modeExcelSet(excelSet, excelWorkbook)
-				return nil
+				os.Exit(modeExcelSet(excelSet, excelWorkbook).exitCode())
 			}
 			return modeExcel(excelRange, excelSheets, excelNames, excelJSON, excelWorkbook)
 		},
@@ -80,8 +81,7 @@ ValuePattern, so writing goes through "tes send-text".`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			if wordAppend != "" {
-				modeWordAppend(wordAppend)
-				return nil
+				os.Exit(modeWordAppend(wordAppend).exitCode())
 			}
 			modeWord(wordJSON)
 			return nil

@@ -128,7 +128,7 @@ func put(disp *ole.IDispatch, name string, params ...any) error {
 // modeExcelSet writes one cell and reads it back. The way is COM, not
 // ValuePattern: writing a cell through UIA stored the value but pulled the
 // window to the front (measured 12.11.2026, docs/messmatrix-2026-11-12.md).
-func modeExcelSet(setExpr, workbookChoice string) {
+func modeExcelSet(setExpr, workbookChoice string) verdict {
 	defer guardForeground()()
 	cell, value, ok := strings.Cut(setExpr, "=")
 	cell = strings.TrimSpace(cell)
@@ -173,18 +173,18 @@ func modeExcelSet(setExpr, workbookChoice string) {
 		os.Exit(1)
 	}
 	back := prop(rng, "Text")
-	want := strings.TrimSpace(value)
-	fmt.Printf("wrote %s = %q via %s\n", cell, want, via)
-	if back == want {
+	fmt.Printf("wrote %s = %q via %s\n", cell, strings.TrimSpace(value), via)
+	if cellHolds(value, prop(rng, "Formula"), back) {
 		fmt.Println("check: confirmed - read back", back)
-		return
+		return deliveredVerified
 	}
 	fmt.Printf("check: unverifiable - written, read back as %q\n", back)
+	return deliveredUnverified
 }
 
 // modeWordAppend writes one paragraph at the end of the document through COM
 // without touching the caret or the window.
-func modeWordAppend(text string) {
+func modeWordAppend(text string) verdict {
 	defer guardForeground()()
 	app, via, err := wordApplication()
 	if err != nil {
@@ -224,11 +224,12 @@ func modeWordAppend(text string) {
 		os.Exit(1)
 	}
 	fmt.Printf("appended to %s via %s\n", prop(doc, "Name"), via)
-	if strings.Contains(prop(sub(doc, "Content"), "Text"), strings.TrimSpace(text)) {
-		fmt.Println("check: confirmed - the text is in the document")
-		return
+	if endsWithText(prop(sub(doc, "Content"), "Text"), text) {
+		fmt.Println("check: confirmed - the text is at the end of the document")
+		return deliveredVerified
 	}
-	fmt.Println("check: unverifiable - the text was not found afterwards")
+	fmt.Println("check: unverifiable - the document does not end with the text")
+	return deliveredUnverified
 }
 
 // prop reads a property through COM, as text.
