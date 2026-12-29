@@ -41,6 +41,7 @@ var (
 	procSwitchToWindow    = user32.NewProc("SwitchToThisWindow")
 	procKeybdEvent        = user32.NewProc("keybd_event")
 	procGetCurrentThread  = kernel32.NewProc("GetCurrentThreadId")
+	procIsWindowEnabled   = user32.NewProc("IsWindowEnabled")
 )
 
 // patternMethod calls a method of a UIA pattern through the vtable. The
@@ -92,6 +93,12 @@ func restoreFocus(target uintptr) bool {
 			return true
 		}
 		if time.Now().After(deadline) {
+			return false
+		}
+		// A window that is closed, or locked by a dialog of its own, cannot
+		// come to the front. Every further round would only send ALT presses
+		// into the program that is there.
+		if ok, _, _ := procIsWindowEnabled.Call(target); ok == 0 {
 			return false
 		}
 		attempt++
@@ -161,14 +168,18 @@ func focusGuardOn(target uintptr, tun func() error) (bool, error) {
 	if target != 0 && foregroundWindow() == target {
 		return false, tun()
 	}
-	return focusGuard(tun)
+	return focusGuard(windowPID(target), tun)
 }
 
 // focusGuard runs one action and reports whether the foreground moved to the
 // target while it ran, restoring it if it did. It is the honest version of
 // withFocusGuard: a caller that must know whether the window came to the front
 // (the actor's raised flag) asks this one.
-func focusGuard(tun func() error) (bool, error) {
+//
+// pid is the target's process, 0 when unknown. A window of any other program
+// that comes to the front meanwhile was called by the person: pulling them
+// back would be the very focus theft this guard is here to undo.
+func focusGuard(pid uint32, tun func() error) (bool, error) {
 	before := foregroundWindow()
 	err := tun()
 	if before == 0 {
@@ -177,7 +188,9 @@ func focusGuard(tun func() error) (bool, error) {
 	raised := false
 	deadline := time.Now().Add(400 * time.Millisecond)
 	for time.Now().Before(deadline) {
-		if foregroundWindow() != before {
+		// Zero means that Windows is between two windows, not that one was
+		// raised.
+		if now := foregroundWindow(); now != before && now != 0 && (pid == 0 || windowPID(now) == pid) {
 			raised = true
 			break
 		}
@@ -253,7 +266,11 @@ const legacyWait = 1500 * time.Millisecond
 func legacyAction(elem *wa.IUIAutomationElement, patternID int32) (bool, error) {
 	type callResult struct{ err error }
 	done := make(chan callResult, 1)
+	// The caller gives its reference back as soon as this returns, and after
+	// legacyWait the call below may still be using the element.
+	elem.AddRef()
 	go func() {
+		defer elem.Release()
 		var err error
 		if patternID == UIA_SelectionItemPatternId {
 			_, err = patternMethodArg(elem, UIA_LegacyPatternId, 0, 2) // Select(SELFLAG_TAKESELECTION)

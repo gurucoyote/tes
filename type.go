@@ -321,7 +321,7 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		// window; there is nothing to give back.
 		werr = write()
 	} else {
-		res.Raised, werr = focusGuard(write)
+		res.Raised, werr = focusGuard(uint32(nd.pid), write)
 	}
 	if werr != nil {
 		res.Verdict = notDelivered
