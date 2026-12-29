@@ -1,5 +1,3 @@
-//go:build windows
-
 package main
 
 // A small DevTools protocol client, enough to drive one page: navigate, go
@@ -11,7 +9,8 @@ package main
 //
 // The browser writes the port and the socket path into DevToolsActivePort in
 // its profile folder. Everything after that is HTTP for the handshake and
-// frames for the commands.
+// frames for the commands. Nothing here is Windows specific, so the file carries
+// no build tag and its tests run on any host.
 
 import (
 	"bufio"
@@ -27,10 +26,16 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
+// cdpMaxMessage bounds one message, so that a wrong length cannot ask for all
+// the memory there is. Page texts and screenshots stay far below it.
+const cdpMaxMessage = 256 << 20
+
 type cdpConn struct {
+	mu   sync.Mutex // one command at a time: toolbar and timers share the connection
 	conn net.Conn
 	rd   *bufio.Reader
 	next int
@@ -115,6 +120,7 @@ func dialWS(addr, path string) (*cdpConn, error) {
 	if err != nil {
 		return nil, err
 	}
+	conn.SetDeadline(time.Now().Add(5 * time.Second))
 	key := make([]byte, 16)
 	rand.Read(key)
 	req := "GET " + path + " HTTP/1.1\r\n" +
@@ -142,6 +148,8 @@ func dialWS(addr, path string) (*cdpConn, error) {
 
 // call sends one protocol command and returns its result.
 func (c *cdpConn) call(method string, params map[string]any) (json.RawMessage, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	c.next++
 	msg := map[string]any{"id": c.next, "method": method}
 	if params != nil {
@@ -151,14 +159,22 @@ func (c *cdpConn) call(method string, params map[string]any) (json.RawMessage, e
 	if err != nil {
 		return nil, err
 	}
-	if err := c.writeFrame(body); err != nil {
+	c.conn.SetDeadline(time.Now().Add(5 * time.Second))
+	if err := c.writeFrame(wsText, body); err != nil {
+		c.conn.Close()
 		return nil, err
 	}
 
-	c.conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	for {
-		payload, err := c.readFrame()
+		// Running out of time here has consumed nothing, so a slow page costs
+		// this answer only. Inside a message the position in the stream is
+		// lost, and the connection is of no more use.
+		if _, err := c.rd.Peek(1); err != nil {
+			return nil, err
+		}
+		payload, err := c.readMessage()
 		if err != nil {
+			c.conn.Close()
 			return nil, err
 		}
 		var env struct {
@@ -181,8 +197,15 @@ func (c *cdpConn) call(method string, params map[string]any) (json.RawMessage, e
 	}
 }
 
-func (c *cdpConn) writeFrame(payload []byte) error {
-	header := []byte{0x81} // FIN, text
+const (
+	wsText  = 0x1
+	wsClose = 0x8
+	wsPing  = 0x9
+	wsPong  = 0xA
+)
+
+func (c *cdpConn) writeFrame(opcode byte, payload []byte) error {
+	header := []byte{0x80 | opcode} // FIN
 	n := len(payload)
 	switch {
 	case n < 126:
@@ -209,51 +232,75 @@ func (c *cdpConn) writeFrame(payload []byte) error {
 	return err
 }
 
-func (c *cdpConn) readFrame() ([]byte, error) {
+// readMessage returns the next data message. It puts fragments together and
+// answers pings, which may arrive between two fragments.
+func (c *cdpConn) readMessage() ([]byte, error) {
+	var msg []byte
+	for {
+		head, payload, err := c.readFrame(cdpMaxMessage - len(msg))
+		if err != nil {
+			return nil, err
+		}
+		switch head & 0x0F {
+		case wsClose:
+			return nil, errors.New("connection closed")
+		case wsPing:
+			if err := c.writeFrame(wsPong, payload); err != nil {
+				return nil, err
+			}
+			continue
+		case wsPong:
+			continue
+		}
+		msg = append(msg, payload...)
+		if head&0x80 != 0 { // FIN
+			return msg, nil
+		}
+	}
+}
+
+// readFrame returns the first byte of a frame, which holds FIN and the opcode,
+// and its payload.
+func (c *cdpConn) readFrame(limit int) (byte, []byte, error) {
 	head := make([]byte, 2)
 	if _, err := io.ReadFull(c.rd, head); err != nil {
-		return nil, err
+		return 0, nil, err
 	}
-	opcode := head[0] & 0x0F
-	n := int(head[1] & 0x7F)
+	n := uint64(head[1] & 0x7F)
 	switch n {
 	case 126:
 		ext := make([]byte, 2)
 		if _, err := io.ReadFull(c.rd, ext); err != nil {
-			return nil, err
+			return 0, nil, err
 		}
-		n = int(binary.BigEndian.Uint16(ext))
+		n = uint64(binary.BigEndian.Uint16(ext))
 	case 127:
 		ext := make([]byte, 8)
 		if _, err := io.ReadFull(c.rd, ext); err != nil {
-			return nil, err
+			return 0, nil, err
 		}
-		n = int(binary.BigEndian.Uint64(ext))
+		n = binary.BigEndian.Uint64(ext)
+	}
+	if n > uint64(limit) {
+		return 0, nil, fmt.Errorf("message of more than %d bytes", cdpMaxMessage)
 	}
 	var mask []byte
 	if head[1]&0x80 != 0 {
 		mask = make([]byte, 4)
 		if _, err := io.ReadFull(c.rd, mask); err != nil {
-			return nil, err
+			return 0, nil, err
 		}
 	}
 	payload := make([]byte, n)
 	if _, err := io.ReadFull(c.rd, payload); err != nil {
-		return nil, err
+		return 0, nil, err
 	}
 	for i := range payload {
 		if mask != nil {
 			payload[i] ^= mask[i%4]
 		}
 	}
-	if opcode == 8 { // close
-		return nil, errors.New("connection closed")
-	}
-	if opcode == 9 { // ping: answer and keep reading
-		c.writeFrame(nil)
-		return c.readFrame()
-	}
-	return payload, nil
+	return head[0], payload, nil
 }
 
 // eval runs a small script in the page, which keeps the session intact: the
