@@ -181,43 +181,67 @@ type sendResult struct {
 	Confirmed bool   `json:"confirmed"`
 	Finding   string `json:"finding"`
 	DryRun    bool   `json:"dryRun,omitempty"`
+	// Verdict and NotFound carry the exit code, as in typeResult.
+	Verdict  verdict `json:"verdict"`
+	NotFound bool    `json:"not_found,omitempty"`
 }
 
 // sendTextChecked types into the front window through the keyboard and verifies
 // the result by reading the text back. It is shared by the command line and the
-// macro, so both follow the same policy.
+// macro, so both follow the same policy. talk is false where stdout belongs to
+// a JSON result.
 func sendTextChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	text, scope string, yes, dryRun bool) (sendResult, error) {
+	text, scope string, yes, dryRun, talk bool) (sendResult, error) {
+	say := func(format string, args ...any) {
+		if talk {
+			fmt.Printf(format, args...)
+		}
+	}
 	if strings.TrimSpace(scope) == "" {
 		return sendResult{}, fmt.Errorf("refused: the keyboard path needs a named window (--in TITLE or --pick N)")
 	}
 
-	// Find the window element behind the name.
-	var target *wa.IUIAutomationElement
-	tvar, ttitle := uintptr(0), ""
+	// Find the window element behind the name. Two matches are a refusal, as
+	// everywhere else: the first one is not necessarily the one meant.
+	type candidate struct {
+		elem  *wa.IUIAutomationElement
+		hwnd  uintptr
+		title string
+	}
+	var windows []candidate
+	var titles []string
 	scanWindows(root, walker, func(w winRef) bool {
-		if strings.Contains(strings.ToLower(w.node.name), strings.ToLower(scope)) {
-			if h, err := w.elem.Get_CurrentNativeWindowHandle(); err == nil && uintptr(h) != 0 {
-				target, tvar, ttitle = w.elem, uintptr(h), w.node.name
-				target.AddRef()
-				return false
-			}
+		if h, err := w.elem.Get_CurrentNativeWindowHandle(); err == nil && uintptr(h) != 0 {
+			w.elem.AddRef()
+			windows = append(windows, candidate{w.elem, uintptr(h), w.node.name})
+			titles = append(titles, w.node.name)
 		}
 		return true
 	})
-	if target == nil {
-		return sendResult{}, fmt.Errorf("no window %q found", scope)
+	defer func() {
+		for _, w := range windows {
+			w.elem.Release()
+		}
+	}()
+	idx, hits := pickTitle(titles, scope)
+	if len(hits) > 1 {
+		return sendResult{Window: scope}, fmt.Errorf("refused: %q matches %d windows, nothing typed; name a longer part of the title", scope, len(hits))
 	}
-	defer target.Release()
-	scope = ttitle
+	if idx < 0 {
+		return sendResult{Window: scope, NotFound: true}, fmt.Errorf("no window %q found", scope)
+	}
+	target, tvar := windows[idx].elem, windows[idx].hwnd
+	scope = windows[idx].title
 
 	fg := foregroundWindow()
 	foreground := fg == tvar
 	if !foreground && fg != 0 {
 		// Word's document window and its foreground window are not always the
-		// same handle; the same process and the same top-level window count.
+		// same handle. The process alone is no proof: every open document of
+		// Word lives in one process, and the keys would land in the other one.
 		rootAncestor, _, _ := procGetAncestor.Call(fg, 2) // GA_ROOT
-		foreground = rootAncestor == tvar || windowPID(fg) == windowPID(tvar)
+		foreground = rootAncestor == tvar ||
+			windowPID(fg) == windowPID(tvar) && strings.EqualFold(windowText(fg), windowText(tvar))
 	}
 
 	focus, password := focusInWindow(tvar)
@@ -235,52 +259,59 @@ func sendTextChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 	}
 
 	before, _ := documentText(target, walker)
-	fmt.Printf("window: %q focus=0x%x text before: %d characters\n", scope, focus, len([]rune(before)))
+	say("window: %q focus=0x%x text before: %d characters\n", scope, focus, len([]rune(before)))
 	res := sendResult{Window: scope, Chars: chars}
 	if dryRun {
 		res.DryRun = true
 		res.Finding = fmt.Sprintf("would type %d characters through the keyboard, not typed", chars)
-		fmt.Printf("would type %d characters through the keyboard into %q, not typed\n", chars, scope)
+		say("would type %d characters through the keyboard into %q, not typed\n", chars, scope)
 		return res, nil
 	}
 
-	for _, unit := range encodeUnits(text) {
+	for i, unit := range encodeUnits(text) {
+		// 2000 characters take seconds. When the person changes the window or
+		// the field meanwhile, the rest must not land there.
+		nowFocus, nowPassword := focusInWindow(tvar)
+		if foregroundWindow() != fg || nowFocus != focus || nowPassword {
+			if i > 0 {
+				res.Verdict = deliveredUnverified
+			}
+			res.Finding = fmt.Sprintf("stopped after %d of %d key events: the focus moved away", i, len(encodeUnits(text)))
+			say("act: send-text %q chars=%d stage=type result=error\n", scope, chars)
+			return res, fmt.Errorf("typing %s", res.Finding)
+		}
 		if err := sendUnit(unit); err != nil {
-			fmt.Printf("act: send-text %q chars=%d stage=type result=error\n", scope, chars)
+			if i > 0 {
+				res.Verdict = deliveredUnverified
+			}
+			res.Finding = err.Error()
+			say("act: send-text %q chars=%d stage=type result=error\n", scope, chars)
 			return res, fmt.Errorf("typing failed: %w", err)
 		}
 		time.Sleep(3 * time.Millisecond)
 	}
 
 	// Word handles keyboard input asynchronously; the document text appears a
-	// moment later. Poll instead of reading once.
-	var after string
+	// moment later, and not all at once. Poll until it is complete.
+	res.Verdict = deliveredUnverified
+	res.Finding = "text not readable after typing"
 	for range 30 {
-		after, _ = documentText(target, walker)
-		if len([]rune(after)) > len([]rune(before)) {
+		if after, ok := documentText(target, walker); ok {
+			res.Added = len([]rune(after)) - len([]rune(before))
+			res.Confirmed, res.Finding = typedFinding(before, after, text)
+		}
+		if res.Confirmed {
+			res.Verdict = deliveredVerified
 			break
 		}
 		time.Sleep(100 * time.Millisecond)
-	}
-	res.Added = len([]rune(after)) - len([]rune(before))
-	switch {
-	case strings.HasSuffix(after, text):
-		res.Confirmed = true
-		res.Finding = fmt.Sprintf("text grew by %d characters and ends with what was typed", res.Added)
-	case res.Added == chars:
-		res.Confirmed = true
-		res.Finding = fmt.Sprintf("text grew by %d characters", res.Added)
-	case res.Added == 0:
-		res.Finding = "text unchanged"
-	default:
-		res.Finding = fmt.Sprintf("text grew by %d characters instead of %d", res.Added, chars)
 	}
 	result := "not confirmed"
 	if res.Confirmed {
 		result = "confirmed"
 	}
-	fmt.Printf("check: %s - %s\n", result, res.Finding)
-	fmt.Printf("act: send-text %q chars=%d stage=type result=%s\n", scope, chars, result)
+	say("check: %s - %s\n", result, res.Finding)
+	say("act: send-text %q chars=%d stage=type result=%s\n", scope, chars, result)
 	if !res.Confirmed {
 		return res, fmt.Errorf("typing not confirmed: %s", res.Finding)
 	}
@@ -290,8 +321,15 @@ func sendTextChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 // modeSendText is the command line around sendTextChecked.
 func modeSendText(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	text, scope string, yes, dryRun bool) {
-	if _, err := sendTextChecked(root, walker, text, scope, yes, dryRun); err != nil {
+	res, err := sendTextChecked(root, walker, text, scope, yes, dryRun, true)
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(2)
 	}
+	if res.NotFound {
+		os.Exit(exitNotFound)
+	}
+	if res.DryRun {
+		return
+	}
+	os.Exit(res.Verdict.exitCode())
 }

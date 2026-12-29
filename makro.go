@@ -318,7 +318,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		if v := obj.Get("yes"); v != nil && !goja.IsUndefined(v) && !goja.IsNull(v) {
 			yes = v.ToBoolean()
 		}
-		res, err := sendTextChecked(k.root, k.walker, text, window, yes, false)
+		res, err := sendTextChecked(k.root, k.walker, text, window, yes, false, false)
 		if err != nil {
 			panic(vm.NewGoError(err))
 		}

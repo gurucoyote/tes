@@ -722,6 +722,8 @@ Für Fenster ohne ValuePattern, vor allem Word-Dokumente:
 
 - Das Fenster muss schon im Vordergrund sein. tes holt es nicht nach vorn,
   sondern verweigert und nennt das Fenster, das gerade vorn ist.
+  Passen mehrere Fenster zum Namen, wird verweigert; ein genauer Titel geht vor.
+  Wechselt beim Tippen das Fenster oder das Feld, hört tes sofort auf.
 - Der Fokus darf nicht in einem Passwortfeld stehen (geprüft am Fensterstil).
 - Das Fenster muss Text über TextPattern lesbar machen, sonst wäre das Ergebnis
   nicht prüfbar.

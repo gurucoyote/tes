@@ -1,0 +1,43 @@
+package main
+
+import "testing"
+
+func TestPickTitle(t *testing.T) {
+	titles := []string{"Notizen - Editor", "Editor", "Bericht.docx - Word", "Brief.docx - Word", "Doppelt", "Doppelt"}
+	cases := []struct {
+		want string
+		idx  int
+		hits int
+	}{
+		{"editor", 1, 1}, // the exact title wins over a part of another one
+		{"Bericht", 2, 1},
+		{"Word", -1, 2},    // two documents: nothing says which one
+		{"Doppelt", -1, 2}, // the same title twice
+		{"Fehlt", -1, 0},
+		{"  ", -1, 0}, // an empty name is not "the first window"
+	}
+	for _, c := range cases {
+		idx, hits := pickTitle(titles, c.want)
+		if idx != c.idx || len(hits) != c.hits {
+			t.Errorf("pickTitle(%q) = %d, %d hits, want %d, %d hits", c.want, idx, len(hits), c.idx, c.hits)
+		}
+	}
+}
+
+func TestTypedFinding(t *testing.T) {
+	cases := []struct {
+		before, after, text string
+		want                bool
+	}{
+		{"Hallo", "Hallo Welt", " Welt", true},
+		{"ab\r", "abc\r", "c", true},
+		{"Ende: a", "Ende: a", "a", false}, // already there, nothing arrived
+		{"Hallo", "Hallo W", " Welt", false},
+		{"Hallo", "", "x", false},
+	}
+	for _, c := range cases {
+		if got, finding := typedFinding(c.before, c.after, c.text); got != c.want {
+			t.Errorf("typedFinding(%q, %q, %q) = %v (%s), want %v", c.before, c.after, c.text, got, finding, c.want)
+		}
+	}
+}
