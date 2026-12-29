@@ -16,24 +16,30 @@ func pickTitle(titles []string, want string) (int, []int) {
 	if want == "" {
 		return -1, nil
 	}
-	var exact, part []int
-	for i, t := range titles {
-		t = strings.ToLower(strings.TrimSpace(t))
-		if t == want {
-			exact = append(exact, i)
+	hits := exactTitles(titles, want)
+	if len(hits) == 0 {
+		for i, t := range titles {
+			if strings.Contains(strings.ToLower(t), want) {
+				hits = append(hits, i)
+			}
 		}
-		if strings.Contains(t, want) {
-			part = append(part, i)
-		}
-	}
-	hits := part
-	if len(exact) > 0 {
-		hits = exact
 	}
 	if len(hits) != 1 {
 		return -1, hits
 	}
 	return hits[0], hits
+}
+
+// exactTitles names the windows whose whole title is the wanted text.
+func exactTitles(titles []string, want string) []int {
+	want = strings.TrimSpace(want)
+	var hits []int
+	for i, t := range titles {
+		if want != "" && strings.EqualFold(strings.TrimSpace(t), want) {
+			hits = append(hits, i)
+		}
+	}
+	return hits
 }
 
 // typedFinding compares the document text before and after typing. A text that

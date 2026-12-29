@@ -22,3 +22,9 @@ func TestTypeNeedsBindingBeforeSearch(t *testing.T) {
 		}
 	}
 }
+
+func TestEmptyIDMatchesNothing(t *testing.T) {
+	if f := findElementByNameFull(nil, nil, "id:", 14, "Setup", ""); f.elem != nil || len(f.hits) != 0 {
+		t.Errorf("id: without a value found %v", f.hits)
+	}
+}

@@ -86,3 +86,15 @@ func TestBesideLabel(t *testing.T) {
 		}
 	}
 }
+
+func TestExactTitles(t *testing.T) {
+	titles := []string{"Notizen - Editor", "Editor ", ""}
+	if got := exactTitles(titles, "editor"); len(got) != 1 || got[0] != 1 {
+		t.Errorf("exactTitles(editor) = %v, want [1]", got)
+	}
+	// Without a title (no --in, or pid:N) nothing is narrowed down, not even
+	// to the windows that carry no title.
+	if got := exactTitles(titles, ""); got != nil {
+		t.Errorf("exactTitles(\"\") = %v, want none", got)
+	}
+}

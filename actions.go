@@ -268,6 +268,10 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 	n := parseNeedle(name)
 	scope := parseWindowScope(onlyIn)
 	var f finding
+	if n.text == "" {
+		// "id:" alone would match every element that carries no id.
+		return f
+	}
 
 	// probe walks one window and records hits. deep adds the embedded-dialog
 	// widening; it costs a four-level walk of the window.
@@ -314,21 +318,36 @@ func findElementByNameFull(root *wa.IUIAutomationElement, walker *wa.IUIAutomati
 	// even looked at (tes-t0x, measured 14.11.2026: 3-5 s for a unique button
 	// in window 10, with 13 nodes). The others keep their original order and
 	// follow, so a name that only lives in an embedded dialog is still found.
-	var later []winRef
+	//
+	// A window whose title is exactly the --in text is the one meant, also for
+	// a title that comes from --pick: "Editor" must not reach into "Notes -
+	// Editor" when the element is missing where it was looked for.
+	var named, later []winRef
+	var titles []string
 	scanWindows(root, walker, func(w winRef) bool {
-		if len(f.hits) >= 2 {
-			return false
-		}
-		if !scope.titleMatches(w) {
-			w.elem.AddRef()
+		w.elem.AddRef()
+		if scope.titleMatches(w) {
+			named = append(named, w)
+			titles = append(titles, w.node.name)
+		} else {
 			later = append(later, w)
-			return true
+		}
+		return true
+	})
+	order := append(named[:len(named):len(named)], later...)
+	if exact := exactTitles(titles, scope.titlePart); len(exact) > 0 {
+		order = nil
+		for _, i := range exact {
+			order = append(order, named[i])
+		}
+	}
+	for _, w := range order {
+		if len(f.hits) >= 2 {
+			break
 		}
 		probe(w, len(f.hits) == 0)
-		return len(f.hits) < 2
-	})
-	for _, w := range later {
-		probe(w, len(f.hits) == 0)
+	}
+	for _, w := range append(named, later...) {
 		w.elem.Release()
 	}
 	return f
