@@ -135,6 +135,19 @@ func focusInWindow(hwnd uintptr) (focus uintptr, password bool) {
 	return gti.hwndFocus, style&esPassword != 0
 }
 
+// focusIsPassword asks UI Automation. WPF, XAML and web pages draw their fields
+// without a window of their own, so no window style tells about them. No answer
+// is no proof of a password field: the window style has been asked already.
+func focusIsPassword() bool {
+	var e *wa.IUIAutomationElement
+	hr, _, _ := syscall.SyscallN(uiaAuto.VTable().GetFocusedElement, uintptr(unsafe.Pointer(uiaAuto)), uintptr(unsafe.Pointer(&e)))
+	if hr != 0 || e == nil {
+		return false
+	}
+	defer e.Release()
+	return isPasswordField(e)
+}
+
 // documentText reads the text the window exposes through TextPattern. That is
 // the same route NVDA uses to read Word.
 func documentText(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker) (string, bool) {
@@ -143,7 +156,9 @@ func documentText(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker
 		return "", false
 	}
 	defer kind.Release()
-	r := textRange(kind)
+	// The whole document: the selection is empty at the caret, and typing would
+	// look as if it had changed nothing.
+	r := textRangeSelection(kind, false)
 	if r == nil {
 		return "", false
 	}
@@ -248,7 +263,7 @@ func sendTextChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 	_, readable := documentText(target, walker)
 	chars := len([]rune(text))
 
-	ok, message := keyTypePolicy(scope, foreground, password, readable, chars, yes)
+	ok, message := keyTypePolicy(scope, foreground, password || foreground && focusIsPassword(), readable, chars, yes)
 	if !ok {
 		actLogLine("send-text", "", scope, int32(windowPID(tvar)), "", "type", notDelivered, "refused", message)
 		return sendResult{}, fmt.Errorf("%s", message)
@@ -273,7 +288,7 @@ func sendTextChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 		// 2000 characters take seconds. When the person changes the window or
 		// the field meanwhile, the rest must not land there.
 		nowFocus, nowPassword := focusInWindow(tvar)
-		if foregroundWindow() != fg || nowFocus != focus || nowPassword {
+		if foregroundWindow() != fg || nowFocus != focus || nowPassword || focusIsPassword() {
 			if i > 0 {
 				res.Verdict = deliveredUnverified
 			}

@@ -796,7 +796,8 @@ Für Fenster ohne ValuePattern, vor allem Word-Dokumente:
   sondern verweigert und nennt das Fenster, das gerade vorn ist.
   Passen mehrere Fenster zum Namen, wird verweigert; ein genauer Titel geht vor.
   Wechselt beim Tippen das Fenster oder das Feld, hört tes sofort auf.
-- Der Fokus darf nicht in einem Passwortfeld stehen (geprüft am Fensterstil).
+- Der Fokus darf nicht in einem Passwortfeld stehen (geprüft am
+  Fensterstil und über UI Automation, also auch in WPF und im Browser).
 - Das Fenster muss Text über TextPattern lesbar machen, sonst wäre das Ergebnis
   nicht prüfbar.
 - Keine Steuerzeichen (Zeilenumbrüche brauchen einen eigenen Befehl), höchstens
