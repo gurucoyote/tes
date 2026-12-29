@@ -146,13 +146,16 @@ func modeExcelSet(setExpr, workbookChoice string) verdict {
 		fmt.Fprintln(os.Stderr, "no connection to the running application:", via)
 		os.Exit(1)
 	}
+	// The named workbook is written directly. Activating it first switched the
+	// workbook under the hands of a user who was typing in another one.
+	book := sub(app, "ActiveWorkbook")
 	if workbookChoice != "" {
-		if err := activateWorkbook(app, workbookChoice); err != nil {
-			fmt.Fprintln(os.Stderr, "workbook not switched:", err)
+		var err error
+		if book, err = findWorkbook(app, workbookChoice); err != nil {
+			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
 	}
-	book := sub(app, "ActiveWorkbook")
 	if book == nil {
 		fmt.Fprintln(os.Stderr, "no workbook open.")
 		os.Exit(1)
@@ -371,10 +374,9 @@ func cellRangeQuiet(sheet *ole.IDispatch, area string, maxCells int, jsonOut boo
 	return collect, nil
 }
 
-// activateWorkbook brings a named workbook to the front. Only the writing and
-// macro paths use it: a write has to land in the workbook the caller named.
-// The reading path takes the workbook from findWorkbook and touches nothing
-// (tes-edx, review F3).
+// activateWorkbook brings a named workbook to the front. Only the macro path
+// still uses it; reading and writing take the workbook from findWorkbook and
+// switch nothing (tes-edx, review F3).
 func activateWorkbook(app *ole.IDispatch, name string) error {
 	wb, err := findWorkbook(app, name)
 	if err != nil {
