@@ -14,6 +14,7 @@ package main
 // What is reported is confirmed or not confirmed, with what changed.
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -123,10 +124,9 @@ func stateText(patternID int32, value int) string {
 	return fmt.Sprintf("%d", value)
 }
 
-// windowSet collects a cheap signature of the open windows: count and
-// titles. If that changes, the action moved something.
 // windowSet lists the visible top-level windows through user32 and returns how
-// many there are plus their titles joined with "|".
+// many there are plus one line per window: handle, process, title. Only
+// windowChanges reads that text.
 //
 // It used to walk the UIA tree. That is what made it lie on 12.11.2026: a UIA
 // walk aborts at the first element whose provider does not answer, and what is
@@ -142,12 +142,12 @@ func windowSet() (int, string) {
 	if len(seen) == 0 {
 		return -1, ""
 	}
-	titles := make([]string, 0, len(seen))
-	for _, w := range seen {
-		titles = append(titles, w.title)
+	lines := make([]string, 0, len(seen))
+	for hwnd, w := range seen {
+		lines = append(lines, windowLine(hwnd, uint32(w.pid), w.title))
 	}
-	sort.Strings(titles)
-	return len(titles), strings.Join(titles, "|")
+	sort.Strings(lines)
+	return len(lines), strings.Join(lines, "\n")
 }
 
 // elementVanished reads one property on an element we already hold. An element
@@ -159,6 +159,12 @@ func elementVanished(e *wa.IUIAutomationElement) bool {
 		return false
 	}
 	_, err := e.Get_CurrentName()
+	// A program that is busy answers with a timeout. That says nothing about
+	// the element, and must not count as the effect of the action.
+	var oe *ole.OleError
+	if errors.As(err, &oe) && classifyHRESULT(oe.Code()) == outcomeRetry {
+		return false
+	}
 	return err != nil
 }
 
@@ -180,6 +186,7 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 	// confirmationStep, the pause between two tries (Phase 8, tes-ebg).
 	b := newBudgetFor(confirmationWait)
 	var last string
+	pid := elementProcessID(elem)
 	for {
 		// 0. The content of the window: for a click that changes something
 		//    inside the window, this is the only witness there is.
@@ -222,52 +229,38 @@ func confirmAction(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 		//    (tooltip, toast, another program) is not an effect. Without this
 		//    rule a Word ribbon button that did nothing looked confirmed
 		//    because a window appeared somewhere (measured 12.11.2026,
-		//    tes-fif).
-		if elementVanished(elem) {
-			return deliveredVerified, "element gone"
-		}
+		//    tes-fif). Only windows of the target program are looked at: a
+		//    terminal that renames its tab is not an effect either.
+		vanished := elementVanished(elem)
 		count, title := windowSet()
-		if count < 0 {
+		var added, gone, renamed []string
+		if count >= 0 && windowsBefore >= 0 && pid != 0 {
+			added, gone, renamed = windowChanges(titleBefore, title, pid)
+		}
+		switch {
+		case len(gone) == 1:
+			return deliveredVerified, "window gone: " + gone[0]
+		case vanished:
+			return deliveredVerified, "element gone"
+		case count < 0:
 			// No reading at all: a single action cannot empty the desktop, so
 			// this is the scan failing, never a result (tes-uqz).
 			last = "no window list this time, that is no effect of one action"
-			if b.over() {
-				return deliveredUnverified, last
+		case len(gone) > 1:
+			// One window vanishing is the effect of one action. Several at
+			// once are a glitch of the scan, not a result: seen 12.11.2026,
+			// when a doomed scan reported every window as gone.
+			last = fmt.Sprintf("%d windows vanished at once, that is no effect of one action: %s", len(gone), strings.Join(gone, ", "))
+		case len(renamed) > 0:
+			return deliveredVerified, "window title changed: " + strings.Join(renamed, ", ")
+		case len(added) > 0:
+			if d, ok := appearedDialog(root, walker, elem, added); ok {
+				return deliveredVerified, fmt.Sprintf("dialog opened: %s (%s)", d.Title, d.ClassName)
 			}
-			time.Sleep(confirmationStep)
-			continue
+			last = "a window appeared, but no dialog of this program: " + strings.Join(added, ", ")
+		default:
+			last = "windows of this program unchanged"
 		}
-		if count != windowsBefore || title != titleBefore {
-			added, gone := difference(titleBefore, title)
-			switch {
-			case gone != "":
-				// One window vanishing is the effect of one action. Several at
-				// once are a glitch of the scan, not a result: seen 12.11.2026,
-				// when a doomed scan reported every window as gone.
-				if n := len(strings.Split(gone, "|")); n > 1 {
-					last = fmt.Sprintf("%d windows vanished at once, that is no effect of one action: %s", n, displayTitles(gone))
-					if b.over() {
-						return deliveredUnverified, last
-					}
-					time.Sleep(confirmationStep)
-					continue
-				}
-				return deliveredVerified, "window gone: " + displayTitles(gone)
-			case added != "":
-				if d, ok := appearedDialog(root, walker, elem, added); ok {
-					return deliveredVerified, fmt.Sprintf("dialog opened: %s (%s)", d.Title, d.ClassName)
-				}
-				last = "a window appeared, but no dialog of this program: " + displayTitles(added)
-			default:
-				last = "window set changed without a new or vanished title; not counted"
-			}
-			if b.over() {
-				return deliveredUnverified, last
-			}
-			time.Sleep(confirmationStep)
-			continue
-		}
-		last = "window set unchanged"
 		if b.over() {
 			return deliveredUnverified, last
 		}
@@ -287,13 +280,11 @@ func elementProcessID(elem *wa.IUIAutomationElement) uint32 {
 // dialog of the element's own process. A window of another program, a tooltip
 // or a shadow window is not an effect of the action.
 func appearedDialog(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	elem *wa.IUIAutomationElement, added string) (*dialog, bool) {
+	elem *wa.IUIAutomationElement, added []string) (*dialog, bool) {
 	pid := int32(elementProcessID(elem))
 	wanted := map[string]bool{}
-	for t := range strings.SplitSeq(added, "|") {
-		if t != "" {
-			wanted[t] = true
-		}
+	for _, t := range added {
+		wanted[t] = true
 	}
 	b := newBudgetFor(1500 * time.Millisecond)
 	dialogs, _ := collectDialogsOwned(root, walker, 2, b, pid)
@@ -303,39 +294,4 @@ func appearedDialog(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeW
 		}
 	}
 	return nil, false
-}
-
-// difference names the newly added and the vanished titles, joined with "|"
-// like every other title set in this file. It used to join with ", " while the
-// callers split on "|", so both checks read the whole set as one title and
-// never fired (tes-5am, seen 15.11.2026).
-func difference(before, after string) (added, via string) {
-	previous := map[string]bool{}
-	for t := range strings.SplitSeq(before, "|") {
-		previous[t] = true
-	}
-	current := map[string]bool{}
-	for t := range strings.SplitSeq(after, "|") {
-		current[t] = true
-	}
-	var h, w []string
-	for t := range current {
-		if !previous[t] {
-			h = append(h, t)
-		}
-	}
-	for t := range previous {
-		if !current[t] {
-			w = append(w, t)
-		}
-	}
-	// Sorted, so the same screen gives the same sentence in the same order.
-	sort.Strings(h)
-	sort.Strings(w)
-	return strings.Join(h, "|"), strings.Join(w, "|")
-}
-
-// displayTitles turns a title set back into something to read.
-func displayTitles(set string) string {
-	return strings.ReplaceAll(set, "|", ", ")
 }

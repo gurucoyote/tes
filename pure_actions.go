@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -125,4 +126,45 @@ func isDangerousName(name string) bool {
 		}
 	}
 	return false
+}
+
+// windowLine is one window in the text windowSet returns.
+func windowLine(hwnd string, pid uint32, title string) string {
+	return hwnd + "\t" + strconv.FormatUint(uint64(pid), 10) + "\t" + strings.ReplaceAll(title, "\n", " ")
+}
+
+// windowChanges compares two window sets by handle and names the titles that
+// were added, that are gone, and that changed, for one process or for all
+// (pid 0). The handle is the identity: compared by title alone, a window that
+// was renamed counted as one that had closed.
+func windowChanges(before, after string, pid uint32) (added, gone, renamed []string) {
+	read := func(set string) (map[string]string, []string) {
+		titles := map[string]string{}
+		var order []string
+		for line := range strings.SplitSeq(set, "\n") {
+			parts := strings.SplitN(line, "\t", 3)
+			if len(parts) != 3 || pid != 0 && parts[1] != strconv.FormatUint(uint64(pid), 10) {
+				continue
+			}
+			titles[parts[0]] = parts[2]
+			order = append(order, parts[0])
+		}
+		return titles, order
+	}
+	was, wasOrder := read(before)
+	now, nowOrder := read(after)
+	for _, h := range nowOrder {
+		if _, ok := was[h]; !ok {
+			added = append(added, now[h])
+		}
+	}
+	for _, h := range wasOrder {
+		title, ok := now[h]
+		if !ok {
+			gone = append(gone, was[h])
+		} else if title != was[h] {
+			renamed = append(renamed, was[h]+" -> "+title)
+		}
+	}
+	return added, gone, renamed
 }

@@ -1,6 +1,10 @@
 package main
 
-import "testing"
+import (
+	"slices"
+	"strings"
+	"testing"
+)
 
 func TestPickTitle(t *testing.T) {
 	titles := []string{"Notizen - Editor", "Editor", "Bericht.docx - Word", "Brief.docx - Word", "Doppelt", "Doppelt"}
@@ -111,6 +115,32 @@ func TestIsDangerousName(t *testing.T) {
 	for _, name := range []string{"", "OK", "Weiter", "Notizen", "Newsletter", "Neuigkeiten", "Saved games", "Nonstop"} {
 		if isDangerousName(name) {
 			t.Errorf("%q is seen as consequential", name)
+		}
+	}
+}
+
+func TestWindowChanges(t *testing.T) {
+	set := func(lines ...string) string { return strings.Join(lines, "\n") }
+	before := set(windowLine("1", 10, "Setup | Firma"), windowLine("2", 10, "Setup"), windowLine("3", 20, "Terminal"))
+	cases := []struct {
+		name                 string
+		after                string
+		pid                  uint32
+		added, gone, renamed string
+	}{
+		{"nothing", before, 10, "", "", ""},
+		{"own window closed, bar in the title", set(windowLine("2", 10, "Setup"), windowLine("3", 20, "Terminal")), 10, "", "Setup | Firma", ""},
+		{"foreign window renamed", set(windowLine("1", 10, "Setup | Firma"), windowLine("2", 10, "Setup"), windowLine("3", 20, "Terminal *")), 10, "", "", ""},
+		{"foreign window closed", set(windowLine("1", 10, "Setup | Firma"), windowLine("2", 10, "Setup")), 10, "", "", ""},
+		{"own window renamed is not gone", set(windowLine("1", 10, "Setup | Firma"), windowLine("2", 10, "Seite 2"), windowLine("3", 20, "Terminal")), 10, "", "", "Setup -> Seite 2"},
+		{"second window with a known title", before + "\n" + windowLine("4", 10, "Setup"), 10, "Setup", "", ""},
+		{"all processes", before + "\n" + windowLine("4", 30, "Neu"), 0, "Neu", "", ""},
+	}
+	for _, c := range cases {
+		added, gone, renamed := windowChanges(before, c.after, c.pid)
+		got := []string{strings.Join(added, ";"), strings.Join(gone, ";"), strings.Join(renamed, ";")}
+		if want := []string{c.added, c.gone, c.renamed}; !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", c.name, got, want)
 		}
 	}
 }

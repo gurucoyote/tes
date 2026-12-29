@@ -222,6 +222,16 @@ func patternMethodArg(e *wa.IUIAutomationElement, patternID int32, method int, a
 // dialog). Searching for the name again is cheap and needs no handle.
 func elementGone(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	name, kind string, maxDepth int, onlyIn string) (bool, string) {
+	// An element without a name cannot be looked for again, and a tree that
+	// does not answer holds nothing at all; neither is a witness.
+	if strings.TrimSpace(name) == "" {
+		return false, ""
+	}
+	first, err := walker.GetFirstChildElement(root)
+	if err != nil || first == nil {
+		return false, ""
+	}
+	first.Release()
 	f := findElementByNameFull(root, walker, name, maxDepth, onlyIn, kind)
 	if f.elem == nil {
 		return true, "element gone: " + name
@@ -618,10 +628,10 @@ func waitWindowGone(windowHandle uintptr, windowTitle string, root *wa.IUIAutoma
 			})
 		}
 		_, title := windowSet()
-		added, _ := difference(titleBefore, title)
+		added, _, _ := windowChanges(titleBefore, title, 0)
 		hint := ""
-		if added != "" {
-			hint = ", new: " + displayTitles(added)
+		if len(added) > 0 {
+			hint = ", new: " + strings.Join(added, ", ")
 		}
 		if gone {
 			return true, "window gone: " + windowTitle + hint

@@ -49,3 +49,11 @@ func TestPermissionBinding(t *testing.T) {
 		}
 	}
 }
+
+func TestWindowSetReadsBack(t *testing.T) {
+	n, set := windowSet()
+	added, gone, renamed := windowChanges("", set, 0)
+	if len(added) != n || gone != nil || renamed != nil {
+		t.Errorf("%d windows, %d read back", n, len(added))
+	}
+}
