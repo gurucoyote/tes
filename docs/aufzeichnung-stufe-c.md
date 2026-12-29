@@ -57,6 +57,11 @@ damit ein gemischtes Makro erklaerbar bleibt.
 
 ## Was ein Klick nicht kann
 
+Gelesen wird erst nach der Aufzeichnung. Liegt unter der Koordinate dann ein
+anderes Steuerelement, etwa weil der Klick auf OK den Dialog geschlossen hat,
+gilt bei einem klassischen Knopf seine eigene Beschriftung, sonst ist der Klick
+nicht lesbar. Rechtsklicks stehen als `right-click` mit `result: "unusable"` da.
+
 Ist das Element nicht lesbar - Fenster weg, Punkt leer, Programm antwortet
 nicht -, bleibt die Koordinate stehen und der Befund sagt es:
 `coordinate only, element not readable: ...`. Ein solcher Schritt bekommt

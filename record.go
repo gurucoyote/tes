@@ -62,25 +62,6 @@ const (
 	gaRoot        = 2
 )
 
-// recEvent is one line of the log. The shape follows Stufe B and adds source,
-// so a macro built from tes's own actions and one from human steps can be told
-// apart (tes-7ek).
-type recEvent struct {
-	Time    string `json:"time"`
-	Ms      int64  `json:"ms"`
-	Source  string `json:"source"`
-	Kind    string `json:"kind"`
-	Key     string `json:"key,omitempty"`
-	X       int32  `json:"x,omitempty"`
-	Y       int32  `json:"y,omitempty"`
-	Element string `json:"element,omitempty"`
-	Role    string `json:"role,omitempty"`
-	Path    string `json:"path,omitempty"`
-	Window  string `json:"window,omitempty"`
-	PID     uint32 `json:"pid,omitempty"`
-	Note    string `json:"note,omitempty"`
-}
-
 // recorder is the state the hook callbacks need. One recorder at a time; the
 // callbacks run on the thread that installed the hooks.
 type recorder struct {
@@ -110,7 +91,12 @@ func recordFor(allow []string, outPath string, forDur time.Duration) (int, error
 	if len(allow) == 0 {
 		return 0, fmt.Errorf("no allow list: name at least one window or program, for example --allow %q", "Button probe")
 	}
-	f, err := os.OpenFile(outPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	if forDur <= 0 {
+		return 0, fmt.Errorf("--for needs a duration above zero, for example 30s")
+	}
+	// Opened now, so that a bad path is known before the recording; emptied
+	// only when there is something new to write.
+	f, err := os.OpenFile(outPath, os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		return 0, err
 	}
@@ -128,12 +114,18 @@ func recordFor(allow []string, outPath string, forDur time.Duration) (int, error
 		defer close(done)
 		kb, _, kerr := procSetWindowsHookEx.Call(whKeyboardLL, recCallbackPtr, 0, 0)
 		ms, _, merr := procSetWindowsHookEx.Call(whMouseLL, recCallbackPtr, 0, 0)
-		if kb == 0 && ms == 0 {
+		if kb != 0 {
+			defer procUnhookWindowsHook.Call(kb)
+		}
+		if ms != 0 {
+			defer procUnhookWindowsHook.Call(ms)
+		}
+		if kb == 0 || ms == 0 {
+			// With one of the two the log would look complete and miss every
+			// key or every click.
 			hookErr = fmt.Errorf("no hook: keyboard %v, mouse %v", kerr, merr)
 			return
 		}
-		defer procUnhookWindowsHook.Call(kb)
-		defer procUnhookWindowsHook.Call(ms)
 
 		// The quit has to land on THIS thread, so its id is taken here and not
 		// inside the timer, which runs on another goroutine (measured: a timer
@@ -149,17 +141,20 @@ func recordFor(allow []string, outPath string, forDur time.Duration) (int, error
 
 	<-done
 	activeRecorder = nil
+	if hookErr != nil {
+		return 0, hookErr
+	}
 	r.resolveClicks()
 	r.mu.Lock()
 	r.closed = true
 	r.mu.Unlock()
-	r.flush()
+	err = r.flush()
 	r.mu.Lock()
 	n := r.count
 	r.mu.Unlock()
 	fmt.Fprintf(os.Stderr, "hook sees: %d, drops: nofocus=%d pwd=%d title=%d allow=%d\n",
 		r.saw, r.dropNoFocus, r.dropPwd, r.dropTitle, r.dropAllow)
-	return n, hookErr
+	return n, err
 }
 
 // runtimeLockThreadForRecord keeps the hook thread on one OS thread: a low
@@ -194,7 +189,11 @@ func recCallback(code int32, wParam uintptr, lParam uintptr) uintptr {
 			r.key(k.vkCode)
 		case wmLDown, wmRDown:
 			m := (*msllHook)(unsafe.Pointer(lParam))
-			r.click(m.pt.x, m.pt.y)
+			kind := "click"
+			if wParam == wmRDown {
+				kind = "right-click"
+			}
+			r.click(kind, m.pt.x, m.pt.y)
 		}
 	}
 	next, _, _ := procCallNextHookExRec.Call(0, uintptr(code), wParam, lParam)
@@ -274,7 +273,7 @@ func (r *recorder) key(vk uint32) {
 }
 
 // click records one allowed mouse press with its coordinate.
-func (r *recorder) click(x, y int32) {
+func (r *recorder) click(kind string, x, y int32) {
 	hwnd, _, _ := procWindowFromPoint.Call(uintptr(int32(x)), uintptr(int32(y)))
 	if hwnd == 0 {
 		return
@@ -286,8 +285,11 @@ func (r *recorder) click(x, y int32) {
 	if !ok {
 		return
 	}
-	w.Kind = "click"
+	w.Kind = kind
 	w.X, w.Y = x, y
+	if w.Element != "" && isPushButton(hwnd) {
+		w.Role = "Button"
+	}
 	// tes-05w turns this coordinate into an element. Until then it is marked,
 	// because a coordinate is never a steering path.
 	w.Note = "coordinate only, no element yet"
@@ -303,10 +305,15 @@ func (r *recorder) click(x, y int32) {
 // control caption looks like an unknown window and the allow list rejects the
 // probe's own buttons (measured 12.11.2026).
 func (r *recorder) describe(hwnd uintptr) (recEvent, bool) {
-	element := windowText(hwnd)
 	root := hwnd
 	if top, _, _ := procGetAncestorRec.Call(hwnd, gaRoot); top != 0 {
 		root = top
+	}
+	// The caption of the window itself names no control, and the text of an
+	// edit field is content.
+	element := ""
+	if hwnd != root && !isEditClass(windowClass(hwnd)) {
+		element = controlCaption(windowText(hwnd))
 	}
 	title := windowText(root)
 	if strings.TrimSpace(title) == "" {
@@ -317,7 +324,6 @@ func (r *recorder) describe(hwnd uintptr) (recEvent, bool) {
 	proc := processName(int32(pid))
 	if !r.allowed(proc, title) {
 		atomicAdd(&r.dropAllow)
-		fmt.Fprintf(os.Stderr, "drop: proc=%q title=%q\n", proc, title)
 		return recEvent{}, false
 	}
 	now := time.Now()
@@ -329,7 +335,20 @@ func (r *recorder) describe(hwnd uintptr) (recEvent, bool) {
 		Window:  title,
 		PID:     pid,
 		Note:    proc,
+		hwnd:    hwnd,
 	}, true
+}
+
+// isPushButton asks class and style of a classic control: BS_PUSHBUTTON,
+// BS_DEFPUSHBUTTON or BS_OWNERDRAW, but no tick and no radio button. That costs
+// no call into the program, so the hook may ask it.
+func isPushButton(hwnd uintptr) bool {
+	if !strings.Contains(strings.ToLower(windowClass(hwnd)), "button") {
+		return false
+	}
+	style, _, _ := procGetWindowLongRec.Call(hwnd, gwlStyle)
+	kind := style & 0xF
+	return kind == 0 || kind == 1 || kind == 0xB
 }
 
 // allowed matches the allow list against the program name or a part of the
@@ -402,7 +421,17 @@ func (r *recorder) resolveClicks() {
 	r.mu.Unlock()
 	for i := range events {
 		e := &events[i]
-		if e.Kind != "click" {
+		if e.Kind != "click" && e.Kind != "right-click" {
+			continue
+		}
+		// The recording is over; a click on OK has closed its dialog long ago
+		// and something else lies under the coordinate now.
+		if now, _, _ := procWindowFromPoint.Call(uintptr(e.X), uintptr(e.Y)); now != e.hwnd {
+			if e.Role != "" {
+				e.Note = "name from the control itself, its window has closed or moved"
+			} else {
+				e.Note = "coordinate only, element not readable: its window has closed or moved"
+			}
 			continue
 		}
 		pe, err := elementAtPoint(e.X, e.Y)
@@ -422,83 +451,22 @@ func (r *recorder) resolveClicks() {
 	}
 }
 
-// recLine is one line in the format of stage B (actEntry), plus the fields that
-// only a recording can have. The same generator reads both (tes-7ek).
-type recLine struct {
-	Time    string `json:"time"`
-	Action  string `json:"action"`
-	Target  string `json:"target"`
-	Window  string `json:"window"`
-	PID     int32  `json:"pid"`
-	Path    string `json:"path"`
-	Stage   string `json:"stage"`
-	Result  string `json:"result"`
-	Finding string `json:"finding"`
-	Source  string `json:"source"`
-	Key     string `json:"key,omitempty"`
-	Role    string `json:"role,omitempty"`
-	X       int32  `json:"x,omitempty"`
-	Y       int32  `json:"y,omitempty"`
-	Ms      int64  `json:"ms,omitempty"`
-}
-
-// asLine turns an event into the line format. What a person did becomes the
-// action that is closest to it: Enter and Space press the focused element, Tab
-// and the arrows move between elements, Escape closes. A modifier alone has no
-// playable equivalent and is marked unusable, so a generator never mistakes it
-// for a step (tes-7ek).
-func (e recEvent) asLine() recLine {
-	line := recLine{
-		Time:    e.Time,
-		Window:  e.Window,
-		PID:     int32(e.PID),
-		Path:    e.Path,
-		Stage:   "recorded",
-		Result:  "confirmed",
-		Finding: e.Note,
-		Source:  e.Source,
-		Key:     e.Key,
-		Role:    e.Role,
-		Ms:      e.Ms,
-	}
-	if line.Source == "" {
-		line.Source = "human"
-	}
-	if e.Kind == "click" {
-		line.Action = "click"
-		line.Target = e.Element
-		line.X, line.Y = e.X, e.Y
-		if e.Element == "" || e.Role == "" || strings.Contains(e.Note, "not readable") {
-			line.Result = "unusable"
-		}
-		return line
-	}
-	line.Target = e.Element
-	switch e.Key {
-	case "Enter", "Space":
-		line.Action = "press"
-	case "Tab", "Left", "Right", "Up", "Down":
-		line.Action = "navigate"
-	case "Escape":
-		line.Action = "close"
-	default:
-		// A modifier on its own: recorded, but nothing a macro could replay.
-		line.Action = "key"
-		line.Result = "unusable"
-	}
-	return line
-}
-
 // flush writes the buffered events as one JSON line each.
-func (r *recorder) flush() {
+func (r *recorder) flush() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if err := r.out.Truncate(0); err != nil {
+		return err
+	}
 	for _, e := range r.events {
 		line, err := json.Marshal(e.asLine())
 		if err != nil {
 			continue
 		}
-		fmt.Fprintf(r.out, "%s\n", line)
+		if _, err := fmt.Fprintf(r.out, "%s\n", line); err != nil {
+			return err
+		}
 		r.count++
 	}
+	return nil
 }
