@@ -91,7 +91,7 @@ stays reachable, and keys typed into a field go through. The browser's own title
 bar is clipped away; the caption height is measured through UIA.
 
   tes browser --url https://example.org
-  tes browser --url file:///C:/Temp/probe.html --size 1000x700
+  tes browser --url file:///C:/Temp/probe.html --width 1000 --height 700
   tes browser --url https://example.org --exe "C:\...\chrome.exe" --keep
 
 Closing the tes window closes the browser, unless --keep is given.`,
@@ -108,7 +108,7 @@ Closing the tes window closes the browser, unless --keep is given.`,
 	f.StringVar(&browserFlags.title, "title", "", "window title; default is the page URL")
 	f.IntVar(&browserFlags.width, "width", 1100, "window width in pixels")
 	f.IntVar(&browserFlags.height, "height", 760, "window height in pixels")
-	f.StringVar(&browserFlags.profile, "profile", "", "profile directory; default is a fresh one under the temp folder")
+	f.StringVar(&browserFlags.profile, "profile", "", "profile directory; default is tes-browser-profile under the temp folder")
 	f.BoolVar(&browserFlags.keep, "keep", false, "leave the browser running when the window closes")
 	f.BoolVar(&browserFlags.frame, "frame", false, "keep the browser's own title bar instead of clipping it")
 	f.BoolVar(&browserFlags.separate, "separate", true, "leave the browser in its own window, which NVDA can read as a page")
