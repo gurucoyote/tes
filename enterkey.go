@@ -52,13 +52,10 @@ func installEnterKey(mw *walk.MainWindow) error {
 			return
 		}
 		if className(focus) != "Button" {
-			// The shortcut took the key away from every other control as well.
+			// The shortcut took the key away from every other control as well. A
+			// textEdit has a shortcut of its own for the new line (gui_build.go).
 			// Sent, not posted: a posted key would come round the loop again.
 			procSendMessageEnter.Call(focus, wmKeyDownEnter, vkReturn, 1)
-			style, _, _ := procGetWindowLongW.Call(focus, ^uintptr(15)) // GWL_STYLE
-			if isEditClass(className(focus)) && style&esMultiline != 0 {
-				procSendMessageEnter.Call(focus, wmCharEnter, vkReturn, 1)
-			}
 			return
 		}
 		procPostMessageW.Call(focus, bmClick, 0, 0)
@@ -81,9 +78,7 @@ var (
 const (
 	bmClick        = 0x00F5
 	wmKeyDownEnter = 0x0100
-	wmCharEnter    = 0x0102
 	vkReturn       = 0x0D
-	esMultiline    = 0x0004
 )
 
 // enterLog writes what the Enter path does into a file in the temp directory.
