@@ -313,9 +313,11 @@ func splitLines(s string, max int) []string {
 	return out
 }
 
-// positioned is what the reading order needs to know about an element.
+// positioned is what the reading order needs to know about an element. The
+// coordinates are signed: a monitor left of or above the primary one is
+// negative.
 type positioned struct {
-	top, left, right uint32
+	top, left, right int32
 }
 
 // rowsAligned says whether the columns share their rows, which means the layout

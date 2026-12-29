@@ -121,7 +121,7 @@ func inReadingOrder(in []*wa.IUIAutomationElement) []*wa.IUIAutomationElement {
 	pos := make([]positioned, len(in))
 	for i, e := range in {
 		if r, err := e.Get_CurrentBoundingRectangle(); err == nil {
-			pos[i] = positioned{top: r.Top, left: r.Left, right: r.Right}
+			pos[i] = positioned{top: int32(r.Top), left: int32(r.Left), right: int32(r.Right)}
 		}
 	}
 	order := orderIndices(pos)

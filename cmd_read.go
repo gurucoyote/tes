@@ -320,7 +320,7 @@ func printTree(target *wa.IUIAutomationElement, maxDepth int, b *budget) treeRun
 				line := nd.line()
 				if coordsMode {
 					if r, rerr := child.Get_CurrentBoundingRectangle(); rerr == nil {
-						line += fmt.Sprintf("  [%d,%d %dx%d]", r.Left, r.Top, r.Right-r.Left, r.Bottom-r.Top)
+						line += fmt.Sprintf("  [%d,%d %dx%d]", int32(r.Left), int32(r.Top), r.Right-r.Left, r.Bottom-r.Top)
 					}
 				}
 				fmt.Printf("%s%s\n", strings.Repeat("  ", logical), line)
