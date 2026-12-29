@@ -178,3 +178,22 @@ func TestZeroSecondsIsOver(t *testing.T) {
 		t.Error("no budget means no limit")
 	}
 }
+
+// The library answers with the localized system text, which names no HRESULT.
+func TestReadErrorKeepsItsOutcome(t *testing.T) {
+	for hr, want := range map[uintptr]readOutcome{
+		hrGone: outcomeGone, hrTimeOut: outcomeRetry, hrNoInterface: outcomeAbsent, 0x80004005: outcomeTerminal,
+	} {
+		f := el("Button", "b")
+		f.cacheErr = hr
+		onFakeTree(t, f, func(*wa.IUIAutomationTreeWalker) {
+			_, err := cachedNode(f.elem())
+			if got := classifyReadError(err); got != want {
+				t.Errorf("0x%08x is %v, want %v (%v)", hr, got, want, err)
+			}
+			if !strings.Contains(err.Error(), fmt.Sprintf("0x%08x", hr)) {
+				t.Errorf("the error does not name 0x%08x: %v", hr, err)
+			}
+		})
+	}
+}

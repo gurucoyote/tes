@@ -5,6 +5,8 @@ package main
 import (
 	"strconv"
 	"strings"
+
+	"github.com/go-ole/go-ole"
 )
 
 // readOutcome sorts a failed read into what it means for the caller, before
@@ -110,15 +112,19 @@ func (o readOutcome) explain() string {
 }
 
 // classifyReadError sorts a library error, as cachedNode and the tree walks get
-// them. The w32 binding answers with plain text, so the HRESULT is taken from
-// the text when there is one; everything else is terminal, which is the honest
-// default: repeat nothing one cannot classify.
+// them. The w32 binding answers with an ole.OleError, whose text is the
+// localized system message without the HRESULT; the code comes from the error
+// itself. Everything unknown is terminal, which is the honest default: repeat
+// nothing one cannot classify.
 func classifyReadError(err error) readOutcome {
 	if err == nil {
 		return outcomeTerminal
 	}
 	if oe, ok := err.(*outcomeError); ok {
 		return oe.outcome
+	}
+	if oe, ok := err.(*ole.OleError); ok {
+		return classifyHRESULT(oe.Code())
 	}
 	if hr, ok := hresultFromText(err.Error()); ok {
 		return classifyHRESULT(hr)

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-ole/go-ole"
 	wa "github.com/hnakamur/w32uiautomation"
 )
 
@@ -29,7 +30,11 @@ func cachedNode(e *wa.IUIAutomationElement) (node, error) {
 	if err != nil {
 		// The outcome travels with the error, so a walk can tell "gone" from
 		// "did not answer" without reading the text (Phase 6, tes-p3x).
-		return node{}, &outcomeError{outcome: classifyReadError(err), msg: err.Error()}
+		var hr uintptr
+		if oe, ok := err.(*ole.OleError); ok {
+			hr = oe.Code()
+		}
+		return node{}, hresultError(hr, fmt.Sprintf("%v (HRESULT 0x%08x)", err, uint32(hr)))
 	}
 	defer c.Release()
 	name, _ := cachedString(c, c.VTable().Get_CachedName)
