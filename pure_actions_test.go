@@ -144,3 +144,19 @@ func TestWindowChanges(t *testing.T) {
 		}
 	}
 }
+
+func TestDecodeOrder(t *testing.T) {
+	var order struct {
+		Action string `json:"action"`
+	}
+	if err := decodeOrder([]byte(`{"action":"press"} `), &order); err != nil || order.Action != "press" {
+		t.Errorf("one order: %v, %+v", err, order)
+	}
+	for _, line := range []string{
+		`{"action":"press"} {"action":"close"}`, `{"action":"press"}]`, `{"action":"press","dryRun":true}`, `{"action":`, ``,
+	} {
+		if err := decodeOrder([]byte(line), &order); err == nil {
+			t.Errorf("%s was accepted", line)
+		}
+	}
+}

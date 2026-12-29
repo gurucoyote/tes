@@ -4,7 +4,11 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 	"unicode"
@@ -167,4 +171,19 @@ func windowChanges(before, after string, pid uint32) (added, gone, renamed []str
 		}
 	}
 	return added, gone, renamed
+}
+
+// decodeOrder reads one order from one line. Unknown keys are an error, and so
+// is anything behind the order: a second one on the same line would be dropped
+// without an answer.
+func decodeOrder(line []byte, order any) error {
+	dec := json.NewDecoder(bytes.NewReader(line))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(order); err != nil {
+		return err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return errors.New("more than one order on the line, nothing done")
+	}
+	return nil
 }

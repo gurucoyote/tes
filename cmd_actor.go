@@ -44,7 +44,7 @@ func newActCmd() *cobra.Command {
 			in := bufio.NewScanner(os.Stdin)
 			in.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 			for in.Scan() {
-				line := in.Bytes()
+				line := bytes.TrimSpace(in.Bytes())
 				if len(line) == 0 {
 					continue
 				}
@@ -52,9 +52,7 @@ func newActCmd() *cobra.Command {
 				// Unknown keys are refused, not ignored: a misspelled switch
 				// used to act for real (dryRun was ignored and a button in a
 				// Word dialog was really pressed, tes-ykb, 13.11.2026).
-				dec := json.NewDecoder(bytes.NewReader(line))
-				dec.DisallowUnknownFields()
-				if err := dec.Decode(&req); err != nil {
+				if err := decodeOrder(line, &req); err != nil {
 					fmt.Fprintf(os.Stderr, "act: bad order: %v\n", err)
 					enc.Encode(actReply{Verdict: "error", Error: err.Error()})
 					continue

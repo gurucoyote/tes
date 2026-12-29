@@ -261,6 +261,9 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	out.Raised = res.Raised
 	out.Finding = res.Finding
 	out.Verdict = replyVerdict(res.Verdict)
+	if res.Verdict == notDelivered && res.Result == "error" {
+		out.Verdict, out.Error = "error", res.Finding
+	}
 	return
 }
 
@@ -296,10 +299,10 @@ func (a *actor) doClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 		out.Verdict = "notfound"
 	case res.Ambiguous:
 		out.Verdict = "refused"
-	case res.Verdict == deliveredVerified:
-		out.Verdict = "confirmed"
 	default:
-		out.Verdict = "refused"
+		// A window that asks "save changes?" got the order and is still there:
+		// that is unverifiable, not refused.
+		out.Verdict = replyVerdict(res.Verdict)
 	}
 	return out
 }
