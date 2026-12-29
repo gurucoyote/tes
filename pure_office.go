@@ -227,3 +227,20 @@ func endsWithText(body, text string) bool {
 	line := strings.NewReplacer("\r\n", "\r", "\n", "\r")
 	return strings.HasSuffix(strings.TrimSpace(line.Replace(body)), strings.TrimSpace(line.Replace(text)))
 }
+
+// numberArgs writes positional numbers into the flag values, in order. A word
+// where a number belongs is an error: ignoring it ran the command with other
+// values than the caller had named.
+func numberArgs(args []string, targets ...*int) error {
+	if len(args) > len(targets) {
+		return fmt.Errorf("unexpected argument %q", args[len(targets)])
+	}
+	for i, arg := range args {
+		n, err := strconv.Atoi(arg)
+		if err != nil {
+			return fmt.Errorf("%q is not a number", arg)
+		}
+		*targets[i] = n
+	}
+	return nil
+}

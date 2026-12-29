@@ -3,8 +3,6 @@
 package main
 
 import (
-	"strconv"
-
 	"github.com/spf13/cobra"
 )
 
@@ -28,7 +26,7 @@ var (
 
 func newWatchCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "watch [WINDOW]",
+		Use:   "watch [WINDOW] [INTERVAL] [ROUNDS] [DEPTH]",
 		Short: "Repeat a tree read and report what changed",
 		Long: `Read the tree of one window several times and print the difference between
 the rounds. This is about structure, not events: it tells what appeared or
@@ -37,18 +35,14 @@ disappeared inside the window. For a stream of changes use "tes events".`,
   tes watch --pick 3 10 2 6`,
 		Args: cobra.ArbitraryArgs,
 		RunE: func(c *cobra.Command, args []string) error {
+			// The title comes first, but --pick already names the window; then
+			// the numbers start at once.
 			title := ""
-			if len(args) > 0 {
-				title = args[0]
+			if watchPick == 0 && len(args) > 0 {
+				title, args = args[0], args[1:]
 			}
-			if len(args) > 1 {
-				positional(&watchInterval, args[1])
-			}
-			if len(args) > 2 {
-				positional(&watchRounds, args[2])
-			}
-			if len(args) > 3 {
-				positional(&watchDepth, args[3])
+			if err := numberArgs(args, &watchInterval, &watchRounds, &watchDepth); err != nil {
+				return err
 			}
 			if title == "" && watchPick == 0 {
 				return errNeedTarget()
@@ -95,8 +89,8 @@ reach the stream. Dialogs are searched in that process too (2026-11-12).`,
   tes events --pick 3 --filter Setup 120`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
-			if len(args) > 0 {
-				positional(&eventsSeconds, args[0])
+			if err := numberArgs(args, &eventsSeconds); err != nil {
+				return err
 			}
 			// root.go sets the filter only together with --sink.
 			eventFilter = filterText
@@ -171,13 +165,4 @@ survives a name that moves.`,
 	f.IntVarP(&findDepth, "depth", "d", 12, "maximum search depth")
 	f.IntVarP(&findSeconds, "seconds", "s", 30, "time limit")
 	return cmd
-}
-
-// positional writes a number from the arguments into a flag value, if it is
-// one. Old calls put depth and seconds positionally, the flags stay the
-// clearer way.
-func positional(dst *int, s string) {
-	if v, err := strconv.Atoi(s); err == nil {
-		*dst = v
-	}
 }

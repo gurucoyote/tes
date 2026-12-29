@@ -265,3 +265,15 @@ func TestEndsWithText(t *testing.T) {
 		t.Error("an old occurrence counts as appended")
 	}
 }
+
+func TestNumberArgs(t *testing.T) {
+	interval, rounds := 2, 10
+	if err := numberArgs([]string{"5"}, &interval, &rounds); err != nil || interval != 5 || rounds != 10 {
+		t.Errorf("interval %d, rounds %d, %v", interval, rounds, err)
+	}
+	for _, args := range [][]string{{"5s"}, {"1", "2", "3"}} {
+		if numberArgs(args, &interval, &rounds) == nil {
+			t.Errorf("%q was accepted", args)
+		}
+	}
+}
