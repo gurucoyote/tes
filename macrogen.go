@@ -1,5 +1,3 @@
-//go:build windows
-
 package main
 
 // Stage B of the recording idea (PLAN, ticket tes-5go): the act log is the
@@ -20,6 +18,25 @@ import (
 	"strings"
 	"time"
 )
+
+// actEntry is one line of the act log. Result and Finding are the words a
+// person reads; Delivered, Verified and RetrySafe are the same statement in a
+// form a script can branch on, so that "worked" is not confused with "do not
+// know" and with "did not happen".
+type actEntry struct {
+	Time      string `json:"time"`
+	Action    string `json:"action"`
+	Target    string `json:"target"`
+	Window    string `json:"window"`
+	PID       int32  `json:"pid"`
+	Path      string `json:"path"`
+	Stage     string `json:"stage"`
+	Result    string `json:"result"`
+	Finding   string `json:"finding"`
+	Delivered bool   `json:"delivered"`
+	Verified  bool   `json:"verified"`
+	RetrySafe bool   `json:"retry_safe"`
+}
 
 // readActLog reads the JSON lines of an act log.
 func readActLog(path string) ([]actEntry, error) {
@@ -58,7 +75,7 @@ func macroFromLog(path string) (string, string, error) {
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "// generated from %s at %s\n", path, time.Now().Format(time.RFC3339))
+	fmt.Fprintf(&b, "// generated from %s at %s\n", oneLine(path), time.Now().Format(time.RFC3339))
 	fmt.Fprintf(&b, "// %d lines in the log\n", len(entries))
 
 	steps, skipped := 0, 0
@@ -73,32 +90,35 @@ func macroFromLog(path string) (string, string, error) {
 			// as pressing the named element in its window, so one case serves
 			// both (tes-7ek).
 			// dialogPress takes the button name and the window it lives in.
-			// Each step carries its two assertions: the dialog must be there
+			// Each step carries its two assertions: the window must be there
 			// before, and if the log saw it disappear, it must be gone after.
 			// A step that runs without them would claim a result it cannot
-			// check (tes-66z).
-			win := strconv.Quote(e.Window)
-			fmt.Fprintf(&b, "// step %d: %s %s\n", steps+1, e.Time, shortText(e.Finding))
-			// A click can land in an ordinary window, a press comes from a
-			// dialog. The check follows the source of the step (tes-7ek).
-			if e.Action == "click" {
-				fmt.Fprintf(&b, "assert(windowList().some(function(t){return t.indexOf(%s)>=0;}), %s);\n",
-					win, strconv.Quote("step "+strconv.Itoa(steps+1)+": window "+e.Window+" missing before pressing "+e.Target))
-			} else {
-				fmt.Fprintf(&b, "assert(dialogList().some(function(d){return String(d.title||\"\").indexOf(%s)>=0;}), %s);\n",
-					win, strconv.Quote("step "+strconv.Itoa(steps+1)+": dialog in "+e.Window+" missing before pressing "+e.Target))
+			// check (tes-66z). The window list is asked in every case: the log
+			// names the top-level window, and dialogList knows neither an
+			// ordinary window nor the program window around a dialog.
+			if e.Target == "" || e.Window == "" {
+				notes = append(notes, fmt.Sprintf("// not replayable, no name in the log: %s %q in %q (%s)",
+					e.Action, e.Target, e.Window, e.Time))
+				skipped++
+				continue
 			}
-			// A click in an ordinary window does not change the window set, so
-			// the effect check there would report a false suspicion; quiet
-			// says "press, do not check the window set" (tes-5ik).
-			if e.Action == "click" {
-				fmt.Fprintf(&b, "dialogPress(%s, %s, {quiet: true});\n", strconv.Quote(e.Target), win)
+			win := jsString(e.Window)
+			step := "step " + strconv.Itoa(steps+1)
+			fmt.Fprintf(&b, "// %s: %s %s\n", step, oneLine(e.Time), shortText(e.Finding))
+			fmt.Fprintf(&b, "assert(windowList().some(function(t){return t.indexOf(%s)>=0;}), %s);\n",
+				win, jsString(step+": window "+e.Window+" missing before pressing "+e.Target))
+			// What a person did in an ordinary window does not change the
+			// window set, so the effect check there would report a false
+			// suspicion; quiet says "press, do not check the window set"
+			// (tes-5ik).
+			if e.Stage == "recorded" {
+				fmt.Fprintf(&b, "dialogPress(%s, %s, {quiet: true});\n", jsString(e.Target), win)
 			} else {
-				fmt.Fprintf(&b, "dialogPress(%s, %s);\n", strconv.Quote(e.Target), win)
+				fmt.Fprintf(&b, "dialogPress(%s, %s);\n", jsString(e.Target), win)
 			}
-			if strings.Contains(strings.ToLower(e.Finding), "gone") {
+			if closedItsWindow(e) {
 				fmt.Fprintf(&b, "assert(!windowList().some(function(t){return t.indexOf(%s)>=0;}), %s);\n",
-					win, strconv.Quote("step "+strconv.Itoa(steps+1)+": dialog in "+e.Window+" still open after pressing "+e.Target))
+					win, jsString(step+": window "+e.Window+" still open after pressing "+e.Target))
 			}
 			steps++
 		case "toggle", "select", "expand", "collapse", "close":
@@ -129,7 +149,7 @@ func macroFromLog(path string) (string, string, error) {
 	if len(notes) > 0 {
 		b.WriteString("\n")
 		for _, n := range notes {
-			b.WriteString(n)
+			b.WriteString(oneLine(n))
 			b.WriteString("\n")
 		}
 	}
@@ -141,13 +161,33 @@ func macroFromLog(path string) (string, string, error) {
 	return b.String(), summary, nil
 }
 
+// closedItsWindow says whether the log saw the window of the step go. "element
+// gone" is that only for a window that is a dialog itself: a dialog drawn
+// inside a program window goes and leaves the window behind, and an assertion
+// on the window would stop a macro that did everything right.
+func closedItsWindow(e actEntry) bool {
+	if strings.Contains(e.Finding, "window gone: "+e.Window) {
+		return true
+	}
+	return strings.Contains(e.Finding, "element gone") &&
+		strings.HasPrefix(e.Path, "[") && strings.Contains(e.Path, "{#32770}")
+}
+
 // shortText keeps a comment on one line.
 func shortText(s string) string {
-	s = strings.ReplaceAll(s, "\n", " ")
-	if len(s) > 90 {
-		return s[:90] + "..."
-	}
-	return s
+	return cutText(oneLine(s), 90)
+}
+
+// oneLine replaces everything JavaScript ends a line at. A window title is
+// text of another program, and behind a line break it would be code.
+func oneLine(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch r {
+		case '\n', '\r', '\u2028', '\u2029':
+			return ' '
+		}
+		return r
+	}, s)
 }
 
 // modeMacroFromLog is the command line: --macro-from-log PATH [--out FILE].

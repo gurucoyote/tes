@@ -47,25 +47,6 @@ func closeActLog() {
 	}
 }
 
-// actEntry is one line of the act log. Result and Finding are the words a
-// person reads; Delivered, Verified and RetrySafe are the same statement in a
-// form a script can branch on, so that "worked" is not confused with "do not
-// know" and with "did not happen".
-type actEntry struct {
-	Time      string `json:"time"`
-	Action    string `json:"action"`
-	Target    string `json:"target"`
-	Window    string `json:"window"`
-	PID       int32  `json:"pid"`
-	Path      string `json:"path"`
-	Stage     string `json:"stage"`
-	Result    string `json:"result"`
-	Finding   string `json:"finding"`
-	Delivered bool   `json:"delivered"`
-	Verified  bool   `json:"verified"`
-	RetrySafe bool   `json:"retry_safe"`
-}
-
 // actLogLine appends one JSON line. A write error is reported once and then
 // swallowed: an action must not fail because the protocol could not be written.
 func actLogLine(action, target, window string, pid int32, path, stage string,
