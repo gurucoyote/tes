@@ -6,13 +6,14 @@ package main
 //
 // The pipe lives inside the browser process, so `tes act`, `tes read` and
 // `tes wk` in another process cannot reach it. This relay listens on 127.0.0.1,
-// writes the port into the profile directory as tes-webkit-port, and forwards a
-// small command set to whichever engine is driving the window.
+// writes the port and a token into the profile directory as tes-webkit-port, and
+// forwards a small command set to whichever engine is driving the window.
 //
 // Wire format: one NUL-terminated JSON request, one NUL-terminated JSON answer.
+// Each request carries the token (serveRelay in pure_browser.go).
 
 import (
-	"encoding/json"
+	"crypto/rand"
 	"fmt"
 	"net"
 	"os"
@@ -23,22 +24,6 @@ import (
 	"time"
 )
 
-type wkRequest struct {
-	Op     string  `json:"op"`
-	URL    string  `json:"url,omitempty"`
-	Script string  `json:"script,omitempty"`
-	Text   string  `json:"text,omitempty"`
-	Key    string  `json:"key,omitempty"`
-	X      float64 `json:"x,omitempty"`
-	Y      float64 `json:"y,omitempty"`
-}
-
-type wkAnswer struct {
-	OK    bool   `json:"ok"`
-	Value string `json:"value,omitempty"`
-	Error string `json:"error,omitempty"`
-}
-
 // startRelay opens the listener and writes the port file. The caller keeps the
 // listener for the lifetime of the window.
 func startRelay(drv pageDriver, profile string, focus func()) (int, error) {
@@ -48,8 +33,9 @@ func startRelay(drv pageDriver, profile string, focus func()) (int, error) {
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	path := filepath.Join(profile, "tes-webkit-port")
-	body := strconv.Itoa(port) + "\n" + strconv.Itoa(int(drv.pid())) + "\n"
-	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+	token := rand.Text()
+	body := strconv.Itoa(port) + "\n" + strconv.Itoa(int(drv.pid())) + "\n" + token + "\n"
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		ln.Close()
 		return 0, err
 	}
@@ -59,39 +45,22 @@ func startRelay(drv pageDriver, profile string, focus func()) (int, error) {
 			if err != nil {
 				return
 			}
-			go serveRelay(drv, focus, conn)
+			go serveRelay(conn, token, func(req wkRequest) wkAnswer {
+				return handleRelayRequest(drv, focus, req)
+			})
 		}
 	}()
 	return port, nil
 }
 
-func serveRelay(drv pageDriver, focus func(), conn net.Conn) {
-	defer conn.Close()
-	buf := make([]byte, 0, 4096)
-	chunk := make([]byte, 4096)
-	for {
-		n, err := conn.Read(chunk)
-		if err != nil || n == 0 {
-			return
-		}
-		buf = append(buf, chunk[:n]...)
-		for {
-			i := strings.IndexByte(string(buf), 0)
-			if i < 0 {
-				break
-			}
-			req := append([]byte(nil), buf[:i]...)
-			buf = buf[i+1:]
-			out, _ := json.Marshal(handleRelayRequest(drv, focus, req))
-			conn.Write(append(out, 0))
-		}
-	}
-}
+// relayInput keeps the keystrokes and clicks of two clients apart.
+var relayInput sync.Mutex
 
-func handleRelayRequest(drv pageDriver, focus func(), raw []byte) wkAnswer {
-	var req wkRequest
-	if err := json.Unmarshal(raw, &req); err != nil {
-		return wkAnswer{Error: "request is not JSON: " + err.Error()}
+func handleRelayRequest(drv pageDriver, focus func(), req wkRequest) wkAnswer {
+	switch req.Op {
+	case "type", "press", "click":
+		relayInput.Lock()
+		defer relayInput.Unlock()
 	}
 	switch req.Op {
 	case "navigate":
@@ -159,52 +128,18 @@ func evalVoid(drv pageDriver, script string) error {
 	return err
 }
 
-var relayMu sync.Mutex
-
-// webkitRelayClient is the other side: a tes process that wants to drive a
-// running browser window through the relay.
-type webkitRelayClient struct {
-	conn net.Conn
-}
-
 func dialWebkitRelay(profile string) (*webkitRelayClient, error) {
 	raw, err := os.ReadFile(filepath.Join(profile, "tes-webkit-port"))
 	if err != nil {
 		return nil, fmt.Errorf("no engine relay in %s", profile)
 	}
 	lines := strings.Fields(string(raw))
-	if len(lines) == 0 {
-		return nil, fmt.Errorf("empty relay file in %s", profile)
+	if len(lines) < 3 {
+		return nil, fmt.Errorf("no port and token in the relay file in %s", profile)
 	}
 	conn, err := net.DialTimeout("tcp", "127.0.0.1:"+lines[0], 3*time.Second)
 	if err != nil {
 		return nil, err
 	}
-	return &webkitRelayClient{conn: conn}, nil
-}
-
-func (r *webkitRelayClient) call(req wkRequest, timeout time.Duration) (wkAnswer, error) {
-	body, _ := json.Marshal(req)
-	if _, err := r.conn.Write(append(body, 0)); err != nil {
-		return wkAnswer{}, err
-	}
-	relayMu.Lock()
-	defer relayMu.Unlock()
-	r.conn.SetReadDeadline(time.Now().Add(timeout))
-	buf := make([]byte, 0, 65536)
-	chunk := make([]byte, 65536)
-	for {
-		n, err := r.conn.Read(chunk)
-		if err != nil {
-			return wkAnswer{}, err
-		}
-		buf = append(buf, chunk[:n]...)
-		if i := strings.IndexByte(string(buf), 0); i >= 0 {
-			var ans wkAnswer
-			if err := json.Unmarshal(buf[:i], &ans); err != nil {
-				return wkAnswer{}, err
-			}
-			return ans, nil
-		}
-	}
+	return &webkitRelayClient{conn: conn, token: lines[2]}, nil
 }
