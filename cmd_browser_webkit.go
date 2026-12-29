@@ -31,7 +31,7 @@ type webkitClient struct {
 // startWebkit starts the browser and returns a client that is not yet attached
 // to a page.
 func startWebkit(exe, profile string) (*webkitClient, error) {
-	conn, err := spawnPipe(exe, []string{"--inspector-pipe", "--user-data-dir=" + profile}, frameNul)
+	conn, err := spawnPipe(exe, []string{"--inspector-pipe", "--user-data-dir=" + profile}, frameNul, browserFlags.keep)
 	if err != nil {
 		return nil, err
 	}

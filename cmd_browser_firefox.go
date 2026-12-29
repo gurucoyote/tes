@@ -42,7 +42,7 @@ func startFirefox(exe, profile string, headless bool) (*firefoxClient, error) {
 		args = append(args, "-wait-for-browser", "-foreground")
 	}
 	args = append(args, "-profile", profile, "-juggler-pipe", "-silent")
-	conn, err := spawnPipe(exe, args, frameNul)
+	conn, err := spawnPipe(exe, args, frameNul, browserFlags.keep)
 	if err != nil {
 		return nil, err
 	}

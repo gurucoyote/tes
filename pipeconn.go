@@ -26,7 +26,8 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"strings"
+	"runtime"
+	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -49,6 +50,9 @@ const (
 var (
 	kernel32DLL        = syscall.NewLazyDLL("kernel32.dll")
 	procCreateProcessW = kernel32DLL.NewProc("CreateProcessW")
+	procInitAttrList   = kernel32DLL.NewProc("InitializeProcThreadAttributeList")
+	procUpdateAttr     = kernel32DLL.NewProc("UpdateProcThreadAttribute")
+	procDeleteAttrList = kernel32DLL.NewProc("DeleteProcThreadAttributeList")
 )
 
 // startupInfo mirrors STARTUPINFOW. The standard library type has neither
@@ -72,6 +76,13 @@ type startupInfo struct {
 	StdInput      syscall.Handle
 	StdOutput     syscall.Handle
 	StdErr        syscall.Handle
+}
+
+// startupInfoEx is STARTUPINFOEXW: the attribute list names the handles that the
+// child inherits.
+type startupInfoEx struct {
+	startupInfo
+	Attributes *byte
 }
 
 // crtStdioBlock builds what the child's C runtime reads as its fd table: a 4
@@ -102,15 +113,76 @@ func crtStdioBlock(handles []syscall.Handle) []byte {
 	return buf
 }
 
-func nullHandle() syscall.Handle {
-	name, _ := syscall.UTF16PtrFromString("NUL")
-	sa := syscall.SecurityAttributes{Length: uint32(unsafe.Sizeof(syscall.SecurityAttributes{})), InheritHandle: 1}
-	h, err := syscall.CreateFile(name, syscall.GENERIC_READ|syscall.GENERIC_WRITE,
-		syscall.FILE_SHARE_READ|syscall.FILE_SHARE_WRITE, &sa, syscall.OPEN_EXISTING, 0, 0)
+// openInheritable opens a file or device the child may use.
+func openInheritable(path string, access, create uint32) (syscall.Handle, error) {
+	name, err := syscall.UTF16PtrFromString(path)
 	if err != nil {
-		return 0
+		return 0, err
 	}
-	return h
+	sa := syscall.SecurityAttributes{Length: uint32(unsafe.Sizeof(syscall.SecurityAttributes{})), InheritHandle: 1}
+	h, err := syscall.CreateFile(name, access,
+		syscall.FILE_SHARE_READ|syscall.FILE_SHARE_WRITE, &sa, create, 0, 0)
+	if err != nil {
+		return 0, err
+	}
+	return h, nil
+}
+
+// startProcess starts exe with fds as its C descriptors 0 and up. The child
+// inherits these handles and those in also, and no others.
+func startProcess(exe string, args []string, fds, also []syscall.Handle) (syscall.ProcessInformation, error) {
+	var pi syscall.ProcessInformation
+	line := syscall.EscapeArg(exe)
+	for _, a := range args {
+		line += " " + syscall.EscapeArg(a)
+	}
+	path, err := syscall.UTF16PtrFromString(exe)
+	if err != nil {
+		return pi, err
+	}
+	cmdline, err := syscall.UTF16PtrFromString(line)
+	if err != nil {
+		return pi, err
+	}
+
+	// Each handle once: the list does not allow repetitions.
+	var inherit []syscall.Handle
+	for _, h := range slices.Concat(fds, also) {
+		if !slices.Contains(inherit, h) {
+			inherit = append(inherit, h)
+		}
+	}
+	var size uintptr
+	procInitAttrList.Call(0, 1, 0, uintptr(unsafe.Pointer(&size)))
+	if size == 0 {
+		return pi, fmt.Errorf("no size for the attribute list")
+	}
+	list := make([]byte, size)
+	if r, _, err := procInitAttrList.Call(uintptr(unsafe.Pointer(&list[0])), 1, 0, uintptr(unsafe.Pointer(&size))); r == 0 {
+		return pi, fmt.Errorf("attribute list: %w", err)
+	}
+	defer procDeleteAttrList.Call(uintptr(unsafe.Pointer(&list[0])))
+	const handleList = 0x00020002 // PROC_THREAD_ATTRIBUTE_HANDLE_LIST
+	if r, _, err := procUpdateAttr.Call(uintptr(unsafe.Pointer(&list[0])), 0, handleList,
+		uintptr(unsafe.Pointer(&inherit[0])), uintptr(len(inherit))*unsafe.Sizeof(inherit[0]), 0, 0); r == 0 {
+		return pi, fmt.Errorf("handle list: %w", err)
+	}
+
+	block := crtStdioBlock(fds)
+	si := startupInfoEx{Attributes: &list[0]}
+	si.Cb = uint32(unsafe.Sizeof(si))
+	si.Flags = syscall.STARTF_USESTDHANDLES
+	si.StdInput, si.StdOutput, si.StdErr = fds[0], fds[1], fds[2]
+	si.CbReserved2 = uint16(len(block))
+	si.Reserved2 = &block[0]
+	const extendedStartupInfo = 0x00080000 // EXTENDED_STARTUPINFO_PRESENT
+	r, _, err := procCreateProcessW.Call(uintptr(unsafe.Pointer(path)), uintptr(unsafe.Pointer(cmdline)), 0, 0, 1,
+		extendedStartupInfo, 0, 0, uintptr(unsafe.Pointer(&si)), uintptr(unsafe.Pointer(&pi)))
+	runtime.KeepAlive(inherit) // the list only points to it
+	if r == 0 {
+		return pi, fmt.Errorf("create process: %w", err)
+	}
+	return pi, nil
 }
 
 type pipeReply struct {
@@ -133,63 +205,69 @@ type pipeConn struct {
 }
 
 // spawnPipe starts exe with args, hands it fds 3 and 4, and returns the parent
-// side of both pipes.
-func spawnPipe(exe string, args []string, mode frameMode) (*pipeConn, error) {
-	sa := syscall.SecurityAttributes{Length: uint32(unsafe.Sizeof(syscall.SecurityAttributes{})), InheritHandle: 1}
-	var childRead, parentWrite syscall.Handle
-	if err := syscall.CreatePipe(&childRead, &parentWrite, &sa, 0); err != nil {
+// side of both pipes. When tes ends, however it ends, the engine finds its pipe
+// closed and quits; keep prevents that.
+func spawnPipe(exe string, args []string, mode frameMode, keep bool) (*pipeConn, error) {
+	var ours, theirs []syscall.Handle
+	started := false
+	defer func() {
+		// Without this the read side never sees the end of the engine.
+		for _, h := range theirs {
+			syscall.CloseHandle(h)
+		}
+		if !started {
+			for _, h := range ours {
+				syscall.CloseHandle(h)
+			}
+		}
+	}()
+	pipe := func() (r, w syscall.Handle, err error) {
+		sa := syscall.SecurityAttributes{Length: uint32(unsafe.Sizeof(syscall.SecurityAttributes{})), InheritHandle: 1}
+		err = syscall.CreatePipe(&r, &w, &sa, 0)
+		return r, w, err
+	}
+	childRead, parentWrite, err := pipe()
+	if err != nil {
 		return nil, fmt.Errorf("create pipe 3: %w", err)
 	}
-	var parentRead, childWrite syscall.Handle
-	if err := syscall.CreatePipe(&parentRead, &childWrite, &sa, 0); err != nil {
+	theirs, ours = append(theirs, childRead), append(ours, parentWrite)
+	parentRead, childWrite, err := pipe()
+	if err != nil {
 		return nil, fmt.Errorf("create pipe 4: %w", err)
 	}
-	nul := nullHandle()
-	out := nullHandle()
+	theirs, ours = append(theirs, childWrite), append(ours, parentRead)
+	nul, err := openInheritable("NUL", syscall.GENERIC_READ|syscall.GENERIC_WRITE, syscall.OPEN_EXISTING)
+	if err != nil {
+		return nil, fmt.Errorf("open NUL: %w", err)
+	}
+	theirs = append(theirs, nul)
+	out := nul
 	// TES_PIPE_STDERR=<path> sends the engine's output to a file instead of
 	// NUL. Only for diagnosis: the engines say useful things on stderr, Firefox
 	// announces its readiness there.
 	if p := os.Getenv("TES_PIPE_STDERR"); p != "" {
-		if h, err := openInheritableLog(p); err == nil {
+		if h, err := openInheritable(p, syscall.GENERIC_WRITE, syscall.CREATE_ALWAYS); err == nil {
 			out = h
+			theirs = append(theirs, h)
 		}
 	}
-	block := crtStdioBlock([]syscall.Handle{nul, out, out, childRead, childWrite})
-
-	var line strings.Builder
-	line.WriteString(`"` + exe + `"`)
-	for _, a := range args {
-		line.WriteString(" " + a)
+	var also []syscall.Handle
+	if keep {
+		// Holding our ends itself, the engine sees no end when tes leaves.
+		also = ours
 	}
-	cmdline, _ := syscall.UTF16PtrFromString(line.String())
-
-	var si startupInfo
-	si.Cb = uint32(unsafe.Sizeof(si))
-	si.Flags = 0x00000100 // STARTF_USESTDHANDLES
-	si.StdInput = nul
-	si.StdOutput = out
-	si.StdErr = out
-	si.CbReserved2 = uint16(len(block))
-	si.Reserved2 = &block[0]
-
-	var pi struct {
-		Process   syscall.Handle
-		Thread    syscall.Handle
-		ProcessID uint32
-		ThreadID  uint32
+	pi, err := startProcess(exe, args, []syscall.Handle{nul, out, out, childRead, childWrite}, also)
+	if err != nil {
+		return nil, err
 	}
-	r, _, err := procCreateProcessW.Call(0, uintptr(unsafe.Pointer(cmdline)), 0, 0, 1, 0, 0, 0,
-		uintptr(unsafe.Pointer(&si)), uintptr(unsafe.Pointer(&pi)))
-	if r == 0 {
-		return nil, fmt.Errorf("create process: %w", err)
-	}
+	started = true
 	syscall.CloseHandle(pi.Thread)
 
 	c := &pipeConn{
 		write:   parentWrite,
 		read:    parentRead,
 		process: pi.Process,
-		pid:     int32(pi.ProcessID),
+		pid:     int32(pi.ProcessId),
 		frame:   mode,
 		wait:    map[int]chan pipeReply{},
 		events:  make(chan []byte, 256),
@@ -335,15 +413,4 @@ func (c *pipeConn) close() {
 		syscall.CloseHandle(c.process)
 		c.process = 0
 	}
-}
-
-// openInheritableLog opens a file the child may write to.
-func openInheritableLog(path string) (syscall.Handle, error) {
-	name, err := syscall.UTF16PtrFromString(path)
-	if err != nil {
-		return 0, err
-	}
-	sa := syscall.SecurityAttributes{Length: uint32(unsafe.Sizeof(syscall.SecurityAttributes{})), InheritHandle: 1}
-	return syscall.CreateFile(name, syscall.GENERIC_WRITE,
-		syscall.FILE_SHARE_READ|syscall.FILE_SHARE_WRITE, &sa, syscall.CREATE_ALWAYS, 0, 0)
 }

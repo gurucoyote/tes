@@ -51,7 +51,7 @@ func startChromiumPipe(exe, profile, url string) (*cdpPipeClient, error) {
 	if os.Getenv("TES_CDP_FRAME") == "len" {
 		mode = frameLenLE
 	}
-	conn, err := spawnPipe(exe, args, mode)
+	conn, err := spawnPipe(exe, args, mode, browserFlags.keep)
 	if err != nil {
 		return nil, err
 	}
