@@ -57,12 +57,17 @@ func TestTypeScript(t *testing.T) {
 		"#name": "typed", "#react": "typed", "#pw": "password", "#ro": "locked", "#div": "locked", "#none": "notfound",
 	}
 	for selector, want := range cases {
-		answer, _ := runInFakePage(t, typeScript(selector, "geheim"))
+		answer, _ := runInFakePage(t, typeScript(selector, "geheim", false))
 		if answer != want {
 			t.Errorf("type into %s: %q, want %q", selector, answer, want)
 		}
 		if strings.Contains(answer, "geheim") {
 			t.Errorf("type into %s gives the text back", selector)
+		}
+	}
+	for selector, want := range map[string]string{"#pw": "typed password", "#name": "typed", "#ro": "locked"} {
+		if answer, _ := runInFakePage(t, typeScript(selector, "geheim", true)); answer != want {
+			t.Errorf("type with yes into %s: %q, want %q", selector, answer, want)
 		}
 	}
 }

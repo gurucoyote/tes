@@ -56,7 +56,8 @@ tool and can build small windows of its own from a JavaScript file.
 - No scrolling and no drag and drop; UI Automation has no usable pattern for
   them here.
 - No clipboard, no free text capture, no secrets. Typing refuses password and
-  secret fields even with `--yes`.
+  secret fields even with `--yes`. The one exception is a page in the tes
+  browser: an order to `act` fills a password field with `"yes": true`.
 - It sees only what the UI Automation provider offers. Excel cell contents and
   terminal text need their own paths (COM, TextPattern). `find` cannot see cells.
 - 32-bit on purpose: some windows are only readable from a 32-bit process, and

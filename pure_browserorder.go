@@ -38,17 +38,22 @@ func clickScript(text string) string {
 		`hit[0].click();return 'clicked: '+txt(hit[0]).slice(0,60);})()`
 }
 
-// typeScript sets a field and compares what it holds afterwards. The setter
+// typeScript sets a field and compares what it holds afterwards. A password
+// field needs yes: a login is an order the caller has to mean. The setter
 // comes from the prototype: React puts its own on the element and takes a value
 // that went through it for one it already knows, so the page never learns it.
-func typeScript(selector, value string) string {
+func typeScript(selector, value string, yes bool) string {
+	password := `if(pw) return 'password';`
+	if yes {
+		password = ""
+	}
 	return `(() => {const e=document.querySelector(` + jsString(selector) + `);` +
 		`if(!e) return 'notfound';` +
-		`if((e.type||'').toLowerCase()==='password') return 'password';` +
+		`const pw=(e.type||'').toLowerCase()==='password';` + password +
 		`if(!('value' in e)||e.readOnly||e.disabled) return 'locked';` +
 		`const v=` + jsString(value) + `;e.focus();` +
 		`const d=Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),'value');` +
 		`if(d&&d.set) d.set.call(e,v); else e.value=v;` +
 		`e.dispatchEvent(new Event('input',{bubbles:true}));` +
-		`e.dispatchEvent(new Event('change',{bubbles:true}));return e.value===v?'typed':'other';})()`
+		`e.dispatchEvent(new Event('change',{bubbles:true}));return e.value!==v?'other':pw?'typed password':'typed';})()`
 }

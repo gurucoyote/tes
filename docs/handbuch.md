@@ -685,7 +685,7 @@ verdict ist confirmed, unverifiable, refused, notfound, ambiguous oder error.
 
 Im Browser gelten dieselben Regeln wie im Fenster: click trifft nur den ganzen
 sichtbaren Text, zwei Treffer sind ambiguous, folgenreiche Namen brauchen
-"yes":true, und type schreibt nicht in Passwortfelder. confirmed heisst bei
+"yes":true, und type schreibt nur mit "yes":true in Passwortfelder. confirmed heisst bei
 click, dass sich Adresse oder Text der Seite danach geändert haben; sonst
 lautet die Antwort unverifiable.
 

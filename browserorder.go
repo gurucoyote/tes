@@ -113,7 +113,7 @@ func browserOrder(r actRequest, started time.Time) (out actReply) {
 		return out
 
 	case "type":
-		answer, err := c.evalValue(typeScript(r.Element, r.Value))
+		answer, err := c.evalValue(typeScript(r.Element, r.Value, r.Yes))
 		if err != nil {
 			out.Verdict, out.Error = "error", err.Error()
 			return out
@@ -123,9 +123,12 @@ func browserOrder(r actRequest, started time.Time) (out actReply) {
 		case "notfound":
 			out.Verdict, out.Finding = "notfound", "no field for selector "+r.Element
 		case "password":
-			out.Verdict, out.Finding = "refused", "a password field, tes does not type into it"
+			out.Verdict, out.Finding = "refused", "a password field, it needs yes"
 		case "locked":
 			out.Verdict, out.Finding = "refused", "the element takes no text (no field, read only or disabled)"
+		case "typed password":
+			// Not even its length: the finding goes into the act log.
+			out.Verdict, out.Finding = "confirmed", "the password field holds what was typed"
 		case "typed":
 			out.Verdict, out.Finding = "confirmed", fmt.Sprintf("field holds the %d characters", len([]rune(r.Value)))
 		default:
