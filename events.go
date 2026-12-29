@@ -420,20 +420,8 @@ func resolveWindowSpec(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTr
 		}
 		return e, nil
 	}
-	lower := strings.ToLower(spec)
-	var found *wa.IUIAutomationElement
-	scanWindows(root, walker, func(w winRef) bool {
-		if strings.Contains(strings.ToLower(w.node.name), lower) {
-			w.elem.AddRef()
-			found = w.elem
-			return false
-		}
-		return true
-	})
-	if found == nil {
-		return nil, fmt.Errorf("no window with %q in the title", spec)
-	}
-	return found, nil
+	e, _, err := oneWindow(root, walker, spec, 0)
+	return e, err
 }
 
 // firstWindowOfProcess returns the first top-level window of a process, with an

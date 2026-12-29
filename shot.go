@@ -119,31 +119,68 @@ func findById(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	return found
 }
 
-// shotTarget finds the window to photograph: by number from the window list or
-// by a title part.
-func shotTarget(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	title string, index int) (*wa.IUIAutomationElement, string) {
-	var found *wa.IUIAutomationElement
-	var header string
+// ambiguousWindow is the refusal of a title that fits several windows. Taking
+// the first one photographs, reads or watches the wrong document (review A2).
+type ambiguousWindow struct {
+	title   string
+	headers []string
+}
+
+func (e *ambiguousWindow) Error() string {
+	return fmt.Sprintf("refused: %q matches %d windows, that is not one target\n  %s\nuse --pick N, or name a longer part of the title",
+		e.title, len(e.headers), strings.Join(e.headers, "\n  "))
+}
+
+// refuseAmbiguous ends the command with the exit code for "not one target" and
+// hands every other error back.
+func refuseAmbiguous(err error) error {
+	if _, ok := err.(*ambiguousWindow); ok {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(3)
+	}
+	return err
+}
+
+// oneWindow finds exactly one window: by number from the window list, by a
+// part of its title, or the foreground window when both are empty. The caller
+// releases the element.
+func oneWindow(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
+	title string, index int) (*wa.IUIAutomationElement, string, error) {
+	var hits []*wa.IUIAutomationElement
+	var headers []string
+	fg := foregroundWindow()
 	scanWindows(root, walker, func(w winRef) bool {
-		if found != nil {
-			return true
-		}
 		hit := false
-		if index > 0 {
+		switch {
+		case index > 0:
 			hit = w.index == index
-		} else if title != "" {
+		case title != "":
 			hit = strings.Contains(strings.ToLower(w.node.name), strings.ToLower(title))
+		default:
+			h, _ := w.elem.Get_CurrentNativeWindowHandle()
+			hit = uintptr(h) == fg
 		}
 		if hit {
+			// The scan releases its element after the callback.
 			w.elem.AddRef()
-			found = w.elem
-			header = w.header()
-			return false
+			hits = append(hits, w.elem)
+			headers = append(headers, w.header())
 		}
 		return true
 	})
-	return found, header
+	switch len(hits) {
+	case 1:
+		return hits[0], headers[0], nil
+	case 0:
+		if index > 0 {
+			return nil, "", fmt.Errorf("no window with number %d", index)
+		}
+		return nil, "", fmt.Errorf("no window %q found, use --pick or give a title", title)
+	}
+	for _, e := range hits {
+		e.Release()
+	}
+	return nil, "", &ambiguousWindow{title: title, headers: headers}
 }
 
 // captureWindow draws the window into a bitmap and returns it as an image.
@@ -205,9 +242,12 @@ func shotDefaultPath(title string) string {
 // macro function shot().
 func takeShot(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	title string, index int, out string) (shotResult, error) {
-	elem, header := shotTarget(root, walker, title, index)
-	if elem == nil {
-		return shotResult{}, fmt.Errorf("no window %q found", title)
+	if title == "" && index <= 0 {
+		return shotResult{}, errNeedTarget()
+	}
+	elem, header, err := oneWindow(root, walker, title, index)
+	if err != nil {
+		return shotResult{}, err
 	}
 	defer elem.Release()
 	h, err := elem.Get_CurrentNativeWindowHandle()

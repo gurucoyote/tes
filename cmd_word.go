@@ -36,8 +36,7 @@ height - not right and bottom).`,
   tes attrs --pick 2 --json`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
-			modeAttrs(uiaRoot, uiaWalker, titleArg(args), fmtPick, fmtJSON)
-			return nil
+			return refuseAmbiguous(modeAttrs(uiaRoot, uiaWalker, titleArg(args), fmtPick, fmtJSON))
 		},
 	}
 	addFormatTarget(cmd)
@@ -58,8 +57,7 @@ names the paragraphs that differ.`,
   tes formats "Bericht.docx" --against base.json`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
-			modeFormats(uiaRoot, uiaWalker, titleArg(args), fmtPick, fmtJSON, fmtSave, fmtAgainst)
-			return nil
+			return refuseAmbiguous(modeFormats(uiaRoot, uiaWalker, titleArg(args), fmtPick, fmtJSON, fmtSave, fmtAgainst))
 		},
 	}
 	addFormatTarget(cmd)
@@ -78,8 +76,7 @@ This is how new values are found instead of guessed.`,
 		Example: `  tes dump-attributes "Bericht.docx" --para 3`,
 		Args:    cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
-			modeDumpAttributes(uiaRoot, uiaWalker, titleArg(args), fmtPick, fmtPara)
-			return nil
+			return refuseAmbiguous(modeDumpAttributes(uiaRoot, uiaWalker, titleArg(args), fmtPick, fmtPara))
 		},
 	}
 	addFormatTarget(cmd)

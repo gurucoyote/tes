@@ -235,47 +235,12 @@ func describeAttribute(id int32, v ole.VARIANT) string {
 
 // modeAttrs reads the font features of the focused text or document.
 func modeAttrs(root *wa.IUIAutomationElement,
-	walker *wa.IUIAutomationTreeWalker, title string, index int, jsonOut bool) {
-	var target *wa.IUIAutomationElement
-	var header string
-	if index == 0 && title == "" {
-		// Without an argument: the foreground window. GetFocusedElement crashes
-		// in the 32-bit binary (proven 09.11.2026), hence this way.
-		fg := foregroundWindow()
-		scanWindows(root, walker, func(w winRef) bool {
-			if target != nil {
-				return true
-			}
-			if h, _ := w.elem.Get_CurrentNativeWindowHandle(); uintptr(h) == fg {
-				w.elem.AddRef()
-				target = w.elem
-				header = w.header()
-			}
-			return true
-		})
-	} else {
-		scanWindows(root, walker, func(w winRef) bool {
-			if target != nil {
-				return true
-			}
-			hit := false
-			if index > 0 {
-				hit = w.index == index
-			} else {
-				hit = strings.Contains(strings.ToLower(w.node.name), strings.ToLower(title))
-			}
-			if hit {
-				w.elem.AddRef()
-				target = w.elem
-				header = w.header()
-			}
-			return true
-		})
+	walker *wa.IUIAutomationTreeWalker, title string, index int, jsonOut bool) error {
+	target, header, err := oneWindow(root, walker, title, index)
+	if err != nil {
+		return err
 	}
-	if target == nil {
-		fmt.Println("no element found. Use --pick or give a title.")
-		return
-	}
+	defer target.Release()
 
 	rng := textRange(target)
 	if rng == nil {
@@ -287,11 +252,7 @@ func modeAttrs(root *wa.IUIAutomationElement,
 		}
 	}
 	if rng == nil {
-		if header != "" {
-			fmt.Println(header)
-		}
-		fmt.Println("no TextPattern or no text range.")
-		return
+		return fmt.Errorf("no TextPattern or no text range in %s", header)
 	}
 	defer rng.Release()
 
@@ -303,7 +264,7 @@ func modeAttrs(root *wa.IUIAutomationElement,
 		expandToEnclosingUnit(rng, 3) // TextUnit_Line
 		txt = rangeText(rng)
 		if strings.TrimSpace(txt) != "" {
-			fmt.Println("note: no selection, using the line at the cursor.")
+			fmt.Fprintln(os.Stderr, "note: no selection, using the line at the cursor.")
 		}
 	}
 	if strings.TrimSpace(txt) == "" {
@@ -317,12 +278,11 @@ func modeAttrs(root *wa.IUIAutomationElement,
 			txt = rangeText(doc)
 			rng.Release()
 			rng = doc
-			fmt.Println("note: no selection, using the whole text.")
+			fmt.Fprintln(os.Stderr, "note: no selection, using the whole text.")
 		}
 	}
 	if strings.TrimSpace(txt) == "" {
-		fmt.Println("the text range is empty.")
-		return
+		return fmt.Errorf("the text range is empty in %s", header)
 	}
 	firstLine, _, _ := strings.Cut(strings.TrimRight(txt, "\r\n"), "\n")
 	firstLine = strings.TrimRight(firstLine, "\r")
@@ -342,10 +302,7 @@ func modeAttrs(root *wa.IUIAutomationElement,
 		}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetEscapeHTML(false)
-		if err := enc.Encode(map[string]any{"window": header, "text": firstLine, "font": attrs}); err != nil {
-			fmt.Println("json error:", err)
-		}
-		return
+		return enc.Encode(map[string]any{"window": header, "text": firstLine, "font": attrs})
 	}
 	fmt.Printf("text: %q\n", firstLine)
 	fmt.Println("font attributes:")
@@ -358,4 +315,5 @@ func modeAttrs(root *wa.IUIAutomationElement,
 		fmt.Printf("  %-16s %s\n", a.Name+":", describeAttribute(a.ID, v))
 		ole.VariantClear(&v)
 	}
+	return nil
 }

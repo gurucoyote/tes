@@ -104,7 +104,7 @@ reach the stream. Dialogs are searched in that process too (2026-11-12).`,
 			if eventsPickSpec != "" {
 				e, err := resolveWindowSpec(uiaRoot, uiaWalker, eventsPickSpec)
 				if err != nil {
-					return err
+					return refuseAmbiguous(err)
 				}
 				if e != nil {
 					target = e

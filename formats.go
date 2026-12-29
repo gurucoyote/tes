@@ -268,18 +268,16 @@ func paragraphFormat(r *ole.IUnknown) map[string]string {
 
 // modeFormats lists every paragraph with its formatting.
 func modeFormats(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	title string, index int, jsonOut bool, savePath string, againstPath string) {
-	kind, header := findTargetWindow(root, walker, title, index)
-	if kind == nil {
-		fmt.Println("no element found. Use --pick or give a title.")
-		return
+	title string, index int, jsonOut bool, savePath string, againstPath string) error {
+	kind, header, err := findTargetWindow(root, walker, title, index)
+	if err != nil {
+		return err
 	}
 	defer kind.Release()
 
 	doc := textRangeSelection(kind, false)
 	if doc == nil {
-		fmt.Println("no TextPattern or no document range.")
-		return
+		return fmt.Errorf("no TextPattern or no document range in %s", header)
 	}
 	defer doc.Release()
 
@@ -287,8 +285,7 @@ func modeFormats(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 
 	cur := rangeClone(doc)
 	if cur == nil {
-		fmt.Println("cannot copy the document range.")
-		return
+		return fmt.Errorf("cannot copy the document range of %s", header)
 	}
 	defer cur.Release()
 	// First to the very beginning, then collapse into the first paragraph: from
@@ -323,25 +320,21 @@ func modeFormats(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 
 	if savePath != "" {
 		if err := saveBaseline(savePath, header, paras); err != nil {
-			fmt.Println("cannot write the baseline:", err)
-			return
+			return fmt.Errorf("cannot write the baseline: %w", err)
 		}
 		fmt.Printf("baseline saved: %s (%d paragraphs)\n", savePath, len(paras))
-		return
+		return nil
 	}
 	if againstPath != "" {
 		if err := compareBaseline(againstPath, paras); err != nil {
-			fmt.Println("cannot compare with the baseline:", err)
+			return fmt.Errorf("cannot compare with the baseline: %w", err)
 		}
-		return
+		return nil
 	}
 	if jsonOut {
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetEscapeHTML(false)
-		if err := enc.Encode(map[string]any{"window": header, "paragraphs": paras}); err != nil {
-			fmt.Println("json error:", err)
-		}
-		return
+		return enc.Encode(map[string]any{"window": header, "paragraphs": paras})
 	}
 	fmt.Printf("%s\n%d paragraphs\n", header, len(paras))
 	for _, p := range paras {
@@ -351,17 +344,17 @@ func modeFormats(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 			p.Format["font"], p.Format["size"], p.Format["weight"],
 			p.Format["italic"], p.Format["underline"], p.Format["style"], p.Format["lineSpacing"])
 	}
+	return nil
 }
 
 // modeDumpAttributes asks the text range for every attribute id in a range and
 // prints what comes back, including the refusal. Diagnostic only: it answers
 // the question which values a program even offers (measured 11.11.2026).
 func modeDumpAttributes(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	title string, index int, paragraph int) {
-	kind, header := findTargetWindow(root, walker, title, index)
-	if kind == nil {
-		fmt.Println("no element found. Use --pick or give a title.")
-		return
+	title string, index int, paragraph int) error {
+	kind, header, err := findTargetWindow(root, walker, title, index)
+	if err != nil {
+		return err
 	}
 	defer kind.Release()
 
@@ -373,8 +366,7 @@ func modeDumpAttributes(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 		}
 	}
 	if rng == nil {
-		fmt.Println("no TextPattern or no text range.")
-		return
+		return fmt.Errorf("no TextPattern or no text range in %s", header)
 	}
 	defer rng.Release()
 	// Jump to the asked paragraph: the dump is used to find out which
@@ -398,44 +390,21 @@ func modeDumpAttributes(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 		fmt.Printf("  %d: %s\n", id, describeAttribute(id, v))
 		ole.VariantClear(&v)
 	}
+	return nil
 }
 
 // findTargetWindow returns the text element to read: the window named by title
 // or index, or the foreground window when both are empty.
 func findTargetWindow(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
-	title string, index int) (*wa.IUIAutomationElement, string) {
-	var win *wa.IUIAutomationElement
-	var header string
-	fg := foregroundWindow()
-	scanWindows(root, walker, func(w winRef) bool {
-		if win != nil {
-			return true
-		}
-		hit := false
-		if index > 0 {
-			hit = w.index == index
-		} else if title != "" {
-			hit = strings.Contains(strings.ToLower(w.node.name), strings.ToLower(title))
-		} else if h, _ := w.elem.Get_CurrentNativeWindowHandle(); uintptr(h) == fg {
-			hit = true
-		}
-		if hit {
-			// The scan releases its element after the callback, so take a
-			// reference before walking below (crash 0xc0000005, measured
-			// 11.11.2026).
-			w.elem.AddRef()
-			win = w.elem
-			header = w.header()
-		}
-		return true
-	})
-	if win == nil {
-		return nil, ""
+	title string, index int) (*wa.IUIAutomationElement, string, error) {
+	win, header, err := oneWindow(root, walker, title, index)
+	if err != nil {
+		return nil, "", err
 	}
 	kind := findTextKind(win, walker, 12)
 	if kind == nil {
-		return win, header
+		return win, header, nil
 	}
 	win.Release()
-	return kind, header
+	return kind, header, nil
 }
