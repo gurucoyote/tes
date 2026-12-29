@@ -219,6 +219,8 @@ func TestOfficeNumber(t *testing.T) {
 		{6, -500, "-0.05"},
 		{6, math.MinInt64, "-922337203685477.5808"},
 		{10, 0x800A07FA, "#N/A"},
+		{4, int64(math.Float32bits(9999999)), "9999999"}, // Word: sizes differ in the selection
+		{4, int64(math.Float32bits(11.5)), "11.5"},
 		{10, -2146826281, "#DIV/0!"}, // the same kind of number, sign extended
 		{10, 0x80004005, "error 0x80004005"},
 	} {

@@ -178,6 +178,8 @@ func pickName(names []string, want string) (int, error) {
 // all for a currency amount (an integer in ten thousandths) or a cell error.
 func officeNumber(vt uint16, val int64) (string, bool) {
 	switch vt {
+	case 4: // VT_R4, for example Font.Size in Word
+		return strconv.FormatFloat(float64(math.Float32frombits(uint32(val))), 'f', -1, 32), true
 	case 5: // VT_R8
 		return strconv.FormatFloat(math.Float64frombits(uint64(val)), 'f', -1, 64), true
 	case 6: // VT_CY
