@@ -196,6 +196,8 @@ Automation:
 - `gui FILE.js` - build a real Win32 window from a script: labels, fields,
   buttons, lists, tables, trees, menus, toolbar, status bar, tray, timers and
   event callbacks. Values named in the script come back as JSON.
+  `--no-activate` shows the window without taking the focus, `--hidden` never
+  shows it.
 
 Checking:
 

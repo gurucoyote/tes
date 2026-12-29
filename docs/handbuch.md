@@ -195,6 +195,13 @@ Warteschlange (2000 Plätze, Pumpe alle 100 ms); nur ein echtes Duplikat
 stehen als droppedEvents im Ergebnis. Aus einem Takt heraus schließt `close()`
 über WM_CLOSE, nicht über Synchronize.
 
+Ohne Vordergrund:
+
+- `tes gui --no-activate FILE.js` zeigt das Fenster, lässt den Fokus aber, wo er
+  ist. Hinein kommt man wie sonst, mit Alt+Tab oder der Maus.
+- `tes gui --hidden FILE.js` zeigt das Fenster nie. Gedacht für Skripte, die nur
+  mit tick, onEvent, act oder Tray arbeiten; sie müssen selbst `close()` rufen.
+
 ## Werte zurück ans Skript
 
 Jedes Element mit `name` meldet seinen Wert zurück, und beim Schließen kommt ein

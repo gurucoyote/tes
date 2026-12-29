@@ -25,6 +25,7 @@ import (
 )
 
 func newGuiCmd() *cobra.Command {
+	var state guiState
 	cmd := &cobra.Command{
 		Use:         "gui FILE.js",
 		Short:       "Build a usable window from a script",
@@ -49,19 +50,24 @@ works on its own apartment thread; it returns {verdict, finding, raised, ms}.
 So a window can stay in front while tes presses a button in a program behind it.
 
 The window stays open until it is closed, so the process blocks. Start it next
-to a reader call, not inside one.`,
+to a reader call, not inside one.
+
+By default the window comes to the front, as a program does. --no-activate
+shows it and leaves the focus where it is. --hidden never shows it: for a
+script that only works with tick, onEvent, act or a tray icon and calls close()
+itself.`,
 		Example: `  tes gui probe.js
   tes gui probe.js &   # then: tes read "Probe"`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
-			return runGUIScript(args[0], guiResultPath)
+			return runGUIScript(args[0], &state)
 		},
 	}
-	cmd.Flags().StringVar(&guiResultPath, "result", "", "write the values as JSON to this file at close")
+	cmd.Flags().StringVar(&state.resultPath, "result", "", "write the values as JSON to this file at close")
+	cmd.Flags().BoolVar(&state.noActivate, "no-activate", false, "show the window but leave the focus where it is")
+	cmd.Flags().BoolVar(&state.hidden, "hidden", false, "never show the window; the script has to call close()")
 	return cmd
 }
-
-var guiResultPath string
 
 // postClose asks the window to close with a posted message. Safe from any
 // thread, including the window thread itself, where Synchronize would wait for
@@ -82,14 +88,14 @@ func replyMap(reply actReply) map[string]any {
 	}
 }
 
-func runGUIScript(path, resultPath string) error {
+func runGUIScript(path string, state *guiState) error {
 	src, err := os.ReadFile(path)
 	if err != nil {
 		return fmt.Errorf("read script: %w", err)
 	}
 
 	vm := goja.New()
-	state := &guiState{vm: vm, resultPath: resultPath}
+	state.vm = vm
 	registerGUIAPI(vm, &state.root)
 
 	// The window keeps the message loop on this thread; every order goes to a

@@ -49,6 +49,10 @@ type guiState struct {
 	// helper process, so the window thread keeps its message loop.
 	actor *actorClient
 
+	// hidden builds the window without showing it, noActivate shows it without
+	// taking the foreground.
+	hidden, noActivate bool
+
 	// resultPath is where the JSON goes at close; empty keeps it on stdout.
 	resultPath string
 
@@ -152,6 +156,17 @@ func buildAndRun(state *guiState) error {
 	}
 	if sections := b.statusBarItems(state.root.statusItems); len(sections) > 0 {
 		ui.StatusBarItems = sections
+	}
+
+	if state.hidden {
+		ui.Visible = false
+	}
+	if state.hidden || state.noActivate {
+		release, err := refuseActivation()
+		if err != nil {
+			return err
+		}
+		defer release()
 	}
 
 	if err := ui.Create(); err != nil {
