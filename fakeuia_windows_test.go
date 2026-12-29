@@ -30,7 +30,7 @@ type fakeElem struct {
 	name, id, class   string
 	left, top         int32
 	width, height     int32
-	pid               int32
+	pid, hwnd         int32
 	kids              []*fakeElem
 	next              *fakeElem
 	cacheErr, kidsErr uintptr
@@ -115,7 +115,7 @@ func init() {
 	v.Get_CachedControlType = num(func(f *fakeElem) int32 { return f.ct })
 	v.Get_CachedProcessId = num(func(f *fakeElem) int32 { return f.pid })
 	v.Get_CachedIsOffscreen = num(func(*fakeElem) int32 { return 0 })
-	v.Get_CurrentNativeWindowHandle = num(func(*fakeElem) int32 { return 0 })
+	v.Get_CurrentNativeWindowHandle = num(func(f *fakeElem) int32 { return f.hwnd })
 	v.Get_CurrentBoundingRectangle = syscall.NewCallback(func(this, out uintptr) uintptr {
 		f := fakeElems[this]
 		*(*[4]int32)(unsafe.Pointer(out)) = [4]int32{f.left, f.top, f.left + f.width, f.top + f.height}

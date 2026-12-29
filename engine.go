@@ -193,6 +193,11 @@ func (t *actTarget) hwnd() uintptr { return elementHWND(t.elem) }
 func (t *actTarget) topHWND() uintptr {
 	h := t.hwnd()
 	if h == 0 {
+		if t.inFront {
+			// A control without a window of its own (WPF, XAML, web) sits in
+			// the window that is known to be in front.
+			return foregroundWindow()
+		}
 		return 0
 	}
 	if r, _, _ := procGetAncestor.Call(h, 2); r != 0 { // GA_ROOT
@@ -317,7 +322,9 @@ func (t *actTarget) legacyRung(pid32 uint32) rung {
 			st := t.stage.String()
 			titlesBefore := topLevelTitlesOfProcess(pid32)
 			returned, err := legacyAction(t.elem, t.spec.PatternID)
-			t.ran = t.ran || returned
+			// An error is an answer without delivery; no answer at all means
+			// the call is still running in the program.
+			t.ran = t.ran || !returned || err == nil
 			// raised means tes brought the window forward. When the target was
 			// already in front, a foreground change is the target's own doing -
 			// a dialog it opened, for instance - and must not be reported as
@@ -388,18 +395,33 @@ func (t *actTarget) win32Rung() rung {
 			if hwnd == 0 {
 				return rungResult{verdict: notDelivered, undelivered: true, stage: st}
 			}
-			procPostMessageW.Call(hwnd, bmClick, 0, 0)
+			if sent, _, e := procPostMessageW.Call(hwnd, bmClick, 0, 0); sent == 0 {
+				return rungResult{verdict: notDelivered, result: "not delivered", stage: st,
+					finding: "BM_CLICK: " + e.Error(), undelivered: true}
+			}
 			t.ran = true
 			v, finding := t.confirm()
 			if v == deliveredVerified {
 				return rungResult{verdict: v, result: "confirmed", stage: st,
 					finding: "via BM_CLICK: " + finding, stop: true}
 			}
-			return rungResult{verdict: notDelivered, result: "not confirmed", stage: st,
-				finding: "BM_CLICK: " + finding, undelivered: true,
-				note: "BM_CLICK showed no effect."}
+			return t.clickUnseen(st, finding)
 		},
 	}
+}
+
+// clickUnseen answers for a click that was delivered without a visible effect.
+// Only a readable state that stayed the same proves that nothing happened;
+// without one the next step could press the button a second time.
+func (t *actTarget) clickUnseen(st, finding string) rungResult {
+	r := rungResult{verdict: notDelivered, result: "not confirmed", stage: st,
+		finding: "BM_CLICK: " + finding, undelivered: true,
+		note: "BM_CLICK showed no effect."}
+	if t.stateBefore < 0 {
+		r.verdict, r.result, r.undelivered, r.stop = deliveredUnverified, "unverifiable", false, true
+		r.note = "BM_CLICK was sent, but this element has no state to read back. Read the window to see the result."
+	}
+	return r
 }
 
 // expandCollapseRung expands or collapses in the named direction. It runs
@@ -511,7 +533,8 @@ func topWindowOf(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker)
 // windowWitness is a compact reading of the window content: path, name and
 // visibility to depth three, on a short budget. It is cheap enough to take
 // before a background click, and a changed label or counter is enough to
-// confirm the click.
+// confirm the click. A reading that was cut short is none: two of them differ
+// by how far they came, and that would confirm a click that did nothing.
 func (t *actTarget) windowWitness() string {
 	top := topWindowOf(t.elem, t.walker)
 	if top == nil {
@@ -520,7 +543,7 @@ func (t *actTarget) windowWitness() string {
 	defer top.Release()
 	var b strings.Builder
 	budget := newBudgetFor(150 * time.Millisecond)
-	walkTree(top, t.walker, 3, budget, func(_ *wa.IUIAutomationElement, nd node, _ int, via string) bool {
+	st := walkTree(top, t.walker, 3, budget, func(_ *wa.IUIAutomationElement, nd node, _ int, via string) bool {
 		b.WriteString(via)
 		b.WriteByte('|')
 		b.WriteString(nd.name)
@@ -530,6 +553,9 @@ func (t *actTarget) windowWitness() string {
 		b.WriteByte('\n')
 		return true
 	})
+	if st.cut > 0 || st.unreadable > 0 {
+		return ""
+	}
 	return b.String()
 }
 
@@ -617,7 +643,10 @@ func closeWindow(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 			return out
 		}
 		// No WindowPattern: WM_CLOSE closes it without touching the focus.
-		procPostMessageW.Call(windowHandle, wmClose, 0, 0)
+		if sent, _, e := procPostMessageW.Call(windowHandle, wmClose, 0, 0); sent == 0 {
+			out.Verdict, out.Result, out.Finding = notDelivered, "error", err.Error()+"; WM_CLOSE: "+e.Error()
+			return out
+		}
 		out.Notes = append(out.Notes, "no WindowPattern, sent WM_CLOSE")
 	}
 	confirmed, finding := waitWindowGone(windowHandle, out.Window, root, walker, titleBefore)
