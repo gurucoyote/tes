@@ -131,8 +131,11 @@ func (c *cdpPipeClient) attachPage() error {
 }
 
 func (c *cdpPipeClient) navigate(url string) error {
-	_, err := c.page("Page.navigate", map[string]any{"url": url})
-	return err
+	raw, err := c.page("Page.navigate", map[string]any{"url": url})
+	if err != nil {
+		return err
+	}
+	return navigateResult(raw)
 }
 
 func (c *cdpPipeClient) evalJS(script string) (string, error) {
@@ -144,25 +147,7 @@ func (c *cdpPipeClient) evalJS(script string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out struct {
-		Result struct {
-			Value any `json:"value"`
-		} `json:"result"`
-		ExceptionDetails json.RawMessage `json:"exceptionDetails"`
-	}
-	if json.Unmarshal(raw, &out) != nil {
-		return "", fmt.Errorf("eval: cannot read %s", string(raw))
-	}
-	if len(out.ExceptionDetails) > 0 {
-		return "", fmt.Errorf("eval: %s", string(out.ExceptionDetails))
-	}
-	if out.Result.Value == nil {
-		return "", nil
-	}
-	if s, ok := out.Result.Value.(string); ok {
-		return s, nil
-	}
-	return fmt.Sprint(out.Result.Value), nil
+	return evalResult(raw)
 }
 
 func (c *cdpPipeClient) href() (string, error) {

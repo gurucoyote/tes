@@ -12,6 +12,7 @@ import (
 	"io"
 	"maps"
 	"net"
+	"strings"
 	"sync"
 	"time"
 )
@@ -453,4 +454,54 @@ func (j *jugglerPages) mainFrame(sessionID string) (frameID, execID string) {
 		return p.frameID, p.contexts[p.frameID]
 	}
 	return "", ""
+}
+
+// evalResult reads the answer to Runtime.evaluate, which the three protocols
+// shape alike. A string comes back bare, nothing as "", any other value as JSON.
+func evalResult(raw json.RawMessage) (string, error) {
+	var out struct {
+		Result struct {
+			Value          json.RawMessage `json:"value"`
+			Unserializable string          `json:"unserializableValue"` // NaN, Infinity, 1n
+			Description    string          `json:"description"`
+		} `json:"result"`
+		WasThrown        bool `json:"wasThrown"` // WebKit
+		ExceptionDetails *struct {
+			Text      string `json:"text"`
+			Exception struct {
+				Description string `json:"description"`
+			} `json:"exception"`
+		} `json:"exceptionDetails"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return "", fmt.Errorf("eval: cannot read %s", string(raw))
+	}
+	if d := out.ExceptionDetails; d != nil {
+		return "", fmt.Errorf("page script threw: %s", strings.TrimSpace(d.Text+" "+d.Exception.Description))
+	}
+	if out.WasThrown {
+		return "", fmt.Errorf("page script threw: %s", out.Result.Description)
+	}
+	value := out.Result.Value
+	if len(value) == 0 || string(value) == "null" {
+		return out.Result.Unserializable, nil
+	}
+	var s string
+	if json.Unmarshal(value, &s) == nil {
+		return s, nil
+	}
+	return string(value), nil
+}
+
+// navigateResult finds the failure in an answer to Page.navigate, which counts
+// as answered even when the page could not be loaded.
+func navigateResult(raw json.RawMessage) error {
+	var out struct {
+		ErrorText string `json:"errorText"`
+	}
+	json.Unmarshal(raw, &out)
+	if out.ErrorText != "" {
+		return fmt.Errorf("navigate: %s", out.ErrorText)
+	}
+	return nil
 }

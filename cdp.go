@@ -322,8 +322,11 @@ func (c *cdpConn) eval(script string) error {
 }
 
 func (c *cdpConn) navigate(url string) error {
-	_, err := c.call("Page.navigate", map[string]any{"url": url})
-	return err
+	raw, err := c.call("Page.navigate", map[string]any{"url": url})
+	if err != nil {
+		return err
+	}
+	return navigateResult(raw)
 }
 
 // evalValue runs a script and returns its result as text. Used for browser
@@ -337,28 +340,7 @@ func (c *cdpConn) evalValue(script string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out struct {
-		Result struct {
-			Value any `json:"value"`
-		} `json:"result"`
-		ExceptionDetails *struct {
-			Text string `json:"text"`
-		} `json:"exceptionDetails"`
-	}
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return "", err
-	}
-	if out.ExceptionDetails != nil {
-		return "", fmt.Errorf("page script threw: %s", out.ExceptionDetails.Text)
-	}
-	switch v := out.Result.Value.(type) {
-	case nil:
-		return "", nil
-	case string:
-		return v, nil
-	default:
-		return fmt.Sprintf("%v", v), nil
-	}
+	return evalResult(raw)
 }
 
 // href returns the current page address, for keeping the bar in step.

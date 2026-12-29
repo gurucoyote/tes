@@ -157,25 +157,7 @@ func (c *firefoxClient) evalJS(script string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out struct {
-		Result struct {
-			Value any `json:"value"`
-		} `json:"result"`
-		ExceptionDetails json.RawMessage `json:"exceptionDetails"`
-	}
-	if json.Unmarshal(raw, &out) != nil {
-		return "", fmt.Errorf("eval: cannot read %s", string(raw))
-	}
-	if len(out.ExceptionDetails) > 0 {
-		return "", fmt.Errorf("eval: %s", string(out.ExceptionDetails))
-	}
-	if out.Result.Value == nil {
-		return "", nil
-	}
-	if s, ok := out.Result.Value.(string); ok {
-		return s, nil
-	}
-	return fmt.Sprint(out.Result.Value), nil
+	return evalResult(raw)
 }
 
 func (c *firefoxClient) href() (string, error) {

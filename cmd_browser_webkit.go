@@ -136,20 +136,7 @@ func (c *webkitClient) evalJS(script string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var out struct {
-		Result struct {
-			Type  string `json:"type"`
-			Value string `json:"value"`
-		} `json:"result"`
-		WasThrown bool `json:"wasThrown"`
-	}
-	if json.Unmarshal(raw, &out) != nil {
-		return "", fmt.Errorf("eval: cannot read %s", string(raw))
-	}
-	if out.WasThrown {
-		return "", fmt.Errorf("eval: %s threw", script)
-	}
-	return out.Result.Value, nil
+	return evalResult(raw)
 }
 
 // href is the address the page currently shows.

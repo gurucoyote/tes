@@ -237,3 +237,34 @@ func TestJugglerMainFrame(t *testing.T) {
 		t.Errorf("session of t2 is %q", s)
 	}
 }
+
+func TestEvalResult(t *testing.T) {
+	cases := []struct{ in, want, fails string }{
+		{`{"result":{"type":"string","value":"a \"b\""}}`, `a "b"`, ""},
+		{`{"result":{"type":"number","value":12345678}}`, "12345678", ""},
+		{`{"result":{"type":"boolean","value":false}}`, "false", ""},
+		{`{"result":{"type":"object","value":{"a":[1,"x"]}}}`, `{"a":[1,"x"]}`, ""},
+		{`{"result":{"type":"undefined"}}`, "", ""},
+		{`{"result":{"type":"object","subtype":"null","value":null}}`, "", ""},
+		{`{"result":{"unserializableValue":"NaN"}}`, "NaN", ""},
+		{`{"result":{},"exceptionDetails":{"text":"Uncaught","exception":{"description":"ReferenceError: x is not defined"}}}`, "", "Uncaught ReferenceError: x"},
+		{`{"exceptionDetails":{"text":"x is not defined","stack":"@1"}}`, "", "x is not defined"},
+		{`{"result":{"type":"object","description":"TypeError: null"},"wasThrown":true}`, "", "TypeError"},
+		{`[]`, "", "cannot read"},
+	}
+	for _, c := range cases {
+		got, err := evalResult(json.RawMessage(c.in))
+		if got != c.want || (err == nil) != (c.fails == "") || (err != nil && !strings.Contains(err.Error(), c.fails)) {
+			t.Errorf("%s: %q, %v", c.in, got, err)
+		}
+	}
+}
+
+func TestNavigateResult(t *testing.T) {
+	if err := navigateResult(json.RawMessage(`{"frameId":"F","loaderId":"L"}`)); err != nil {
+		t.Error(err)
+	}
+	if err := navigateResult(json.RawMessage(`{"frameId":"F","errorText":"net::ERR_NAME_NOT_RESOLVED"}`)); err == nil {
+		t.Error("a page that did not load counts as loaded")
+	}
+}
