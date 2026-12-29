@@ -416,6 +416,11 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		if err != nil {
 			panic(vm.NewGoError(err))
 		}
+		// Without a document ActiveDocument hands back an invalid dispatch, and
+		// the next call takes the process down (see modeWord).
+		if docs := sub(app, "Documents"); docs == nil || number(docs, "Count") == 0 {
+			panic(vm.NewGoError(fmt.Errorf("no document open")))
+		}
 		doc := sub(app, "ActiveDocument")
 		if doc == nil {
 			panic(vm.NewGoError(fmt.Errorf("no document open")))
