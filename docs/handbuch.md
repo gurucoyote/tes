@@ -776,7 +776,7 @@ Steuerweg: Aktionen laufen über UIA, nie über Pixel.
 
 Aufgenommen wird mit PrintWindow und PW_RENDERFULLCONTENT, das Fenster wird
 dafür nicht nach vorn geholt. tes prüft danach, ob das Bild etwas trägt
-(nicht leer, nicht einfarbig, Größe passt) und sagt es: "plausible" oder
+(nicht leer, nicht einfarbig, nicht zu neun Zehnteln schwarz) und sagt es: "plausible" oder
 "not plausible" mit Begründung. Ohne --out landet das Bild im temporären
 Ordner des Windows-Benutzers; für ein Bild, das bleiben soll, einen Pfad nach
 WSL geben.

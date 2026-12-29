@@ -85,3 +85,28 @@ func shotSlug(title string) string {
 	}
 	return slug
 }
+
+// plausibleImage says whether the picture carries information, and how many
+// colours it has (counted up to 65). A blank or single-coloured bitmap is what
+// a failed capture looks like. A surface that did not draw itself stays black
+// inside a title bar that did, so a picture that is black for nine tenths
+// counts as failed too.
+func plausibleImage(img image.Image, step int) (bool, int) {
+	seen := map[uint32]struct{}{}
+	black, total := 0, 0
+	b := img.Bounds()
+	for y := b.Min.Y; y < b.Max.Y; y += step {
+		for x := b.Min.X; x < b.Max.X; x += step {
+			r, g, bl, _ := img.At(x, y).RGBA()
+			key := uint32(r>>8)<<16 | uint32(g>>8)<<8 | uint32(bl>>8)
+			if len(seen) <= 64 {
+				seen[key] = struct{}{}
+			}
+			total++
+			if key == 0 {
+				black++
+			}
+		}
+	}
+	return len(seen) > 2 && black*10 < total*9, len(seen)
+}

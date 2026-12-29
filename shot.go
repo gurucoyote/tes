@@ -193,24 +193,6 @@ func captureWindow(handle uintptr) (image.Image, error) {
 	return imageFromBGRA(unsafe.Slice((*byte)(bits), width*height*4), width, height), nil
 }
 
-// plausibleImage says whether the picture carries information: a blank or
-// single-coloured bitmap is what a failed capture looks like.
-func plausibleImage(img image.Image, step int) (bool, int) {
-	seen := map[uint32]struct{}{}
-	b := img.Bounds()
-	for y := b.Min.Y; y < b.Max.Y; y += step {
-		for x := b.Min.X; x < b.Max.X; x += step {
-			r, g, bl, _ := img.At(x, y).RGBA()
-			key := uint32(r>>8)<<16 | uint32(g>>8)<<8 | uint32(bl>>8)
-			seen[key] = struct{}{}
-			if len(seen) > 64 {
-				return true, len(seen)
-			}
-		}
-	}
-	return len(seen) > 2, len(seen)
-}
-
 // shotDefaultPath is the fallback place for a picture: the temporary directory
 // of the Windows user, named after the window and the time. Callers that want
 // the picture in WSL pass a UNC path with --out.
@@ -262,7 +244,7 @@ func takeShot(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 		Plausible: ok, Colors: colors, Method: "PrintWindow", BodyBox: bodyBox,
 	}
 	if !ok {
-		res.Note = "picture looks blank or single-coloured; PrintWindow often fails on hardware-rendered surfaces"
+		res.Note = "picture looks blank, single-coloured or almost entirely black; PrintWindow often fails on hardware-rendered surfaces"
 	}
 	// A small note beside the picture keeps what the picture cannot tell: its
 	// size and where the document body sat. A later comparison needs both, and

@@ -135,3 +135,34 @@ func TestShotSlug(t *testing.T) {
 		t.Errorf("a long title gives a name of %d characters", n)
 	}
 }
+
+func TestPlausibleImage(t *testing.T) {
+	// A colourful title bar of the given height over a body of one colour.
+	window := func(bar int, body color.Color) image.Image {
+		img := image.NewRGBA(image.Rect(0, 0, 400, 400))
+		for y := range 400 {
+			for x := range 400 {
+				if y < bar {
+					img.Set(x, y, color.RGBA{R: uint8(x), G: uint8(y), B: 90, A: 255})
+				} else {
+					img.Set(x, y, body)
+				}
+			}
+		}
+		return img
+	}
+	for _, c := range []struct {
+		name string
+		img  image.Image
+		want bool
+	}{
+		{"blank", window(0, color.White), false},
+		{"title bar over an undrawn black body", window(20, color.Black), false},
+		{"title bar over an empty white page", window(20, color.White), true},
+		{"half of the window drawn", window(200, color.Black), true},
+	} {
+		if got, n := plausibleImage(c.img, 4); got != c.want {
+			t.Errorf("%s: plausible %v with %d colours, want %v", c.name, got, n, c.want)
+		}
+	}
+}
