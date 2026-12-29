@@ -76,13 +76,11 @@ fi || {
 }
 # On WSL the PE32 can answer for itself; on a plain Linux runner it cannot, and
 # go version -m above is the proof instead.
-if ./"$BIN" version >/tmp/tes-release-version 2>/dev/null; then
-	reported=$(cat /tmp/tes-release-version)
+if reported=$(./"$BIN" version 2>/dev/null); then
 	[ "$reported" = "tes $got" ] || {
 		echo "package-release: $BIN reports '$reported', want 'tes $got'" >&2
 		exit 1
 	}
-	rm -f /tmp/tes-release-version
 	./"$BIN" --help >/dev/null
 fi
 
@@ -100,7 +98,7 @@ rm -f "$OUTDIR/$NAME.zip"
 (cd "$OUTDIR" && zip -q -r "$NAME.zip" "$NAME")
 
 if command -v sha256sum >/dev/null 2>&1; then
-	(cd "$OUTDIR" && sha256sum "$NAME.zip" >>SHA256SUMS)
+	(cd "$OUTDIR" && sha256sum "$NAME.zip" >SHA256SUMS)
 fi
 
 echo "packaged: $OUTDIR/$NAME.zip"

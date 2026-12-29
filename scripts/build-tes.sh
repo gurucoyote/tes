@@ -18,8 +18,8 @@ fi
 
 if command -v rsrc >/dev/null 2>&1; then
 	rsrc -manifest scripts/tes.exe.manifest -arch 386 -o rsrc_windows_386.syso
-elif [ -x $HOME/go/bin/rsrc ]; then
-	$HOME/go/bin/rsrc -manifest scripts/tes.exe.manifest -arch 386 -o rsrc_windows_386.syso
+elif [ -x "$HOME/go/bin/rsrc" ]; then
+	"$HOME/go/bin/rsrc" -manifest scripts/tes.exe.manifest -arch 386 -o rsrc_windows_386.syso
 else
 	echo "build-tes: rsrc not found (go install github.com/akavel/rsrc@latest)" >&2
 	exit 1
@@ -31,7 +31,11 @@ VERSION=$(cat VERSION 2>/dev/null | tr -d '[:space:]')
 LDFLAGS="-X main.buildVersion=$VERSION"
 case "$1" in
 --debug) ;;
-*) LDFLAGS="$LDFLAGS -s -w" ;;
+"") LDFLAGS="$LDFLAGS -s -w" ;;
+*)
+	echo "build-tes: unknown argument $1 (only --debug)" >&2
+	exit 2
+	;;
 esac
 
 GOOS=windows GOARCH=386 CGO_ENABLED=0 go build -ldflags "$LDFLAGS" -o tes32.exe .

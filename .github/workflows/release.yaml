@@ -26,11 +26,13 @@ on:
         description: 'Tag to publish (must exist, e.g. v0.0.10)'
         required: true
 
+# The jobs that run code from the tag only read; publish asks for more.
 permissions:
-  contents: write
+  contents: read
 
+# By tag, so that a manual run and the push of the same tag wait for each other.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.version || github.ref_name }}
   cancel-in-progress: false
 
 env:
@@ -126,6 +128,8 @@ jobs:
     name: publish the release
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: collect the packages
         uses: actions/download-artifact@v4
@@ -152,7 +156,7 @@ jobs:
           set -eu
           if ! gh release view "$VERSION" --repo "$REPO" >/dev/null 2>&1; then
             gh release create "$VERSION" --repo "$REPO" \
-              --title "$VERSION" --generate-notes
+              --verify-tag --title "$VERSION" --generate-notes
           fi
           gh release upload "$VERSION" --repo "$REPO" --clobber \
             dist/*.zip dist/SHA256SUMS
