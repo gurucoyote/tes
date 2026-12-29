@@ -61,16 +61,12 @@ func cdpAttach(profile string, limit time.Duration) (*cdpConn, error) {
 				path := strings.TrimSpace(lines[1])
 				if port != "" {
 					// The path in DevToolsActivePort is the browser endpoint;
-					// Page and Runtime only exist on the page target, so the
-					// page socket comes first (learned the hard way: "Page
-					// .navigate wasn't found").
-					if t, terr := pageSocket(port); terr == nil {
+					// Page and Runtime only exist on the page target, so only
+					// the page socket will do (learned the hard way: "Page
+					// .navigate wasn't found"). A page that is not there yet
+					// is waited for.
+					if t, terr := pageSocket(port, path); terr == nil {
 						if c, err := dialWS("127.0.0.1:"+port, t); err == nil {
-							return c, nil
-						}
-					}
-					if path != "" && path != "/" {
-						if c, err := dialWS("127.0.0.1:"+port, path); err == nil {
 							return c, nil
 						}
 					}
@@ -82,20 +78,32 @@ func cdpAttach(profile string, limit time.Duration) (*cdpConn, error) {
 	return nil, fmt.Errorf("browser: no debugging port appeared")
 }
 
-// pageSocket returns the socket path of the first page target.
-func pageSocket(port string) (string, error) {
+// devtoolsJSON reads one of the endpoints under /json.
+func devtoolsJSON(port, name string, out any) error {
 	client := &http.Client{Timeout: 3 * time.Second}
-	resp, err := client.Get("http://127.0.0.1:" + port + "/json/list")
+	resp, err := client.Get("http://127.0.0.1:" + port + "/json/" + name)
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
+	return json.NewDecoder(io.LimitReader(resp.Body, cdpMaxMessage)).Decode(out)
+}
+
+// pageSocket returns the socket path of the first page target. browserPath is
+// the browser endpoint from DevToolsActivePort.
+func pageSocket(port, browserPath string) (string, error) {
+	// The file outlives the browser, and Windows hands the port out again. The
+	// browser endpoint carries a fresh id per start, so it tells whether the
+	// one that answers is the browser of this profile.
+	var version cdpTarget
+	if err := devtoolsJSON(port, "version", &version); err != nil {
 		return "", err
 	}
+	if browserPath != "" && pathOf(version.WebSocketDebugger) != browserPath {
+		return "", errors.New("the port belongs to another browser")
+	}
 	var targets []cdpTarget
-	if err := json.Unmarshal(body, &targets); err != nil {
+	if err := devtoolsJSON(port, "list", &targets); err != nil {
 		return "", err
 	}
 	for _, t := range targets {

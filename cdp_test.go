@@ -5,10 +5,16 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // wsFrame builds an unmasked frame, as a server sends it.
@@ -105,4 +111,74 @@ func TestCDPConcurrentCalls(t *testing.T) {
 		})
 	}
 	wg.Wait()
+}
+
+// devtoolsServer is the HTTP side of a browser with the given endpoint id.
+// pages says how often /json/list is still empty.
+func devtoolsServer(t *testing.T, id string, empty int) (port string, sockets func() []string) {
+	t.Helper()
+	var mu sync.Mutex
+	var opened []string
+	mux := http.NewServeMux()
+	mux.HandleFunc("/json/version", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"webSocketDebuggerUrl":"ws://%s/devtools/browser/%s"}`, r.Host, id)
+	})
+	mux.HandleFunc("/json/list", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if empty > 0 {
+			empty--
+			io.WriteString(w, "[]")
+			return
+		}
+		fmt.Fprintf(w, `[{"type":"iframe"},{"type":"page","webSocketDebuggerUrl":"ws://%s/devtools/page/P"}]`, r.Host)
+	})
+	mux.HandleFunc("/devtools/", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		opened = append(opened, r.URL.Path)
+		mu.Unlock()
+		w.Header().Set("Upgrade", "websocket")
+		w.Header().Set("Connection", "Upgrade")
+		w.WriteHeader(http.StatusSwitchingProtocols)
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv.URL[strings.LastIndex(srv.URL, ":")+1:], func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return opened
+	}
+}
+
+func writePort(t *testing.T, port, id string) string {
+	t.Helper()
+	dir := t.TempDir()
+	body := port + "\n/devtools/browser/" + id
+	if err := os.WriteFile(filepath.Join(dir, "DevToolsActivePort"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestCDPAttachWaitsForThePage(t *testing.T) {
+	port, sockets := devtoolsServer(t, "ours", 1)
+	c, err := cdpAttach(writePort(t, port, "ours"), 3*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.close()
+	if got := sockets(); len(got) != 1 || got[0] != "/devtools/page/P" {
+		t.Errorf("connected to %v, want the page only", got)
+	}
+}
+
+func TestCDPAttachRefusesAnotherBrowser(t *testing.T) {
+	port, sockets := devtoolsServer(t, "theirs", 0)
+	if c, err := cdpAttach(writePort(t, port, "ours"), 400*time.Millisecond); err == nil {
+		c.close()
+		t.Error("attached to the browser that took over the port")
+	}
+	if got := sockets(); len(got) != 0 {
+		t.Errorf("opened %v on the other browser", got)
+	}
 }
