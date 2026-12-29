@@ -68,10 +68,10 @@ func TestTypeScript(t *testing.T) {
 }
 
 func TestCutText(t *testing.T) {
-	if got := cutText("äöü😀x", 4); got != "äöü😀..." || !utf8.ValidString(got) {
-		t.Errorf("cutText = %q", got)
+	if got := shorten("äöü😀x", 4); got != "äöü😀..." || !utf8.ValidString(got) {
+		t.Errorf("shorten = %q", got)
 	}
-	if got := cutText("äöü", 3); got != "äöü" {
-		t.Errorf("cutText = %q", got)
+	if got := shorten("äöü", 3); got != "äöü" {
+		t.Errorf("shorten = %q", got)
 	}
 }

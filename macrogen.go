@@ -175,7 +175,7 @@ func closedItsWindow(e actEntry) bool {
 
 // shortText keeps a comment on one line.
 func shortText(s string) string {
-	return cutText(oneLine(s), 90)
+	return shorten(oneLine(s), 90)
 }
 
 // oneLine replaces everything JavaScript ends a line at. A window title is

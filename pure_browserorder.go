@@ -17,14 +17,6 @@ func jsString(s string) string {
 	return string(b)
 }
 
-// cutText shortens a text to limit characters, never inside one.
-func cutText(s string, limit int) string {
-	if r := []rune(s); len(r) > limit {
-		return string(r[:limit]) + "..."
-	}
-	return s
-}
-
 // pageStateScript is the witness of a click: address and visible text.
 const pageStateScript = `(() => location.href+'\n'+(document.body?document.body.innerText:''))()`
 

@@ -160,17 +160,3 @@ func TestDecodeOrder(t *testing.T) {
 		}
 	}
 }
-
-func TestSameCellValue(t *testing.T) {
-	for _, c := range []struct {
-		back, want string
-		same       bool
-	}{
-		{"42", "42.0", true}, {"1000", "1e3", true}, {"Text", " Text ", true},
-		{"42", "43", false}, {"", "x", false}, {"0", "", false},
-	} {
-		if got := sameCellValue(c.back, c.want); got != c.same {
-			t.Errorf("sameCellValue(%q, %q) = %v", c.back, c.want, got)
-		}
-	}
-}

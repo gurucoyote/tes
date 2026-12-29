@@ -93,10 +93,10 @@ func wordAppendOrder(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 		return where, "unverifiable", "the call went through, but the body is not readable"
 	}
 	grown, _ := strconv.Atoi(prop(after, "End"))
-	if grown > end && strings.Contains(prop(after, "Text"), text) {
-		return where, "confirmed", "the text is in the document"
+	if grown > end && endsWithText(prop(after, "Text"), text) {
+		return where, "confirmed", "the text is at the end of the document"
 	}
-	return where, "unverifiable", "the call went through, but the text is not in the body"
+	return where, "unverifiable", "the call went through, but the document does not end with the text"
 }
 
 // excelSetOrder writes CELL=VALUE into the active sheet and reads it back.
@@ -130,8 +130,8 @@ func excelSetOrder(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWa
 	if err := put(rng.ToIDispatch(), "Value", typedValue(value)); err != nil {
 		return "", "error", "write failed: " + err.Error()
 	}
-	back := prop(rng.ToIDispatch(), "Value")
-	if sameCellValue(back, value) {
+	back := prop(rng.ToIDispatch(), "Text")
+	if cellHolds(value, prop(rng.ToIDispatch(), "Formula"), back) {
 		return "cell " + cell + " via " + via, "confirmed", "read back " + back
 	}
 	return "cell " + cell + " via " + via, "unverifiable", "wrote " + value + ", read back " + back

@@ -249,6 +249,8 @@ func TestCellHolds(t *testing.T) {
 		{" 42", "42", "42", true},
 		{"Notiz", "Notiz", "Notiz", true},
 		{"=sum(b1:b2)", "=SUM(B1:B2)", "7", true},
+		{"42.0", "42", "42", true},
+		{"1e3", "1000", "1000", true},
 		{"42", "41", "41", false},
 		{"Notiz", "notiz", "notiz", false},
 		{"42", "", "", false},

@@ -374,18 +374,6 @@ func cellRangeQuiet(sheet *ole.IDispatch, area string, maxCells int, jsonOut boo
 	return collect, nil
 }
 
-// activateWorkbook brings a named workbook to the front. Only the macro path
-// still uses it; reading and writing take the workbook from findWorkbook and
-// switch nothing (tes-edx, review F3).
-func activateWorkbook(app *ole.IDispatch, name string) error {
-	wb, err := findWorkbook(app, name)
-	if err != nil {
-		return err
-	}
-	_, err = oleutil.CallMethod(wb, "Activate")
-	return err
-}
-
 // findWorkbook returns the one workbook whose name fits the wanted part,
 // without calling Workbook.Activate: Activate is what pulled the workbook - and
 // with it the Excel window - to the front while tes was only reading

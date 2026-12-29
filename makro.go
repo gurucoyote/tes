@@ -45,7 +45,9 @@ func (k *macroContext) log(text string) {
 	}
 }
 
-// makroExcel fetches the running Excel application through the grid window.
+// makroExcel fetches a workbook of the running Excel, the one in front without
+// a name. Nothing is activated for it: a macro that reads must not switch the
+// workbook under the hands of the user.
 func (k *macroContext) makroExcel(workbook string) (*ole.IDispatch, error) {
 	hwnd := findWindowByClass(k.root, k.walker, "XLMAIN")
 	if hwnd == 0 {
@@ -56,20 +58,18 @@ func (k *macroContext) makroExcel(workbook string) (*ole.IDispatch, error) {
 		return nil, fmt.Errorf("excel not reachable: %s", via)
 	}
 	if workbook != "" {
-		if err := activateWorkbook(app, workbook); err != nil {
-			return nil, err
-		}
+		return findWorkbook(app, workbook)
 	}
-	return app, nil
+	wb := sub(app, "ActiveWorkbook")
+	if wb == nil {
+		return nil, fmt.Errorf("no workbook open")
+	}
+	return wb, nil
 }
 
 // excelRangeData reads a range as data (without output).
-func excelRangeData(app *ole.IDispatch, area string) (map[string]any, error) {
-	workbook := sub(app, "ActiveWorkbook")
-	if workbook == nil {
-		return nil, fmt.Errorf("no workbook open")
-	}
-	ws := sub(app, "ActiveSheet")
+func excelRangeData(workbook *ole.IDispatch, area string) (map[string]any, error) {
+	ws := sub(workbook, "ActiveSheet")
 	if ws == nil {
 		return nil, fmt.Errorf("no sheet readable")
 	}
@@ -107,8 +107,7 @@ func cellsForMacro(ws *ole.IDispatch, area string, maxCells int) ([]any, error) 
 	if cs := sub(r, "Columns"); cs != nil {
 		columns = number(cs, "Count")
 	}
-	// Whole columns overflow the 32-bit product, so it is a division.
-	if columns == 0 || rows > maxCells/columns {
+	if n := cellCount(rows, columns); n == 0 || n > int64(maxCells) {
 		return nil, fmt.Errorf("range %q: %d rows by %d columns is more than the limit of %d cells", area, rows, columns, maxCells)
 	}
 	// Through Range.Cells with a running index: Item with two indices
@@ -364,11 +363,11 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		if arg := call.Argument(1); !goja.IsUndefined(arg) && !goja.IsNull(arg) {
 			workbook = arg.String()
 		}
-		app, err := k.makroExcel(workbook)
+		wb, err := k.makroExcel(workbook)
 		if err != nil {
 			panic(vm.NewGoError(err))
 		}
-		data, err := excelRangeData(app, area)
+		data, err := excelRangeData(wb, area)
 		if err != nil {
 			panic(vm.NewGoError(err))
 		}
@@ -380,13 +379,9 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		if arg := call.Argument(0); !goja.IsUndefined(arg) && !goja.IsNull(arg) {
 			workbook = arg.String()
 		}
-		app, err := k.makroExcel(workbook)
+		wb, err := k.makroExcel(workbook)
 		if err != nil {
 			panic(vm.NewGoError(err))
-		}
-		wb := sub(app, "ActiveWorkbook")
-		if wb == nil {
-			panic(vm.NewGoError(fmt.Errorf("no workbook open")))
 		}
 		list := sub(wb, "Worksheets")
 		if list == nil {

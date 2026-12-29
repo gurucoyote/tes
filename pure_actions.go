@@ -187,9 +187,3 @@ func decodeOrder(line []byte, order any) error {
 	}
 	return nil
 }
-
-// sameCellValue compares what was written into a cell with what it holds. A
-// number comes back in Excel's own spelling: 42.0 as 42, 1e3 as 1000.
-func sameCellValue(back, want string) bool {
-	return strings.TrimSpace(back) == strings.TrimSpace(want) || typedValue(back) == typedValue(want)
-}

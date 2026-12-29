@@ -160,5 +160,5 @@ func browserOrder(r actRequest, started time.Time) (out actReply) {
 // collapseSpace makes page text readable in one log line.
 func collapseSpace(s string, limit int) string {
 	out := strings.Join(strings.Fields(s), " ")
-	return cutText(out, limit)
+	return shorten(out, limit)
 }
