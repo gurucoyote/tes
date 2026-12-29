@@ -533,6 +533,17 @@ Container und der Versatz für den Titelbalken. Ein Klick in das eingebettete
 Fenster geht an den Browser, Tastatur und Screenreader arbeiten wie gewohnt
 (mit NVDA geprüft, 12.11.2026).
 
+### Ohne Fenster: --headless
+
+    ./tes32.exe browser --headless --url https://example.org
+
+Öffnet kein Fenster, weder von tes noch vom Browser. Die Seite ist für tes act
+(navigate, click, type, text) und für tes wk --profile da, bis Strg+C kommt oder
+tes endet; der Browser endet in jedem Fall mit. Sobald die Seite geladen wird,
+steht eine Zeile mit Prozessnummer und Profilordner auf der Standardausgabe.
+tes act findet nur Chromium im Vorgabeprofil, tes wk jede Maschine (--engine).
+Zum Vorlesen mit NVDA taugt das nicht, dafür ist das Fenster da.
+
 ### Beispiel: Browser-Oberfläche mit Leiste
 
     ./tes32.exe browser --toolbar --url file:///C:/Temp/probe.html --title "tes Browser"

@@ -179,6 +179,7 @@ Browser:
   `--embed` puts it inside a tes window, `--overlay` lays it over, `--toolbar`
   adds back, forward, reload and an address field. `--attach PID` takes over a
   running window; `--engine chromium|firefox|webkit` chooses the transport.
+  `--headless` opens no window at all and keeps the page for `act` and `wk`.
 - `wk` - one command to a running WebKit window: navigate, eval, text, type,
   press, click.
 - `act` also drives the page: navigate, click, type, text.

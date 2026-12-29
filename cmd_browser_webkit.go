@@ -30,11 +30,9 @@ type webkitClient struct {
 
 // startWebkit starts the browser and returns a client that is not yet attached
 // to a page.
-func startWebkit(exe, profile string) (*webkitClient, error) {
+func startWebkit(exe string, args []string) (*webkitClient, error) {
 	c := &webkitClient{}
-	// Without --no-startup-window the build opens a window of its own next to
-	// the one of createPage (WinMain.cpp), and that empty one was embedded.
-	conn, err := spawnPipe(exe, []string{"--inspector-pipe", "--user-data-dir=" + profile, "--no-startup-window"}, frameNul, firstShow(), browserFlags.keep, c.targets.event)
+	conn, err := spawnPipe(exe, args, frameNul, firstShow(), browserFlags.keep, c.targets.event)
 	if err != nil {
 		return nil, err
 	}
@@ -43,6 +41,8 @@ func startWebkit(exe, profile string) (*webkitClient, error) {
 }
 
 func (c *webkitClient) pid() int32 { return c.conn.pid }
+
+func (c *webkitClient) ended() <-chan struct{} { return c.conn.gone }
 
 // waitTarget waits until the page has a target other than old.
 func (c *webkitClient) waitTarget(old string, d time.Duration) string {

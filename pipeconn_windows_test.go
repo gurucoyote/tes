@@ -70,7 +70,7 @@ func fakeEngine() {
 	os.Exit(7)
 }
 
-func startEngine(t *testing.T, args []string, keep bool) (*pipeConn, string) {
+func startTestEngine(t *testing.T, args []string, keep bool) (*pipeConn, string) {
 	t.Helper()
 	sa := syscall.SecurityAttributes{Length: uint32(unsafe.Sizeof(syscall.SecurityAttributes{})), InheritHandle: 1}
 	var r, w syscall.Handle
@@ -100,7 +100,7 @@ func startEngine(t *testing.T, args []string, keep bool) (*pipeConn, string) {
 
 func TestPipeEngineGetsArgsAndOnlyItsHandles(t *testing.T) {
 	args := []string{`--user-data-dir=C:\Users\Max Muster\tes profile`, `-profile`, `C:\a b\`, `say "hi"`, ``}
-	_, ev := startEngine(t, args, false)
+	_, ev := startTestEngine(t, args, false)
 	want := fmt.Sprintf(`"args":%q,"stray":0,"show":4,"console":0`, strings.Join(args, "|"))
 	if !strings.Contains(ev, want) {
 		t.Errorf("engine reports %s\nwant %s", ev, want)
@@ -119,7 +119,7 @@ func exitCode(c *pipeConn, limit uint32) (code uint32, ended bool) {
 // engine, or it stays behind.
 func TestPipeEngineSeesTheEndOfTes(t *testing.T) {
 	for _, keep := range []bool{false, true} {
-		c, _ := startEngine(t, nil, keep)
+		c, _ := startTestEngine(t, nil, keep)
 		c.w.Close()
 		code, ended := exitCode(c, 1500)
 		if ended == keep || (ended && code != 7) {
@@ -129,7 +129,7 @@ func TestPipeEngineSeesTheEndOfTes(t *testing.T) {
 }
 
 func TestPipeEngineThatDiesEndsTheWait(t *testing.T) {
-	c, _ := startEngine(t, nil, false)
+	c, _ := startTestEngine(t, nil, false)
 	start := time.Now()
 	if _, err := c.call("quit", nil, nil); err == nil || time.Since(start) > 5*time.Second {
 		t.Errorf("after %v: %v", time.Since(start), err)
@@ -137,7 +137,7 @@ func TestPipeEngineThatDiesEndsTheWait(t *testing.T) {
 }
 
 func TestPipeCloseEndsTheReader(t *testing.T) {
-	c, _ := startEngine(t, nil, false)
+	c, _ := startTestEngine(t, nil, false)
 	c.close()
 	select {
 	case <-c.gone:

@@ -616,3 +616,53 @@ func versionLess(a, b string) bool {
 	}
 	return len(pa) < len(pb)
 }
+
+// engineArgs is the command line of an engine that is driven over its pipe.
+// Without a window (headless) the switches are those of Playwright.
+func engineArgs(engine, profile string, headless bool) []string {
+	switch engine {
+	case "webkit":
+		// Without --no-startup-window the build opens a window of its own next
+		// to the one of createPage (WinMain.cpp), and that empty one was
+		// embedded.
+		args := []string{"--inspector-pipe", "--user-data-dir=" + profile, "--no-startup-window"}
+		if headless {
+			args = append(args, "--headless")
+		}
+		return args
+	case "firefox":
+		args := []string{"-no-remote"}
+		if headless {
+			args = append(args, "-headless")
+		} else {
+			args = append(args, "-wait-for-browser", "-foreground")
+		}
+		return append(args, "-profile", profile, "-juggler-pipe", "-silent")
+	}
+	args := []string{
+		"--remote-debugging-pipe",
+		"--user-data-dir=" + profile,
+		"--no-first-run",
+		"--no-default-browser-check",
+		// Chromium turns accessibility on only when a client asks for it, and
+		// NVDA does not ask for a window it does not recognise as a browser.
+		// This flag makes the engine announce itself from the start.
+		"--force-renderer-accessibility",
+		// Before it is embedded the window is outside the screen, and it has
+		// to do its layout there.
+		"--disable-features=CalculateNativeWinOcclusion",
+	}
+	if engine == "chromium-pipe" {
+		// The engine sits under the Windows temp directory, where the sandbox
+		// cannot reach its own executable (measured: "Sandbox cannot access
+		// executable", network service crashed on start).
+		args = append(args, "--no-sandbox")
+	} else {
+		// tes act looks for the port in the profile.
+		args = append(args, "--remote-debugging-port=0")
+	}
+	if headless {
+		args = append(args, "--headless", "--hide-scrollbars", "--mute-audio", "about:blank")
+	}
+	return args
+}

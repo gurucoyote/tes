@@ -26,27 +26,7 @@ type cdpPipeClient struct {
 	targetID  string
 }
 
-func startChromiumPipe(exe, profile, url string) (*cdpPipeClient, error) {
-	args := []string{
-		"--remote-debugging-pipe",
-		"--user-data-dir=" + profile,
-		"--no-first-run",
-		"--no-default-browser-check",
-		// The engine sits under the Windows temp directory, where the sandbox
-		// cannot reach its own executable (measured: "Sandbox cannot access
-		// executable", network service crashed on start).
-		"--no-sandbox",
-		// Chromium turns accessibility on only when a client asks for it, and
-		// NVDA does not ask for a window it does not recognise as a browser.
-		// This flag makes the engine announce itself from the start.
-		"--force-renderer-accessibility",
-		// Before it is embedded the window is outside the screen, and it has
-		// to do its layout there.
-		"--disable-features=CalculateNativeWinOcclusion",
-	}
-	if url != "" {
-		args = append(args, url)
-	}
+func startChromiumPipe(exe string, args []string) (*cdpPipeClient, error) {
 	// Measured 16.11.2026: this Chrome reads NUL terminated JSON from the pipe.
 	// With the 4 byte length prefix of Playwright's own pipeTransport it stays
 	// silent, so the prefix is not what a hand-driven pipe needs.
@@ -62,6 +42,8 @@ func startChromiumPipe(exe, profile, url string) (*cdpPipeClient, error) {
 }
 
 func (c *cdpPipeClient) pid() int32 { return c.conn.pid }
+
+func (c *cdpPipeClient) ended() <-chan struct{} { return c.conn.gone }
 
 // page sends one command inside the attached page session.
 func (c *cdpPipeClient) page(method string, params map[string]any) (json.RawMessage, error) {

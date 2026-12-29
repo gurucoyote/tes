@@ -22,6 +22,7 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -74,6 +75,7 @@ var browserFlags struct {
 	embed    bool
 	plain    bool
 	engine   string
+	headless bool
 }
 
 func newBrowserCmd() *cobra.Command {
@@ -93,6 +95,7 @@ bar is clipped away; the caption height is measured through UIA.
   tes browser --url https://example.org
   tes browser --url file:///C:/Temp/probe.html --width 1000 --height 700
   tes browser --url https://example.org --exe "C:\...\chrome.exe" --keep
+  tes browser --url https://example.org --headless
 
 Closing the tes window closes the browser, unless --keep is given.`,
 		Example: `  tes browser --url https://example.org
@@ -118,7 +121,56 @@ Closing the tes window closes the browser, unless --keep is given.`,
 	f.BoolVar(&browserFlags.plain, "plain", false, "parent the browser directly into the widget, without a clip window")
 	f.IntVar(&browserFlags.attach, "attach", 0, "embed the window of this running process instead of starting one")
 	f.StringVar(&browserFlags.engine, "engine", "chromium", "browser engine: chromium over the DevTools port, chromium-pipe, or the Playwright builds firefox and webkit, which need --exe")
+	f.BoolVar(&browserFlags.headless, "headless", false, "open no window at all: load the page for act and wk, until Ctrl+C or the end of tes")
 	return cmd
+}
+
+// pipeEngine is a browser behind a pipe.
+type pipeEngine interface {
+	pageDriver
+	attachPage() error
+	ended() <-chan struct{}
+}
+
+func startEngine(exe, profile string, headless bool) (pipeEngine, error) {
+	args := engineArgs(browserFlags.engine, profile, headless)
+	switch browserFlags.engine {
+	case "webkit":
+		return startWebkit(exe, args)
+	case "firefox":
+		return startFirefox(exe, args)
+	}
+	return startChromiumPipe(exe, args)
+}
+
+// runHeadless keeps a browser without a window running for other tes calls.
+// Chromium is driven over the pipe here as well: when tes ends, however it
+// ends, the pipe closes and the browser quits. Nobody would see one that stayed.
+func runHeadless(exe, profile string) error {
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt)
+	drv, err := startEngine(exe, profile, true)
+	if err != nil {
+		return fmt.Errorf("browser: %w", err)
+	}
+	defer drv.close()
+	if err := drv.attachPage(); err != nil {
+		return fmt.Errorf("browser: page: %w", err)
+	}
+	if err := drv.navigate(browserFlags.url); err != nil {
+		return fmt.Errorf("browser: %w", err)
+	}
+	if _, err := startRelay(drv, profile, nil); err != nil {
+		return fmt.Errorf("browser: relay: %w", err)
+	}
+	defer os.Remove(filepath.Join(profile, relayFile))
+	fmt.Printf("browser without a window: pid %d, profile %s\n", drv.pid(), profile)
+	select {
+	case <-stop:
+		return nil
+	case <-drv.ended():
+		return fmt.Errorf("browser: the browser has ended")
+	}
 }
 
 var browserProcess *os.Process
@@ -145,6 +197,11 @@ var browserCaption int32
 func runBrowser() error {
 	if browserFlags.url == "" && browserFlags.attach == 0 {
 		return fmt.Errorf("browser: --url is required")
+	}
+
+	if browserFlags.headless && (browserFlags.embed || browserFlags.overlay || browserFlags.toolbar ||
+		browserFlags.keep || browserFlags.attach != 0) {
+		return fmt.Errorf("browser: --headless has no window: not with --embed, --overlay, --toolbar, --keep or --attach")
 	}
 
 	if browserFlags.embed || browserFlags.overlay {
@@ -174,6 +231,10 @@ func runBrowser() error {
 		// running browser again, and DevToolsActivePort lives in the profile
 		// (measured 12.11.2026, tes-bx4).
 		profile = filepath.Join(os.TempDir(), "tes-browser-profile")
+	}
+
+	if browserFlags.headless {
+		return runHeadless(exe, profile)
 	}
 
 	var mw *walk.MainWindow
@@ -242,32 +303,7 @@ func runBrowser() error {
 	// on a DevTools port: tes talks over the inherited pipe and creates the
 	// page through it. The classic CDP path stays for standard Chrome and Edge.
 	launchEngine := func(url string) error {
-		var (
-			drv pageDriver
-			err error
-		)
-		switch browserFlags.engine {
-		case "webkit":
-			var c *webkitClient
-			c, err = startWebkit(exe, profile)
-			if err == nil {
-				drv = c
-			}
-		case "firefox":
-			var c *firefoxClient
-			c, err = startFirefox(exe, profile, false)
-			if err == nil {
-				drv = c
-			}
-		case "chromium-pipe":
-			var c *cdpPipeClient
-			c, err = startChromiumPipe(exe, profile, "")
-			if err == nil {
-				drv = c
-			}
-		default:
-			return fmt.Errorf("browser: unknown engine %q", browserFlags.engine)
-		}
+		drv, err := startEngine(exe, profile, false)
 		if err != nil {
 			return fmt.Errorf("browser: %s: %w", browserFlags.engine, err)
 		}
@@ -283,15 +319,7 @@ func runBrowser() error {
 				park(h)
 			}
 		}()
-		switch c := drv.(type) {
-		case *webkitClient:
-			err = c.attachPage()
-		case *firefoxClient:
-			err = c.attachPage()
-		case *cdpPipeClient:
-			err = c.attachPage()
-		}
-		if err != nil {
+		if err := drv.attachPage(); err != nil {
 			stopBrowser()
 			return fmt.Errorf("browser: %s page: %w", browserFlags.engine, err)
 		}

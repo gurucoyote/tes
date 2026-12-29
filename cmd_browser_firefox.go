@@ -34,14 +34,7 @@ type firefoxClient struct {
 	frameID   string
 }
 
-func startFirefox(exe, profile string, headless bool) (*firefoxClient, error) {
-	args := []string{"-no-remote"}
-	if headless {
-		args = append(args, "-headless")
-	} else {
-		args = append(args, "-wait-for-browser", "-foreground")
-	}
-	args = append(args, "-profile", profile, "-juggler-pipe", "-silent")
+func startFirefox(exe string, args []string) (*firefoxClient, error) {
 	c := &firefoxClient{}
 	conn, err := spawnPipe(exe, args, frameNul, firstShow(), browserFlags.keep, c.pages.event)
 	if err != nil {
@@ -52,6 +45,8 @@ func startFirefox(exe, profile string, headless bool) (*firefoxClient, error) {
 }
 
 func (c *firefoxClient) pid() int32 { return c.conn.pid }
+
+func (c *firefoxClient) ended() <-chan struct{} { return c.conn.gone }
 
 // page sends one command inside the page session.
 func (c *firefoxClient) page(method string, params map[string]any) (json.RawMessage, error) {

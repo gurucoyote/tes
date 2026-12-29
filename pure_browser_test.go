@@ -333,3 +333,33 @@ func TestFindExeIn(t *testing.T) {
 		t.Errorf("found %q, want %q", got, want)
 	}
 }
+
+func TestEngineArgs(t *testing.T) {
+	const profile = `C:\Users\Max Muster\p`
+	for _, c := range []struct {
+		engine   string
+		headless bool
+		with     []string
+		without  []string
+	}{
+		{"chromium", true, []string{"--headless", "--remote-debugging-pipe", "--remote-debugging-port=0", "--user-data-dir=" + profile}, []string{"--no-sandbox"}},
+		{"chromium-pipe", true, []string{"--headless", "--remote-debugging-pipe", "--no-sandbox"}, []string{"--remote-debugging-port=0"}},
+		{"chromium-pipe", false, []string{"--remote-debugging-pipe"}, []string{"--headless", "about:blank"}},
+		{"firefox", true, []string{"-headless", "-juggler-pipe", profile}, []string{"-foreground", "-wait-for-browser"}},
+		{"firefox", false, []string{"-foreground", "-juggler-pipe"}, []string{"-headless"}},
+		{"webkit", true, []string{"--headless", "--inspector-pipe", "--no-startup-window"}, nil},
+		{"webkit", false, []string{"--inspector-pipe", "--no-startup-window"}, []string{"--headless"}},
+	} {
+		args := engineArgs(c.engine, profile, c.headless)
+		for _, a := range c.with {
+			if !slices.Contains(args, a) {
+				t.Errorf("%s, headless %v: %s is missing in %q", c.engine, c.headless, a, args)
+			}
+		}
+		for _, a := range c.without {
+			if slices.Contains(args, a) {
+				t.Errorf("%s, headless %v: %s does not belong into %q", c.engine, c.headless, a, args)
+			}
+		}
+	}
+}
