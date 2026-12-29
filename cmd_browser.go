@@ -25,6 +25,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -129,7 +130,7 @@ func runBrowser() error {
 		return fmt.Errorf("browser: --url is required")
 	}
 
-	if browserFlags.embed {
+	if browserFlags.embed || browserFlags.overlay {
 		browserFlags.separate = false
 	}
 
@@ -304,8 +305,8 @@ func runBrowser() error {
 		if debugBrowser() {
 			fmt.Fprintf(os.Stderr, "debug place: foreign=%v host=%v\n", foreign, host != nil)
 		}
-		if foreign == 0 || host == nil {
-			return
+		if foreign == 0 || host == nil || browserFlags.separate {
+			return // a separate window is the user's to place
 		}
 		var r win.RECT
 		if !win.GetClientRect(host.Handle(), &r) {
@@ -330,15 +331,21 @@ func runBrowser() error {
 			if !win.GetWindowRect(host.Handle(), &wr) {
 				return
 			}
+			// This runs again and again, so it must neither activate the
+			// browser nor lift it over the window the user works in.
+			flags := uint32(win.SWP_NOACTIVATE | win.SWP_SHOWWINDOW)
+			if front := foregroundWindow(); front != uintptr(mw.Handle()) && front != uintptr(foreign) {
+				flags |= win.SWP_NOZORDER
+			}
 			win.SetWindowPos(foreign, win.HWND_TOP, wr.Left, wr.Top-logo,
-				wr.Right-wr.Left, wr.Bottom-wr.Top+logo, win.SWP_SHOWWINDOW)
+				wr.Right-wr.Left, wr.Bottom-wr.Top+logo, flags)
 			return
 		}
 		// Child mode: the caption is stripped, so the browser fills the widget
 		// from 0,0. A negative offset is what broke both the size (Chromium
 		// recalculates) and the accessibility tree.
 		win.SetWindowPos(foreign, 0, 0, 0, r.Right, r.Bottom,
-			win.SWP_NOZORDER|win.SWP_FRAMECHANGED|win.SWP_SHOWWINDOW)
+			win.SWP_NOZORDER|win.SWP_NOACTIVATE|win.SWP_FRAMECHANGED|win.SWP_SHOWWINDOW)
 	}
 
 	// restorePageFocus gives the keyboard focus back to the page after walk has
@@ -400,11 +407,12 @@ func runBrowser() error {
 		if url == "" {
 			return
 		}
-		if pos >= 0 && history[pos] == url {
-			return
+		// The page may have moved on by a link, so the same address again is
+		// an order like any other.
+		if pos < 0 || history[pos] != url {
+			history = append(history[:pos+1], url)
+			pos = len(history) - 1
 		}
-		history = append(history[:pos+1], url)
-		pos = len(history) - 1
 		if cdp != nil {
 			if err := cdp.navigate(url); err != nil {
 				fmt.Fprintln(os.Stderr, "browser:", err)
@@ -582,7 +590,9 @@ func runBrowser() error {
 					continue
 				}
 				if foreign == 0 || win.GetWindowLongPtr(foreign, win.GWL_STYLE) == 0 {
-					if browserPID == 0 {
+					// The process of --attach is the user's: its next window
+					// is not the one that was asked for.
+					if browserPID == 0 || browserFlags.attach != 0 {
 						continue
 					}
 					if w, err := waitForWindow(browserPID, 2*time.Second); err == nil {
@@ -750,10 +760,11 @@ func focusRenderer(browser win.HWND) bool {
 	if browser == 0 || !foreignWindowInFront(browser) {
 		return false
 	}
-	var found win.HWND
+	browserEnumMu.Lock()
 	rendererFocusFound = 0
 	win.EnumChildWindows(browser, findRendererCallback, 0)
-	found = rendererFocusFound
+	found := rendererFocusFound
+	browserEnumMu.Unlock()
 	if found == 0 {
 		return false
 	}
@@ -791,21 +802,38 @@ func stopBrowser() {
 	browserProcess = nil
 }
 
-// waitForWindow looks for a top-level window of the process through UIA, which
-// is already set up for this command.
+var (
+	browserEnumMu   sync.Mutex
+	mainWindowPID   uint32
+	mainWindowFound win.HWND
+)
+
+// A main window has no owner and is no tool window: menus, tooltips and
+// bubbles of a browser are top-level windows too. Same callback pattern as
+// findRendererCallback.
+var mainWindowCallback = syscall.NewCallback(func(h win.HWND, _ uintptr) uintptr {
+	if windowPID(uintptr(h)) != mainWindowPID || !win.IsWindowVisible(h) || win.GetWindow(h, win.GW_OWNER) != 0 ||
+		win.GetWindowLongPtr(h, win.GWL_EXSTYLE)&win.WS_EX_TOOLWINDOW != 0 {
+		return 1
+	}
+	mainWindowFound = h
+	return 0 // stop the enumeration
+})
+
+// waitForWindow looks for the main window of the process. It asks user32 and
+// not UIA: it runs outside the thread that the UIA objects belong to.
 func waitForWindow(pid int32, limit time.Duration) (win.HWND, error) {
 	deadline := time.Now().Add(limit)
 	for time.Now().Before(deadline) {
-		time.Sleep(300 * time.Millisecond)
-		elem := firstWindowOfProcess(uiaRoot, uiaWalker, pid)
-		if elem == nil {
-			continue
+		browserEnumMu.Lock()
+		mainWindowPID, mainWindowFound = uint32(pid), 0
+		procEnumWindows.Call(mainWindowCallback, 0)
+		h := mainWindowFound
+		browserEnumMu.Unlock()
+		if h != 0 {
+			return h, nil
 		}
-		h, err := elem.Get_CurrentNativeWindowHandle()
-		elem.Release()
-		if err == nil && h != 0 {
-			return win.HWND(h), nil
-		}
+		time.Sleep(100 * time.Millisecond)
 	}
 	return 0, fmt.Errorf("browser: no window of the started browser appeared")
 }

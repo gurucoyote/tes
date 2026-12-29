@@ -139,3 +139,10 @@ func TestPipeCloseEndsTheReader(t *testing.T) {
 		t.Error("the reader still waits")
 	}
 }
+
+// The test program has no window of its own, whatever else is on the desktop.
+func TestWaitForWindowOfAnotherProcess(t *testing.T) {
+	if h, err := waitForWindow(int32(os.Getpid()), 300*time.Millisecond); err == nil {
+		t.Errorf("took window %x of another process", h)
+	}
+}
