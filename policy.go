@@ -17,6 +17,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"strings"
 
 	wa "github.com/hnakamur/w32uiautomation"
@@ -233,13 +234,21 @@ func guardForeground() func() {
 		if before == 0 {
 			return
 		}
-		if foregroundWindow() == before {
+		now := foregroundWindow()
+		if now == before || now == 0 {
+			return
+		}
+		// Excel and Word are what this guards. Any other window was called by
+		// the person while the reading ran.
+		switch strings.ToLower(processName(int32(windowPID(now)))) {
+		case "excel.exe", "winword.exe":
+		default:
 			return
 		}
 		if restoreFocus(before) {
-			fmt.Println("foreground restored.")
+			fmt.Fprintln(os.Stderr, "foreground restored.") // stdout may be JSON
 			return
 		}
-		fmt.Println("warning: foreground changed and could not be restored.")
+		fmt.Fprintln(os.Stderr, "warning: foreground changed and could not be restored.")
 	}
 }
