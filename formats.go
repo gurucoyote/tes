@@ -42,10 +42,6 @@ type baseline struct {
 	Paragraphs []paraInfo `json:"paragraphs"`
 }
 
-// formatOrder keeps the report in a fixed, readable order instead of map order.
-var formatOrder = []string{"style", "font", "size", "weight", "italic",
-	"underline", "strikethrough", "lineSpacing"}
-
 // saveBaseline writes the paragraphs to a file. Only on an explicit call: a
 // baseline that renews itself cannot serve as a reference.
 func saveBaseline(path string, header string, paras []paraInfo) error {
@@ -111,13 +107,7 @@ func compareBaseline(path string, paras []paraInfo) error {
 			fmt.Printf("paragraph %d is new: %q\n", n, a.Text)
 			continue
 		}
-		var parts []string
-		for _, key := range formatOrder {
-			if b.Format[key] != a.Format[key] {
-				parts = append(parts, fmt.Sprintf("%s %q auf %q", key, b.Format[key], a.Format[key]))
-			}
-		}
-		if len(parts) > 0 {
+		if parts := formatChanges(b.Format, a.Format); len(parts) > 0 {
 			changedFormat++
 			fmt.Printf("paragraph %d (%q): %s.\n", n, a.Text, strings.Join(parts, ", "))
 		}
@@ -154,6 +144,9 @@ func rangeMove(r *ole.IUnknown, unit int32, count int32) int32 {
 	return moved
 }
 
+// The array from GetBoundingRectangles belongs to the caller.
+var procSafeArrayDestroy = syscall.NewLazyDLL("oleaut32.dll").NewProc("SafeArrayDestroy")
+
 // safeArray is the 1-dimensional SAFEARRAY as the automation API hands it out.
 type safeArray struct {
 	Dims       uint16
@@ -174,7 +167,11 @@ func rangeRects(r *ole.IUnknown) []float64 {
 	fn := *(*uintptr)(unsafe.Pointer(vtbl + uintptr(3+7)*unsafe.Sizeof(uintptr(0))))
 	var sa *safeArray
 	hr, _, _ := syscall.SyscallN(fn, uintptr(unsafe.Pointer(r)), uintptr(unsafe.Pointer(&sa)))
-	if hr != 0 || sa == nil || sa.Count == 0 || sa.Data == 0 {
+	if hr != 0 || sa == nil {
+		return nil
+	}
+	defer procSafeArrayDestroy.Call(uintptr(unsafe.Pointer(sa)))
+	if sa.Count == 0 || sa.Data == 0 {
 		return nil
 	}
 	out := make([]float64, sa.Count)
@@ -228,10 +225,7 @@ func paragraphText(s string) string {
 	s = strings.ReplaceAll(s, "\r", "")
 	s = strings.ReplaceAll(s, "\n", " ")
 	s = strings.TrimSpace(s)
-	if len(s) > 60 {
-		s = s[:60] + "..."
-	}
-	return s
+	return shorten(s, 60)
 }
 
 // paragraphAttributes is what a paragraph carries beyond the font: the name of
@@ -316,6 +310,9 @@ func modeFormats(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		if moved < 1 {
 			break
 		}
+		if i == maxParagraphs {
+			fmt.Fprintf(os.Stderr, "incomplete: stopped after %d paragraphs, the document has more\n", maxParagraphs)
+		}
 	}
 
 	if savePath != "" {
@@ -358,13 +355,9 @@ func modeDumpAttributes(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	}
 	defer kind.Release()
 
-	rng := textRange(kind)
-	if rng == nil {
-		if k := findTextKind(kind, walker, 10); k != nil {
-			defer k.Release()
-			rng = textRange(k)
-		}
-	}
+	// The whole document, not the selection: paragraph numbers count from the
+	// start, the way formats prints them.
+	rng := textRangeSelection(kind, false)
 	if rng == nil {
 		return fmt.Errorf("no TextPattern or no text range in %s", header)
 	}
@@ -372,11 +365,9 @@ func modeDumpAttributes(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	// Jump to the asked paragraph: the dump is used to find out which
 	// attribute carries which value, and an empty paragraph inherits its
 	// neighbour's formatting.
-	rangeMove(rng, textUnitDocument, 0)
-	rangeMove(rng, textUnitParagraph, 0)
 	for i := 1; i < paragraph; i++ {
 		if rangeMove(rng, textUnitParagraph, 1) < 1 {
-			break
+			return fmt.Errorf("no paragraph %d, the text ends after %d", paragraph, i)
 		}
 	}
 	expandToEnclosingUnit(rng, textUnitParagraph)

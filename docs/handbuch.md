@@ -372,10 +372,12 @@ Aufruf: eine Grundlinie, die sich selbst erneuert, taugt nicht als Bezug.
 --against liest die Datei und nennt je Absatz, was anders ist: Formatwerte,
 Lage und Text getrennt, weil ein anderer Text kein Formatbefund ist.
 
+--json, --save und --against schließen sich aus.
+
 Ausgabe in Sätzen, ein Absatz je Zeile, am Ende eine Summe:
 
-    Absatz 3 ("Ein Unterabschnitt"): style "Überschrift 2" auf "Standard".
-    Absatz 4: size "12.0 pt" auf "14.0 pt".
+    Absatz 3 ("Ein Unterabschnitt"): style "Überschrift 2" to "Standard".
+    Absatz 4: size "12.0 pt" to "14.0 pt".
     vergleich gegen alt-format.json (gespeichert 2026-11-11 01:45:38):
     3 Absätze mit anderen Formatwerten, 2 mit anderem Text, 3 mit anderer Lage,
     0 fehlend, 0 neu.

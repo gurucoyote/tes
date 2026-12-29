@@ -18,7 +18,6 @@ var (
 func addFormatTarget(cmd *cobra.Command) {
 	f := cmd.Flags()
 	f.IntVar(&fmtPick, "pick", 0, "window number from the window list")
-	f.BoolVar(&fmtJSON, "json", false, "print the result as JSON")
 }
 
 func newAttrsCmd() *cobra.Command {
@@ -40,6 +39,7 @@ height - not right and bottom).`,
 		},
 	}
 	addFormatTarget(cmd)
+	cmd.Flags().BoolVar(&fmtJSON, "json", false, "print the result as JSON")
 	return cmd
 }
 
@@ -62,8 +62,10 @@ names the paragraphs that differ.`,
 	}
 	addFormatTarget(cmd)
 	f := cmd.Flags()
+	f.BoolVar(&fmtJSON, "json", false, "print the result as JSON")
 	f.StringVar(&fmtSave, "save", "", "write the values to this file as a baseline")
 	f.StringVar(&fmtAgainst, "against", "", "compare against this baseline file")
+	cmd.MarkFlagsMutuallyExclusive("json", "save", "against")
 	return cmd
 }
 

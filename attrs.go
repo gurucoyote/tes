@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"syscall"
 	"unsafe"
 
@@ -102,6 +103,7 @@ func textRangeSelection(e *wa.IUIAutomationElement, selection bool) *ole.IUnknow
 	if selection {
 		hr, _, _ = syscall.SyscallN(method(2), uintptr(unsafe.Pointer(q)), uintptr(unsafe.Pointer(&list)))
 		if hr == 0 && list != nil {
+			defer list.Release()
 			lvtbl := *(*uintptr)(unsafe.Pointer(list))
 			countMethod := *(*uintptr)(unsafe.Pointer(lvtbl + 3*unsafe.Sizeof(uintptr(0))))
 			var count int32
@@ -159,6 +161,18 @@ func rangeText(e *ole.IUnknown) string {
 	return s
 }
 
+// notSupportedValue is the object UIA returns for an attribute the provider
+// does not know, nil when it cannot be asked for.
+var notSupportedValue = sync.OnceValue(func() *ole.IUnknown {
+	if uiaAuto == nil {
+		return nil
+	}
+	var u *ole.IUnknown
+	syscall.SyscallN(uiaAuto.VTable().Get_ReservedNotSupportedValue,
+		uintptr(unsafe.Pointer(uiaAuto)), uintptr(unsafe.Pointer(&u)))
+	return u
+})
+
 // describeAttribute turns a VARIANT into a readable statement.
 func describeAttribute(id int32, v ole.VARIANT) string {
 	raw := func() string {
@@ -166,6 +180,11 @@ func describeAttribute(id int32, v ole.VARIANT) string {
 		case ole.VT_EMPTY, ole.VT_NULL:
 			return "not set"
 		case ole.VT_UNKNOWN:
+			// Both reserved values arrive as VT_UNKNOWN; UIA hands out the
+			// same pointer every time, so the identity tells them apart.
+			if v.ToIUnknown() == notSupportedValue() {
+				return notSupported
+			}
 			return "mixed"
 		}
 		return fmt.Sprint(v.Value())
@@ -185,13 +204,19 @@ func describeAttribute(id int32, v ole.VARIANT) string {
 			return fmt.Sprintf("thin (%d)", n)
 		}
 	case 40030: // Underline
-		n, _ := v.Value().(int32)
+		n, ok := v.Value().(int32)
+		if !ok {
+			return raw()
+		}
 		if n == 0 {
 			return "none"
 		}
 		return fmt.Sprintf("yes (kind %d)", n)
 	case 40026: // strikethrough
-		n, _ := v.Value().(int32)
+		n, ok := v.Value().(int32)
+		if !ok {
+			return raw()
+		}
 		if n == 0 {
 			return "no"
 		}
@@ -254,7 +279,8 @@ func modeAttrs(root *wa.IUIAutomationElement,
 	if rng == nil {
 		return fmt.Errorf("no TextPattern or no text range in %s", header)
 	}
-	defer rng.Release()
+	// rng is replaced below; the closure releases what it holds at the end.
+	defer func() { rng.Release() }()
 
 	txt := rangeText(rng)
 	if strings.TrimSpace(txt) == "" {
@@ -286,9 +312,7 @@ func modeAttrs(root *wa.IUIAutomationElement,
 	}
 	firstLine, _, _ := strings.Cut(strings.TrimRight(txt, "\r\n"), "\n")
 	firstLine = strings.TrimRight(firstLine, "\r")
-	if len(firstLine) > 100 {
-		firstLine = firstLine[:100] + "..."
-	}
+	firstLine = shorten(firstLine, 100)
 	if jsonOut {
 		attrs := map[string]string{}
 		for _, a := range fontAttributes {

@@ -201,10 +201,7 @@ func yesNo(value string) string {
 func truncate(text string, length int) string {
 	text = strings.ReplaceAll(text, "\v", " / ")
 	text = strings.ReplaceAll(text, "\r", " ")
-	if len(text) <= length {
-		return text
-	}
-	return text[:length] + "..."
+	return shorten(text, length)
 }
 
 // underline translates the numeric value of Font.Underline. 0 is none,

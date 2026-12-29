@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"image"
 	"image/color"
 	"image/png"
@@ -164,5 +165,30 @@ func TestPlausibleImage(t *testing.T) {
 		if got, n := plausibleImage(c.img, 4); got != c.want {
 			t.Errorf("%s: plausible %v with %d colours, want %v", c.name, got, n, c.want)
 		}
+	}
+}
+
+func TestShortenKeepsWholeCharacters(t *testing.T) {
+	text := strings.Repeat("a", 59) + "\u00e4\u00f6"
+	got := shorten(text, 60)
+	raw, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back string
+	if err := json.Unmarshal(raw, &back); err != nil || back != got {
+		t.Errorf("%q comes back from a baseline as %q", got, back)
+	}
+	if short := "k\u00fcrzer"; shorten(short, 60) != short {
+		t.Error("a short text was changed")
+	}
+}
+
+func TestFormatChanges(t *testing.T) {
+	before := map[string]string{"size": "12.0 pt", "alignment": "left", "indentLeading": "0.0 pt", "subscript": "mixed"}
+	after := map[string]string{"size": "12.0 pt", "alignment": "centered", "indentLeading": "36.0 pt", "style": "Titel", "subscript": notSupported}
+	got := strings.Join(formatChanges(before, after), "; ")
+	if want := `alignment "left" to "centered"; indentLeading "0.0 pt" to "36.0 pt"`; got != want {
+		t.Errorf("got %s, want %s", got, want)
 	}
 }

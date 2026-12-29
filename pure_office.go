@@ -4,6 +4,7 @@ package main
 // API, so that `go test` covers them on any host (see pure.go).
 
 import (
+	"fmt"
 	"image"
 	"os"
 	"path/filepath"
@@ -109,4 +110,39 @@ func plausibleImage(img image.Image, step int) (bool, int) {
 		}
 	}
 	return len(seen) > 2 && black*10 < total*9, len(seen)
+}
+
+// shorten cuts a text after n characters. Cutting bytes split umlauts; the
+// broken half came back from a JSON file as a replacement character, and an
+// unchanged paragraph was reported as different text.
+func shorten(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n]) + "..."
+	}
+	return s
+}
+
+// notSupported is the answer for an attribute the program does not know.
+const notSupported = "not supported"
+
+// formatOrder keeps the report in a fixed, readable order instead of map
+// order. It names every feature a baseline holds.
+var formatOrder = []string{"style", "font", "size", "weight", "italic",
+	"underline", "strikethrough", "subscript", "superscript", "alignment",
+	"indentFirstLine", "indentLeading", "indentTrailing", "lineSpacing"}
+
+// formatChanges names the features that differ between two readings of one
+// paragraph. A feature that only one of them holds is no change: a baseline
+// from an older tes does not carry all of them, and wrote "mixed" where the
+// program does not support the feature.
+func formatChanges(before, after map[string]string) []string {
+	var parts []string
+	for _, key := range formatOrder {
+		b, hadBefore := before[key]
+		a, hasNow := after[key]
+		if hadBefore && hasNow && a != b && a != notSupported && b != notSupported {
+			parts = append(parts, fmt.Sprintf("%s %q to %q", key, b, a))
+		}
+	}
+	return parts
 }
