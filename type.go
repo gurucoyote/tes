@@ -117,6 +117,12 @@ func editableFieldBeside(label *wa.IUIAutomationElement, walker *wa.IUIAutomatio
 			break
 		}
 		nd, _ := cachedNode(parent)
+		if nd.class == "#32769" {
+			// The desktop: a field of another window behind this one can sit
+			// at the same height.
+			parent.Release()
+			break
+		}
 		top.Release()
 		top = parent
 		if nd.kind == "Window" {
@@ -135,9 +141,9 @@ func editableFieldBeside(label *wa.IUIAutomationElement, walker *wa.IUIAutomatio
 		for c, cerr := walker.GetFirstChildElement(e); cerr == nil && c != nil; {
 			nd, _ := cachedNode(c)
 			cr, rerr := c.Get_CurrentBoundingRectangle()
-			overlaps := rerr == nil &&
-				cr.Top < lr.Bottom && cr.Bottom > lr.Top &&
-				cr.Left > lr.Left && cr.Left-lr.Right < 200
+			overlaps := rerr == nil && besideLabel(
+				screenRect{int32(lr.Left), int32(lr.Top), int32(lr.Right), int32(lr.Bottom)},
+				screenRect{int32(cr.Left), int32(cr.Top), int32(cr.Right), int32(cr.Bottom)})
 			if nd.kind == "Edit" && overlaps && hasValuePattern(c) {
 				if found != nil {
 					ambiguous = true

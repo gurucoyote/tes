@@ -65,3 +65,24 @@ func TestIsEditClass(t *testing.T) {
 		}
 	}
 }
+
+func TestBesideLabel(t *testing.T) {
+	label := screenRect{100, 100, 150, 120}
+	cases := []struct {
+		name         string
+		label, field screenRect
+		want         bool
+	}{
+		{"right of it", label, screenRect{160, 98, 300, 122}, true},
+		{"touching the label", label, screenRect{140, 98, 300, 122}, true},
+		{"line below", label, screenRect{160, 130, 300, 150}, false},
+		{"left of it", label, screenRect{10, 98, 90, 122}, false},
+		{"too far", label, screenRect{400, 98, 500, 122}, false},
+		{"monitor above", screenRect{-300, -10, -250, 10}, screenRect{-240, -12, -100, 12}, true},
+	}
+	for _, c := range cases {
+		if got := besideLabel(c.label, c.field); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}

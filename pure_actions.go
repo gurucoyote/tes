@@ -78,3 +78,14 @@ func isSecretName(name string) bool {
 func isEditClass(class string) bool {
 	return strings.Contains(strings.ToLower(class), "edit")
 }
+
+// screenRect holds signed screen pixels. The UIA binding hands out unsigned
+// ones, and a monitor left of or above the main one has negative coordinates.
+type screenRect struct{ left, top, right, bottom int32 }
+
+// besideLabel reports whether a field stands to the right of a label, on the
+// same line and close by.
+func besideLabel(label, field screenRect) bool {
+	return field.top < label.bottom && field.bottom > label.top &&
+		field.left > label.left && field.left-label.right < 200
+}
