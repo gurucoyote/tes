@@ -17,9 +17,8 @@ func newWindowsCmd() *cobra.Command {
 		Short: "List the open windows (root of the tree)",
 		Long: `List every top level window with kind, process and PID. ">" marks the
 foreground window, "*" a dialog. The numbers are what --pick uses.`,
-		Example: `  tes windows
-  tes windows --filter excel`,
-		Args: cobra.NoArgs,
+		Example: `  tes windows`,
+		Args:    cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			listWindows(uiaRoot, uiaWalker)
 			return nil
@@ -100,6 +99,6 @@ func resolveWindow(title string, index int) (*wa.IUIAutomationElement, error) {
 	for _, h := range hits {
 		h.Release()
 	}
-	return nil, &exitError{fmt.Errorf("refused: %q matches %d windows, that is not one target\n  %s\nuse --pick with the number in brackets, or name a longer part of the title",
+	return nil, &exitError{fmt.Errorf("refused: %q matches %d windows, that is not one target\n  %s\nuse --pick N, or name a longer part of the title",
 		title, len(hits), strings.Join(lines, "\n  ")), 3}
 }

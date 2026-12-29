@@ -52,8 +52,9 @@ Meldung geprüft: Titel, Text und Knöpfe kommen vollständig aus dem Baum.
 
 Jeder Befehl kennt seine eigene Hilfe: ./tes32.exe press --help zeigt
 Argumente, Schalter und Beispiele. ./tes32.exe --help listet alle Befehle.
-Gemeinsame Schalter (--filter, --coords, --reading-order, --sink, --act-log)
-gelten vor jedem Befehl.
+Gemeinsame Schalter (--sink, --act-log) gelten vor jedem Befehl. --filter gehört
+zu events, --coords und --reading-order gehören zum Baum von read; an einem
+anderen Befehl enden sie mit Rückgabewert 2.
 
 Ein Befehl, drei Ansichten (15.11.2026): tes read liest den Baum (--tree, die
 Vorgabe), den Text (--text) oder die Dialoge (--dialogs). Die früheren Befehle
@@ -615,7 +616,7 @@ Der ganze Ablauf sieht dann so aus:
 
 ## Geometrie im Baumdruck: --coords
 
-    ./tes32.exe read --text --pick 2 --reading-order --coords
+    ./tes32.exe read --pick 2 --reading-order --coords
 
 Hängt an jede Zeile Lage und Größe des Elements: [links,oben breitexhoehe].
 Damit lässt sich die Lesereihenfolge gegen die wirkliche Lage prüfen; ohne
@@ -788,7 +789,7 @@ Anbieter seine Elemente ausgibt. Die Regel:
 Der Baumausdruck folgt standardmäßig weiter der Anbieterreihenfolge; mit
 --reading-order sortiert er die Geschwister nach derselben Regel:
 
-    ./tes32.exe read --text --pick 10 --reading-order
+    ./tes32.exe read --pick 10 --reading-order
 
 Gemessen am 10.11.2026 mit scripts/windows-probes/columnprobe.ps1 (zwei
 versetzte Spalten, rechte zuerst angelegt): Der Anbieter lieferte rechts vor

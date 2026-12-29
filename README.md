@@ -203,8 +203,8 @@ Checking:
 - `formats --save` / `--against` - baseline comparison for paragraph formats.
 - `latency` - answer time of the tree over a longer run.
 
-Global flags before any command: `--filter`, `--coords`, `--reading-order`,
-`--sink FILE`, `--act-log FILE`.
+Global flags before any command: `--sink FILE`, `--act-log FILE`. `--filter`
+belongs to `events`, `--coords` and `--reading-order` to the tree of `read`.
 
 ## Safety
 

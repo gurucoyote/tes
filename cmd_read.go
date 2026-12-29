@@ -137,6 +137,13 @@ func readMode(hasWindowArg bool) (string, error) {
 			return "", fmt.Errorf("%s belongs to --dialogs", f.name)
 		}
 	}
+	// The dialogs come in reading order anyway.
+	if coordsMode && mode != "tree" {
+		return "", errors.New("--coords belongs to --tree")
+	}
+	if readingOrder && mode == "text" {
+		return "", errors.New("--reading-order belongs to --tree")
+	}
 	if mode == "dialogs" {
 		if hasWindowArg {
 			return "", errors.New("--dialogs reads every window, name no window")

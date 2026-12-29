@@ -9,6 +9,7 @@ package main
 // help from cobra instead of a hand written usage text.
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"runtime"
@@ -40,6 +41,20 @@ func main() {
 
 // commandStarted is set once cobra has accepted the command line.
 var commandStarted bool
+
+// checkGlobalFlags refuses a shared flag on a command that would ignore it: an
+// unfiltered list that was asked for with --filter is a wrong answer.
+func checkGlobalFlags(command string) error {
+	switch {
+	case filterText != "" && command != "events":
+		return errors.New("--filter belongs to events")
+	case coordsMode && command != "read":
+		return errors.New("--coords belongs to read")
+	case readingOrder && command != "read":
+		return errors.New("--reading-order belongs to read")
+	}
+	return nil
+}
 
 const rootLong = `tes reads the accessibility (UIA) tree of Windows windows and prints it as
 text. It reads dialogs, toasts, Excel and Word without a keyboard, a click or
@@ -81,18 +96,22 @@ func newRootCmd() *cobra.Command {
 			return nil
 		},
 		PersistentPreRunE: func(c *cobra.Command, args []string) error {
+			if err := checkGlobalFlags(c.Name()); err != nil {
+				return err
+			}
 			commandStarted = true
 			if c.Annotations["noUIA"] == "true" {
 				// No UIA tree, but COM may still be needed: the Excel and Word
 				// readers reach their application over COM (tes-edx).
 				if c.Annotations["needsCOM"] == "true" {
-					return prepareCOM()
+					if err := prepareCOM(); err != nil {
+						return err
+					}
 				}
-				return nil
-			}
-			if err := prepareUIA(); err != nil {
+			} else if err := prepareUIA(); err != nil {
 				return err
 			}
+			eventFilter = filterText
 			if actLogPath != "" {
 				if err := openActLog(actLogPath); err != nil {
 					return err
@@ -101,7 +120,6 @@ func newRootCmd() *cobra.Command {
 			if sinkPath != "" {
 				if c.Name() == "events" {
 					eventSink = sinkPath
-					eventFilter = filterText
 				} else {
 					openSink(sinkPath)
 				}
@@ -117,8 +135,8 @@ func newRootCmd() *cobra.Command {
 
 	pf := cmd.PersistentFlags()
 	pf.StringVar(&filterText, "filter", "", "events only: print only lines that contain TEXT")
-	pf.BoolVar(&coordsMode, "coords", false, "append [left,top WxH] to every line")
-	pf.BoolVar(&readingOrder, "reading-order", false, "sort siblings in reading order")
+	pf.BoolVar(&coordsMode, "coords", false, "read --tree only: append [left,top WxH] to every line")
+	pf.BoolVar(&readingOrder, "reading-order", false, "read --tree only: sort siblings in reading order")
 	pf.StringVar(&actLogPath, "act-log", "", "write one JSON line per action to FILE")
 	pf.StringVar(&sinkPath, "sink", "", "append the output to FILE")
 
