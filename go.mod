@@ -1,6 +1,6 @@
 module github.com/gurucoyote/tes
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/dop251/goja v0.0.0-20260806115107-493f22071ef6

@@ -91,7 +91,7 @@ cut are in `docs/release.md`.
 - For reading Excel or Word: the application open with the document.
 - For the browser commands: Chrome, Edge or Chromium for the default engine;
   the Playwright builds for the `firefox` and `webkit` engines.
-- To build: Go 1.27.4 or newer (the version named in `go.mod`), on any host. Cross-compiling from Linux works.
+- To build: Go 1.27.5 or newer (the version named in `go.mod`), on any host. Cross-compiling from Linux works.
 
 ## Build and run
 
