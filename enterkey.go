@@ -48,7 +48,17 @@ func installEnterKey(mw *walk.MainWindow) error {
 	action.Triggered().Attach(func() {
 		focus, _, _ := procGetFocus.Call()
 		enterLog(fmt.Sprintf("triggered: focus=0x%x class=%q", focus, className(focus)))
-		if focus == 0 || className(focus) != "Button" {
+		if focus == 0 {
+			return
+		}
+		if className(focus) != "Button" {
+			// The shortcut took the key away from every other control as well.
+			// Sent, not posted: a posted key would come round the loop again.
+			procSendMessageEnter.Call(focus, wmKeyDownEnter, vkReturn, 1)
+			style, _, _ := procGetWindowLongW.Call(focus, ^uintptr(15)) // GWL_STYLE
+			if isEditClass(className(focus)) && style&esMultiline != 0 {
+				procSendMessageEnter.Call(focus, wmCharEnter, vkReturn, 1)
+			}
 			return
 		}
 		procPostMessageW.Call(focus, bmClick, 0, 0)
@@ -64,14 +74,26 @@ var (
 	user32Enter      = syscall.NewLazyDLL("user32.dll")
 	procGetFocus     = user32Enter.NewProc("GetFocus")
 	procPostMessageW = user32Enter.NewProc("PostMessageW")
+
+	procSendMessageEnter = user32Enter.NewProc("SendMessageW")
 )
 
-const bmClick = 0x00F5
+const (
+	bmClick        = 0x00F5
+	wmKeyDownEnter = 0x0100
+	wmCharEnter    = 0x0102
+	vkReturn       = 0x0D
+	esMultiline    = 0x0004
+)
 
 // enterLog writes what the Enter path does into a file in the temp directory.
 // The GUI is a Windows program started from WSL: its stderr never reaches the
-// shell, so a file is the only place to see this (tes-84u).
+// shell, so a file is the only place to see this (tes-84u). Only on request:
+// the file grew with every Enter in every window.
 func enterLog(line string) {
+	if os.Getenv("TES_DEBUG_ENTER") == "" {
+		return
+	}
 	path := filepath.Join(os.TempDir(), "tes-enter.log")
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
 	if err != nil {

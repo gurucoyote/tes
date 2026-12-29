@@ -213,6 +213,9 @@ Drei Dinge, die man wissen muss:
 - Leertaste drückt den Knopf, der den Fokus hat, und NVDA-Auslösen ebenfalls.
   Enter tut es seit 12.11.2026 auch (tes-84u): eine eigene Tastenaktion läuft
   vor der Windows-Dialogroutine und schickt BM_CLICK an den fokussierten Knopf.
+  Jedes andere Steuerelement bekommt die Taste weitergereicht, ein mehrzeiliges
+  Textfeld also seine neue Zeile. Mit TES_DEBUG_ENTER=1 schreibt der Weg nach
+  %TEMP%\tes-enter.log.
   Gemessen mit Fokus auf "Erster": Log "triggered: focus=0x9308d4
   class=\"Button\"" und der Knopf handelte. Ausserhalb des Fensters bleibt Enter
   das, was Windows daraus macht; der Weg gilt nur für tes eigene Fenster.
