@@ -665,7 +665,13 @@ gibt es im Auftrag nicht.
 Aktionen im Fenster: toggle, select, expand, collapse, press, default, close.
 Im Browser über CDP: navigate, click, type, text. Inhalt über COM: word-append,
 excel-set. Antwort: verdict, finding, path, raised, ms, bei Fehlern error.
-verdict ist confirmed, not confirmed, unverifiable, refused, notfound oder error.
+verdict ist confirmed, unverifiable, refused, notfound, ambiguous oder error.
+
+Im Browser gelten dieselben Regeln wie im Fenster: click trifft nur den ganzen
+sichtbaren Text, zwei Treffer sind ambiguous, folgenreiche Namen brauchen
+"yes":true, und type schreibt nicht in Passwortfelder. confirmed heisst bei
+click, dass sich Adresse oder Text der Seite danach geändert haben; sonst
+lautet die Antwort unverifiable.
 
 Gefunden wird wie im Bericht, also auch in eingebetteten Dialogen: passen
 Fenster- und Dialogtitel nicht zusammen, sucht tes im eingebetteten Dialog und

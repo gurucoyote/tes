@@ -13,7 +13,6 @@ package main
 // carries the text to type.
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -33,16 +32,6 @@ func isBrowserOrder(action string) bool {
 		return true
 	}
 	return false
-}
-
-// jsString quotes a value for a page script, with the escaping done by the JSON
-// encoder instead of by hand.
-func jsString(s string) string {
-	b, err := json.Marshal(s)
-	if err != nil {
-		return `""`
-	}
-	return string(b)
 }
 
 // browserOrder runs one order against the tes browser and reports the verdict
@@ -77,48 +66,70 @@ func browserOrder(r actRequest, started time.Time) (out actReply) {
 		return out
 
 	case "click":
-		script := `(() => {const t=` + jsString(r.Element) + `;const low=t.toLowerCase();` +
-			`const els=[...document.querySelectorAll('a,button,[role=button],input[type=submit]')];` +
-			`const e=els.find(x=>((x.innerText||x.value||'').trim().toLowerCase()===low))||` +
-			`els.find(x=>((x.innerText||x.value||'').toLowerCase().includes(low)));` +
-			`if(!e) return 'notfound';e.click();` +
-			`return 'clicked: '+(e.innerText||e.value||'').trim().slice(0,60);})()`
-		answer, err := c.evalValue(script)
+		if strings.TrimSpace(r.Element) == "" {
+			out.Verdict, out.Finding = "refused", "click needs the text of a link or button"
+			return out
+		}
+		if isDangerousName(r.Element) && !r.Yes {
+			out.Verdict, out.Finding = "refused", fmt.Sprintf("%q is a consequential action (stage locked), it needs yes", r.Element)
+			return out
+		}
+		before, _ := c.evalValue(pageStateScript)
+		answer, err := c.evalValue(clickScript(r.Element))
 		if err != nil {
 			out.Verdict, out.Error = "error", err.Error()
 			return out
 		}
-		switch {
-		case answer == "notfound":
+		word, detail, _ := strings.Cut(answer, ": ")
+		switch word {
+		case "notfound":
 			out.Verdict, out.Finding = "notfound", "no link or button with this text on the page"
-		case strings.HasPrefix(answer, "clicked"):
-			out.Verdict, out.Finding = "confirmed", answer
+			if detail != "" {
+				out.Finding += " (similar: " + detail + ")"
+			}
+			return out
+		case "ambiguous":
+			out.Verdict, out.Finding = "ambiguous", fmt.Sprintf("%q: %s hits, nothing done", r.Element, detail)
+			return out
+		case "disabled":
+			out.Verdict, out.Finding = "refused", "the button is disabled: "+detail
+			return out
+		case "clicked":
 		default:
 			out.Verdict, out.Finding = "unverifiable", "page answered: "+answer
+			return out
 		}
+		// The click was sent; whether it did anything shows on the page. While
+		// it loads the next one it may not answer, so an error is no answer.
+		b := newBudgetFor(confirmationWait)
+		for !b.over() {
+			time.Sleep(confirmationStep)
+			if now, err := c.evalValue(pageStateScript); err == nil && before != "" && now != "" && now != before {
+				out.Verdict, out.Finding = "confirmed", answer+", the page changed"
+				return out
+			}
+		}
+		out.Verdict, out.Finding = "unverifiable", answer+", no change on the page"
 		return out
 
 	case "type":
-		script := `(() => {const e=document.querySelector(` + jsString(r.Element) + `);` +
-			`if(!e) return 'notfound';e.focus();e.value=` + jsString(r.Value) + `;` +
-			`e.dispatchEvent(new Event('input',{bubbles:true}));` +
-			`e.dispatchEvent(new Event('change',{bubbles:true}));return 'typed: '+e.value;})()`
-		answer, err := c.evalValue(script)
+		answer, err := c.evalValue(typeScript(r.Element, r.Value))
 		if err != nil {
 			out.Verdict, out.Error = "error", err.Error()
 			return out
 		}
-		switch {
-		case answer == "notfound":
+		// The text itself stays out of the answer, as with a window field.
+		switch answer {
+		case "notfound":
 			out.Verdict, out.Finding = "notfound", "no field for selector "+r.Element
-		case strings.HasPrefix(answer, "typed: "):
-			if got := strings.TrimPrefix(answer, "typed: "); got == r.Value {
-				out.Verdict, out.Finding = "confirmed", "field holds "+got
-			} else {
-				out.Verdict, out.Finding = "unverifiable", "field holds "+got
-			}
+		case "password":
+			out.Verdict, out.Finding = "refused", "a password field, tes does not type into it"
+		case "locked":
+			out.Verdict, out.Finding = "refused", "the element takes no text (no field, read only or disabled)"
+		case "typed":
+			out.Verdict, out.Finding = "confirmed", fmt.Sprintf("field holds the %d characters", len([]rune(r.Value)))
 		default:
-			out.Verdict, out.Finding = "unverifiable", "page answered: "+answer
+			out.Verdict, out.Finding = "unverifiable", "the field holds something else than was typed"
 		}
 		return out
 
@@ -138,7 +149,7 @@ func browserOrder(r actRequest, started time.Time) (out actReply) {
 			out.Verdict, out.Finding = "notfound", "no element for selector "+selector
 			return out
 		}
-		out.Verdict, out.Finding = "confirmed", fmt.Sprintf("page text (%d characters): %s", len(answer), collapseSpace(answer, 400))
+		out.Verdict, out.Finding = "confirmed", fmt.Sprintf("page text (%d characters): %s", len([]rune(answer)), collapseSpace(answer, 400))
 		return out
 	}
 
@@ -149,8 +160,5 @@ func browserOrder(r actRequest, started time.Time) (out actReply) {
 // collapseSpace makes page text readable in one log line.
 func collapseSpace(s string, limit int) string {
 	out := strings.Join(strings.Fields(s), " ")
-	if len(out) > limit {
-		out = out[:limit] + "..."
-	}
-	return out
+	return cutText(out, limit)
 }
