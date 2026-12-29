@@ -79,7 +79,9 @@ func elementPath(el *wa.IUIAutomationElement) string {
 	parts := make([]string, 0, maxDepth)
 	cur := el
 	cur.AddRef()
-	defer cur.Release()
+	// Whatever cur is at the end: a plain "defer cur.Release()" is bound to el
+	// here and gave it back twice.
+	defer func() { cur.Release() }()
 	for range maxDepth {
 		n, err := cachedNode(cur)
 		if err != nil {
@@ -91,10 +93,10 @@ func elementPath(el *wa.IUIAutomationElement) string {
 		}
 		parts = append([]string{label}, parts...)
 		parent, err := uiaWalker.GetParentElement(cur)
-		cur.Release()
 		if err != nil || parent == nil {
 			break
 		}
+		cur.Release()
 		cur = parent
 	}
 	var out strings.Builder
