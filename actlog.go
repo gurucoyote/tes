@@ -19,6 +19,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -95,4 +96,51 @@ func actLogLine(action, target, window string, pid int32, path, stage string,
 		fmt.Fprintf(os.Stderr, "act log: %v\n", err)
 		actLogHandle = nil
 	}
+}
+
+// actLogOutcome and actLogRefusal are the act log for the callers that print
+// no line for a person: the actor and a macro.
+func actLogOutcome(t *actTarget, out actionOutcome) {
+	actLogLine(t.spec.Action, t.name, t.window, t.pid, t.path, out.Stage.String(), out.Verdict, out.Result, out.Finding)
+}
+
+func actLogRefusal(action, name string, r *actionRefusal) {
+	result, finding := "refused", r.Finding
+	switch {
+	case r.Ambiguous:
+		finding = fmt.Sprintf("ambiguous: %d hits", len(r.Hits))
+	case r.Code == exitNotFound:
+		result, finding = "not found", ""
+	}
+	actLogLine(action, name, r.Window, r.PID, r.Path, "-", notDelivered, result, finding)
+}
+
+// actLogContent logs an order that went to the browser page or to an Office
+// document. The prefix keeps a page click apart from a recorded click, which
+// macro-from-log would replay. Written content stays out: of a Word paragraph
+// nothing is named, of an Excel order only the cell.
+func actLogContent(r actRequest, out actReply) {
+	prefix, target, finding := "browser-", r.Element, out.Finding
+	switch r.Action {
+	case "text":
+		return // reading is no action, and the finding is the page itself
+	case "word-append":
+		prefix, target, finding = "", out.Path, ""
+	case "excel-set":
+		cell, _, ok := strings.Cut(r.Element, "=")
+		if !ok {
+			cell = ""
+		}
+		prefix, target, finding = "", strings.TrimSpace(cell), ""
+	}
+	v := notDelivered
+	switch out.Verdict {
+	case "confirmed":
+		v = deliveredVerified
+	case "unverifiable":
+		v = deliveredUnverified
+	default:
+		finding = strings.TrimSpace(out.Finding + " " + out.Error)
+	}
+	actLogLine(prefix+r.Action, target, out.Window, 0, out.Path, "-", v, out.Verdict, finding)
 }

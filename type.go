@@ -283,6 +283,7 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	}
 	ok, st, message := permissionType(secret, scope, password, hasValue, readOnly, chars, yes)
 	if !ok {
+		actLogLine("type", name, scope, nd.pid, header, st.String(), notDelivered, "refused", message)
 		return typeResult{Field: name, Window: scope, Chars: chars, Verdict: notDelivered},
 			fmt.Errorf("%s\nat: %s", message, header)
 	}
@@ -326,6 +327,7 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 	if werr != nil {
 		res.Verdict = notDelivered
 		say("act: type %q window=%q chars=%d stage=%s result=error\n", name, scope, chars, st)
+		actLogLine("type", name, scope, nd.pid, header, st.String(), notDelivered, "error", werr.Error())
 		return res, fmt.Errorf("typing failed: %w", werr)
 	}
 	after, err := valueRead(pattern)
@@ -358,6 +360,7 @@ func typeChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		say("raised: true - the write pulled the window forward, the focus was put back\n")
 	}
 	say("act: type %q window=%q chars=%d stage=%s result=%s verdict=%q\n", name, scope, chars, st, result, res.Verdict.String())
+	actLogLine("type", name, scope, nd.pid, header, st.String(), res.Verdict, result, res.Finding)
 	if !res.Confirmed {
 		return res, fmt.Errorf("typing not confirmed: %s", res.Finding)
 	}

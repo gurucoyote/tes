@@ -192,11 +192,15 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	// order that names a window is a window order, and goes to the field
 	// through the same paths as tes type (review G6).
 	if isBrowserOrder(r.Action) && !(r.Action == "type" && strings.TrimSpace(r.Window) != "") {
-		return browserOrder(r, started)
+		out = browserOrder(r, started)
+		actLogContent(r, out)
+		return
 	}
 	if isOfficeOrder(r.Action) {
 		// COM writes content without touching the window (tes-mrp).
-		return officeOrder(root, walker, r, started)
+		out = officeOrder(root, walker, r, started)
+		actLogContent(r, out)
+		return
 	}
 
 	if r.Action == "close" {
@@ -242,6 +246,7 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	// (tes-69d, review F1 / A4).
 	t, refusal := resolveActionTarget(root, walker, spec, r.Element, r.Window, depth, r.Yes)
 	if refusal != nil {
+		actLogRefusal(r.Action, r.Element, refusal)
 		out.Window, out.Path = refusal.Window, refusal.Path
 		switch {
 		case refusal.Ambiguous:
@@ -258,6 +263,7 @@ func (a *actor) execute(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 	defer t.release()
 	out.Window, out.Path = t.window, t.path
 	res := t.perform()
+	actLogOutcome(t, res)
 	out.Raised = res.Raised
 	out.Finding = res.Finding
 	out.Verdict = replyVerdict(res.Verdict)
@@ -304,5 +310,10 @@ func (a *actor) doClose(root *wa.IUIAutomationElement, walker *wa.IUIAutomationT
 		// that is unverifiable, not refused.
 		out.Verdict = replyVerdict(res.Verdict)
 	}
+	result := res.Result
+	if result == "" {
+		result = out.Verdict
+	}
+	actLogLine("close", r.Window, res.Window, res.PID, "", "-", res.Verdict, result, res.Finding)
 	return out
 }

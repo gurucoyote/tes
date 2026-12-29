@@ -250,6 +250,7 @@ func sendTextChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 
 	ok, message := keyTypePolicy(scope, foreground, password, readable, chars, yes)
 	if !ok {
+		actLogLine("send-text", "", scope, int32(windowPID(tvar)), "", "type", notDelivered, "refused", message)
 		return sendResult{}, fmt.Errorf("%s", message)
 	}
 	for _, r := range text {
@@ -278,6 +279,7 @@ func sendTextChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 			}
 			res.Finding = fmt.Sprintf("stopped after %d of %d key events: the focus moved away", i, len(encodeUnits(text)))
 			say("act: send-text %q chars=%d stage=type result=error\n", scope, chars)
+			actLogLine("send-text", "", scope, int32(windowPID(tvar)), "", "type", res.Verdict, "error", res.Finding)
 			return res, fmt.Errorf("typing %s", res.Finding)
 		}
 		if err := sendUnit(unit); err != nil {
@@ -286,6 +288,7 @@ func sendTextChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 			}
 			res.Finding = err.Error()
 			say("act: send-text %q chars=%d stage=type result=error\n", scope, chars)
+			actLogLine("send-text", "", scope, int32(windowPID(tvar)), "", "type", res.Verdict, "error", res.Finding)
 			return res, fmt.Errorf("typing failed: %w", err)
 		}
 		time.Sleep(3 * time.Millisecond)
@@ -312,6 +315,7 @@ func sendTextChecked(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 	}
 	say("check: %s - %s\n", result, res.Finding)
 	say("act: send-text %q chars=%d stage=type result=%s\n", scope, chars, result)
+	actLogLine("send-text", "", scope, int32(windowPID(tvar)), "", "type", res.Verdict, result, res.Finding)
 	if !res.Confirmed {
 		return res, fmt.Errorf("typing not confirmed: %s", res.Finding)
 	}

@@ -57,3 +57,25 @@ func TestWindowSetReadsBack(t *testing.T) {
 		t.Errorf("%d windows, %d read back", n, len(added))
 	}
 }
+
+func TestActLogKeepsContentOut(t *testing.T) {
+	path := t.TempDir() + `\acts.jsonl`
+	if err := openActLog(path); err != nil {
+		t.Fatal(err)
+	}
+	actLogContent(actRequest{Action: "word-append", Element: "geheimer Absatz"}, actReply{Verdict: "confirmed", Path: "document \"a\""})
+	actLogContent(actRequest{Action: "excel-set", Element: "B2=geheim"}, actReply{Verdict: "confirmed", Finding: "read back geheim"})
+	actLogContent(actRequest{Action: "text", Element: "body"}, actReply{Verdict: "confirmed", Finding: "geheime Seite"})
+	actLogContent(actRequest{Action: "click", Element: "OK"}, actReply{Verdict: "confirmed", Finding: "clicked: OK"})
+	closeActLog()
+	entries, err := readActLog(path)
+	if err != nil || len(entries) != 3 {
+		t.Fatalf("%d lines, %v", len(entries), err)
+	}
+	for i, want := range []string{"word-append", "excel-set", "browser-click"} {
+		e := entries[i]
+		if e.Action != want || strings.Contains(e.Target+e.Path+e.Finding, "geheim") {
+			t.Errorf("line %d: %+v", i, e)
+		}
+	}
+}

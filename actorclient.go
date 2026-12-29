@@ -37,7 +37,12 @@ func startActorClient() (*actorClient, error) {
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.Command(self, "act")
+	args := []string{"act"}
+	if actLogPath != "" {
+		// The helper is the one that acts, so it writes the lines.
+		args = append(args, "--act-log", actLogPath)
+	}
+	cmd := exec.Command(self, args...)
 	// No console window for the helper: the desktop belongs to the user.
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: 0x08000000}
 	in, err := cmd.StdinPipe()

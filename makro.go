@@ -220,6 +220,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 			t, refusal = resolveActionTarget(k.root, k.walker, spec, name, refusal.Window, 10, allowForeground)
 		}
 		if refusal != nil {
+			actLogRefusal(spec.Action, name, refusal)
 			switch {
 			case refusal.Ambiguous:
 				panic(vm.NewGoError(fmt.Errorf("dialogPress: %q is ambiguous, %d hits, nothing pressed", name, len(refusal.Hits))))
@@ -236,6 +237,7 @@ func startMacro(code, name string, k *macroContext, timeout time.Duration) ([]st
 		defer t.release()
 		k.log("act: dialogPress " + strconv.Quote(name) + " at " + t.path)
 		out := t.perform()
+		actLogOutcome(t, out)
 		pressed := out.Verdict.delivered()
 		confirmed := out.Verdict == deliveredVerified
 		k.log("act: dialogPress " + strconv.Quote(name) + " result=" + out.Result +

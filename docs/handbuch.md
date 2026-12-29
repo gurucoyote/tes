@@ -625,6 +625,11 @@ JSON-Zeile, eine pro Aktion, angehängt, nie überschrieben:
 
     ./tes32.exe read --dialogs --press OK --act-log ~/.cache/tes/acts.jsonl
 
+Das gilt auch für type, send-text, Aufträge an tes act (samt act() im
+GUI-Skript) und dialogPress im Makro. Aufträge an die Browserseite heissen im
+Protokoll browser-click, browser-type und browser-navigate; bei word-append und
+excel-set fehlt der geschriebene Inhalt.
+
 Eine Zeile trägt Zeit, Aktion, Ziel, Fenster, Prozess, Elementpfad, Stufe,
 Ergebnis und Befund. Sie trägt keinen eingetippten Text (nur die Zeichenzahl),
 keine Mausposition und keinen Feldinhalt: das Protokoll ist Beleg, nicht Kopie
