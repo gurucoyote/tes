@@ -74,8 +74,8 @@ func legacyState(e *wa.IUIAutomationElement) (uint32, error) {
 }
 
 var (
-	user32Report    = syscall.NewLazyDLL("user32.dll")
-	procSendMessage = user32Report.NewProc("SendMessageW")
+	user32Report           = syscall.NewLazyDLL("user32.dll")
+	procSendMessageTimeout = user32Report.NewProc("SendMessageTimeoutW")
 )
 
 // dmGetDefID is DM_GETDEFID from winuser.h.
@@ -85,14 +85,20 @@ const dmGetDefID = 0x0400
 // default. The answer arrives in the low word, marked by 0x534B in the high
 // word. Word's own dialog class (bosa_sdm_*) and the NUI dialogs do not answer
 // (measured 13.11.2026), so the caller falls back to the state and then to the
-// name.
-func dialogDefaultID(e *wa.IUIAutomationElement) int {
+// name. DM_GETDEFID is WM_USER+0: only for a dialog window does it have this
+// meaning, any other window would run a message of its own.
+func dialogDefaultID(e *wa.IUIAutomationElement, class string) int {
+	if class != "#32770" {
+		return 0
+	}
 	h, err := e.Get_CurrentNativeWindowHandle()
 	if err != nil || h == 0 {
 		return 0
 	}
-	res, _, _ := procSendMessage.Call(uintptr(h), dmGetDefID, 0, 0)
-	if (res>>16)&0xFFFF != 0x534B {
+	var res uintptr
+	// SMTO_ABORTIFHUNG: a dialog that hangs must not hang the reader.
+	ok, _, _ := procSendMessageTimeout.Call(uintptr(h), dmGetDefID, 0, 0, 2, 500, uintptr(unsafe.Pointer(&res)))
+	if ok == 0 || (res>>16)&0xFFFF != 0x534B {
 		return 0
 	}
 	return int(res & 0xFFFF)
@@ -157,7 +163,7 @@ func describeDialog(e *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalk
 		Texts:     []string{},
 		Buttons:   []button{},
 
-		defaultID: dialogDefaultID(e),
+		defaultID: dialogDefaultID(e, nd.class),
 	}
 	var list []item
 	more := 0
@@ -529,6 +535,18 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 	}
 }
 
+// defaultButton is the button a dialog number stands for, "" when the dialog
+// names none. Taking the first one instead pressed whatever stands on top,
+// which in a window with a title bar is its close button.
+func defaultButton(d *dialog) string {
+	for _, b := range d.Buttons {
+		if b.Default {
+			return b.Name
+		}
+	}
+	return ""
+}
+
 // modeReportPress reads the open dialogs and presses one button in the same
 // call: the dialog number from the report or the button name. The press itself
 // runs through modePress, so stage, foreground policy, the legacy layer and the
@@ -536,7 +554,10 @@ func modeReport(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalke
 func modeReportPress(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTreeWalker,
 	target string, maxDepth int, seconds int, yes bool, dryRun bool, jsonOut bool) {
 	b := newBudget(seconds)
-	list, _ := collectDialogs(root, walker, maxDepth, b)
+	list, complete := collectDialogs(root, walker, maxDepth, b)
+	if !complete {
+		fmt.Fprintln(os.Stderr, "note: the scan was incomplete, there may be more dialogs. Raise --seconds to see them.")
+	}
 	if len(list) == 0 {
 		fmt.Println("no dialog open.")
 		os.Exit(3)
@@ -553,18 +574,15 @@ func modeReportPress(root *wa.IUIAutomationElement, walker *wa.IUIAutomationTree
 			os.Exit(2)
 		}
 		chosen = list[n-1]
-		for _, b := range chosen.Buttons {
-			if b.Default {
-				buttonName = b.Name
-				break
-			}
-		}
-		if buttonName == "" && len(chosen.Buttons) > 0 {
-			buttonName = chosen.Buttons[0].Name
-		}
+		buttonName = defaultButton(chosen)
 		if buttonName == "" {
-			fmt.Fprintf(os.Stderr, "dialog %d (%s) has no button to press\n", n, cleanText(chosen.Title))
-			os.Exit(2)
+			names := []string{}
+			for _, b := range chosen.Buttons {
+				names = append(names, b.Name)
+			}
+			fmt.Fprintf(os.Stderr, "refused: dialog %d (%s) names no default button, give the button name instead [%s]\n",
+				n, cleanText(chosen.Title), cleanText(strings.Join(names, ", ")))
+			os.Exit(3)
 		}
 	} else {
 		var hit *dialog

@@ -262,3 +262,22 @@ func TestReportJSONHasNoNull(t *testing.T) {
 		t.Errorf("a reader has to check for null in:\n%s", out)
 	}
 }
+
+// A dialog number stands for its default button, never for a guess.
+func TestDialogWithoutDefaultButton(t *testing.T) {
+	bar := el("TitleBar", "", el("Button", "Schließen"))
+	dlg := el("Window", "q", bar, el("Button", "Replace all"), el("Button", "Skip"))
+	dlg.class = "#32770"
+	desk := el("Pane", "desktop", dlg)
+	onFakeTree(t, desk, func(w *wa.IUIAutomationTreeWalker) {
+		list, _ := collectDialogs(desk.elem(), w, 8, newBudget(20))
+		if got := defaultButton(list[0]); got != "" {
+			t.Errorf("default button %q, but the dialog names none", got)
+		}
+		dlg.kids[2].name = "OK"
+		list, _ = collectDialogs(desk.elem(), w, 8, newBudget(20))
+		if got := defaultButton(list[0]); got != "OK" {
+			t.Errorf("default button %q, want OK", got)
+		}
+	})
+}
