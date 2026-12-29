@@ -24,7 +24,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -879,53 +878,16 @@ var IID_IAccessible = &ole.GUID{0x618736e0, 0x3c3d, 0x11cf,
 
 // findBrowserExe looks in the usual places, newest version first.
 func findBrowserExe() (string, error) {
-	candidates := []string{
-		`C:\Program Files\Google\Chrome\Application`,
-		`C:\Program Files (x86)\Google\Chrome\Application`,
-		`C:\Program Files (x86)\Microsoft\Edge\Application`,
-		`C:\Program Files\Microsoft\Edge\Application`,
+	candidates := []struct{ dir, exe string }{
+		{`C:\Program Files\Google\Chrome\Application`, "chrome.exe"},
+		{`C:\Program Files (x86)\Google\Chrome\Application`, "chrome.exe"},
+		{`C:\Program Files (x86)\Microsoft\Edge\Application`, "msedge.exe"},
+		{`C:\Program Files\Microsoft\Edge\Application`, "msedge.exe"},
 	}
-	for _, dir := range candidates {
-		// Chrome keeps chrome.exe beside the version folders on some builds and
-		// inside them on others; check both, newest version first.
-		if _, err := os.Stat(filepath.Join(dir, "chrome.exe")); err == nil {
-			return filepath.Join(dir, "chrome.exe"), nil
+	for _, c := range candidates {
+		if path := findExeIn(c.dir, c.exe); path != "" {
+			return path, nil
 		}
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			continue
-		}
-		var versions []string
-		for _, e := range entries {
-			if e.IsDir() && e.Name() != "SetupMetrics" && e.Name() != "PlatformExperienceHelper" {
-				if _, err := os.Stat(filepath.Join(dir, e.Name(), "chrome.exe")); err == nil {
-					versions = append(versions, e.Name())
-				}
-			}
-		}
-		if len(versions) == 0 {
-			continue
-		}
-		// names sort as versions here: dotted numbers only
-		newest := versions[0]
-		for _, v := range versions {
-			if versionLess(newest, v) {
-				newest = v
-			}
-		}
-		return filepath.Join(dir, newest, "chrome.exe"), nil
 	}
 	return "", fmt.Errorf("browser: no Chrome or Edge found, give one with --exe")
-}
-
-func versionLess(a, b string) bool {
-	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
-	for i := 0; i < len(pa) && i < len(pb); i++ {
-		na, _ := strconv.Atoi(pa[i])
-		nb, _ := strconv.Atoi(pb[i])
-		if na != nb {
-			return na < nb
-		}
-	}
-	return len(pa) < len(pb)
 }

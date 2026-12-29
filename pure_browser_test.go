@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -304,5 +306,30 @@ func TestCheckEngine(t *testing.T) {
 		if err := checkEngine(c.engine, c.exe); (err == nil) != c.ok {
 			t.Errorf("engine %q, exe %q: %v", c.engine, c.exe, err)
 		}
+	}
+}
+
+func TestFindExeIn(t *testing.T) {
+	dir := t.TempDir()
+	if got := findExeIn(dir, "msedge.exe"); got != "" {
+		t.Errorf("found %q in an empty folder", got)
+	}
+	add := func(parts ...string) string {
+		path := filepath.Join(append([]string{dir}, parts...)...)
+		os.MkdirAll(filepath.Dir(path), 0o755)
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	add("99.0.1.2", "msedge.exe")
+	want := add("131.0.2903.51", "msedge.exe")
+	add("200.0.0.0", "other.exe")
+	if got := findExeIn(dir, "msedge.exe"); got != want {
+		t.Errorf("found %q, want %q", got, want)
+	}
+	want = add("msedge.exe")
+	if got := findExeIn(dir, "msedge.exe"); got != want {
+		t.Errorf("found %q, want %q", got, want)
 	}
 }

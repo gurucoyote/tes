@@ -12,6 +12,9 @@ import (
 	"io"
 	"maps"
 	"net"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -575,4 +578,41 @@ func checkEngine(engine, exe string) error {
 		return nil
 	}
 	return fmt.Errorf("browser: unknown engine %q", engine)
+}
+
+// findExeIn looks for a browser beside its version folders and, as some builds
+// have it, inside them, newest version first.
+func findExeIn(dir, exe string) string {
+	if path := filepath.Join(dir, exe); fileExists(path) {
+		return path
+	}
+	entries, _ := os.ReadDir(dir)
+	newest := ""
+	for _, e := range entries {
+		if e.IsDir() && fileExists(filepath.Join(dir, e.Name(), exe)) &&
+			(newest == "" || versionLess(newest, e.Name())) {
+			newest = e.Name()
+		}
+	}
+	if newest == "" {
+		return ""
+	}
+	return filepath.Join(dir, newest, exe)
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+func versionLess(a, b string) bool {
+	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(pa) && i < len(pb); i++ {
+		na, _ := strconv.Atoi(pa[i])
+		nb, _ := strconv.Atoi(pb[i])
+		if na != nb {
+			return na < nb
+		}
+	}
+	return len(pa) < len(pb)
 }
