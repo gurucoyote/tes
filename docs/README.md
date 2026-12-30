@@ -32,6 +32,9 @@ Notes on reading them:
   review with file and line references, and the recommendations that followed.
 - [review-lehren-2026-12-29.md](review-lehren-2026-12-29.md) - what the 82-patch
   review stack fixed and why, plus the transferable lessons behind the fixes.
+- [gui-lehren-2026-12-30.md](gui-lehren-2026-12-30.md) - what the 5-patch GUI
+  stack changed: scroll bars, silent 30000-character limit, set/append/title,
+  focus without stealing, multi-select lists.
 - [agent-desktop-bestand-2026-11-13.md](agent-desktop-bestand-2026-11-13.md) -
   inventory of agent-desktop (Rust), the closest foreign tool.
 - [agent-desktop-lehren-2026-11-13.md](agent-desktop-lehren-2026-11-13.md) -
