@@ -420,6 +420,7 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			AssignTo:      &te,
 			Text:          crlf(s.text),
 			ReadOnly:      s.readOnly,
+			VScroll:       true,
 			OnTextChanged: b.handler(s, "textChanged"),
 		}
 	case "pushButton":
