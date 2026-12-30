@@ -277,12 +277,12 @@ comparable, `3` capture failed or picture blank. A plain `shot` also ends with
 
 ## Status
 
-Version 0.0.11. 146 tickets so far, 138 closed, 8 open: two P1 bugs around
+Version 0.0.11. 147 tickets so far, 141 closed, 6 open: two P1 bugs around
 focus when a browser is embedded (walk takes the focus on every layout;
 Playwright's Chromium raises its window for two seconds before embedding), the
-WebKit engine command and an x/text bump as P2, and four smaller ones (Firefox
-without CDP, a twin-window probe, the untested Windows entry points, and the
-GUID/vet cleanup). Electron windows are untested.
+WebKit engine command and an x/text bump as P2, and two smaller ones (the
+untested Windows entry points, and the GUID/vet cleanup). Electron windows are
+untested.
 
 ## Licence
 
