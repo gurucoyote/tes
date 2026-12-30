@@ -30,6 +30,8 @@ Notes on reading them:
   same window class as Chrome, but a fresh window has no page content.
 - [code-review-2026-11-16.md](code-review-2026-11-16.md) - speed and accuracy
   review with file and line references, and the recommendations that followed.
+- [review-lehren-2026-12-29.md](review-lehren-2026-12-29.md) - what the 82-patch
+  review stack fixed and why, plus the transferable lessons behind the fixes.
 - [agent-desktop-bestand-2026-11-13.md](agent-desktop-bestand-2026-11-13.md) -
   inventory of agent-desktop (Rust), the closest foreign tool.
 - [agent-desktop-lehren-2026-11-13.md](agent-desktop-lehren-2026-11-13.md) -
