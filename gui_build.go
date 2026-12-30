@@ -379,7 +379,11 @@ func (s *guiState) change(name string, options goja.Value) error {
 			err = w.SetModel(next.items)
 		}
 		if err == nil && (given["items"] || given["selected"]) {
-			err = w.SetCurrentIndex(next.selected)
+			if next.multiple {
+				selectOnly(e.widget.(*walk.ListBox), next.selected)
+			} else {
+				err = w.SetCurrentIndex(next.selected)
+			}
 		}
 	case interface{ SetText(string) error }:
 		if given["text"] {
@@ -390,6 +394,15 @@ func (s *guiState) change(name string, options goja.Value) error {
 		box.SetChecked(next.checked)
 	}
 	return err
+}
+
+// selectOnly selects one entry of a list that allows several, or none for -1.
+func selectOnly(lb *walk.ListBox, index int) {
+	var picks []int
+	if index >= 0 {
+		picks = []int{index}
+	}
+	lb.SetSelectedIndexes(picks)
 }
 
 // appendText adds text at the end of a textEdit. The cursor and the selection
@@ -636,6 +649,13 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			if lb == nil {
 				return nil
 			}
+			if s.multiple {
+				picks := []selection{}
+				for _, i := range lb.SelectedIndexes() {
+					picks = append(picks, selection{Index: i, Text: itemAt(s.items, i)})
+				}
+				return picks
+			}
 			return selection{Index: lb.CurrentIndex(), Text: itemAt(s.items, lb.CurrentIndex())}
 		})
 		if s.name != "" {
@@ -652,13 +672,27 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 				lb.EnsureItemVisible(s.selected)
 			}
 		})
-		return ListBox{
-			Enabled:               !s.disabled,
-			AssignTo:              &lb,
-			Model:                 s.items,
-			CurrentIndex:          s.selected,
-			OnCurrentIndexChanged: b.handler(s, "selected"),
+		box := ListBox{
+			Enabled:         !s.disabled,
+			AssignTo:        &lb,
+			Model:           s.items,
+			MultiSelection:  s.multiple,
+			OnItemActivated: b.handler(s, "activated"),
 		}
+		if s.multiple {
+			// A list with several selected entries has no current index: Windows
+			// refuses it, and the window would not open.
+			b.after = append(b.after, func() {
+				selectOnly(lb, s.selected)
+				if h := b.handler(s, "selected"); h != nil {
+					lb.SelectedIndexesChanged().Attach(h)
+				}
+			})
+		} else {
+			box.CurrentIndex = s.selected
+			box.OnCurrentIndexChanged = b.handler(s, "selected")
+		}
+		return box
 	case "table":
 		var tv *walk.TableView
 		b.remember(s, func() walk.Widget { return tv })

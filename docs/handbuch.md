@@ -135,7 +135,7 @@ radioButton, comboBox, listBox, table, tree, separator, spacer, vbox, hbox,
 grid, splitter, groupBox, tabWidget, tabPage.
 
 Eigenschaften: text, title, name, items, columns, rows, nodes, children,
-checked, selected, width, height, vertical, readOnly, password, disabled,
+checked, selected, multiple, width, height, vertical, readOnly, password, disabled,
 layout (vbox, hbox, grid), gridColumns, statusBar.
 
 Schreibfehler werden nicht geschluckt: eine Eigenschaft, die kein Element
@@ -173,7 +173,8 @@ oder den tooltip als Namen trägt. Sein Bild wird gezeichnet, damit es ohne
 Icon-Datei erscheint. Alle vier sind echte Windows-Elemente und stehen im
 UIA-Baum, Menü und Leiste sind also für NVDA erreichbar.
 
-Ereignisse: onClick, onTextChanged, onChecked, onSelected. Hilfen: `log(...)`
+Ereignisse: onClick, onTextChanged, onChecked, onSelected und an einer listBox
+onActivated (Enter oder Doppelklick auf einen Eintrag). Hilfen: `log(...)`
 schreibt auf stdout, `close()` schließt das Fenster, `messageBox(text, title?)`
 zeigt eine native Meldung, `act({action: "press", element: "OK", window: "..."})`
 gibt einen Auftrag an den Aktor (Antwort mit verdict, finding, path, raised, ms).
@@ -242,7 +243,8 @@ und `tes type --field pfad` sowie `tes press` finden das Feld. Ohne Namen
 bleibt es beim nackten Control.
 
 Werte: Textfelder ihren Text, checkBox und radioButton true/false, comboBox und
-listBox `{index, text}`, table `{row, cells}`, tree `{text}` des gewählten
+listBox `{index, text}`, eine listBox mit `multiple: true` eine Liste davon (leer,
+wenn nichts gewählt ist), table `{row, cells}`, tree `{text}` des gewählten
 Knotens oder null. Ein radioButton behält seinen Text als zugänglichen Namen. Der Abzug passiert im Closing-Handler:
 nach dem Schließen sind die Steuerelemente weg und antworten leer (gemessen
 12.11.2026 - Text "", checked false, Index 0).

@@ -67,6 +67,22 @@ func TestGUIScriptMistakesAreRefused(t *testing.T) {
 	}
 }
 
+func TestGUIListOptions(t *testing.T) {
+	root, msg := buildSpec(t, `window(listBox({items: ["a", "b"], multiple: true, onActivated: () => 1}), listBox({items: ["a"]}))`)
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	if box := root.children[0]; !box.multiple || box.events["activated"] == nil {
+		t.Errorf("multiple and onActivated were not taken: %+v", box)
+	}
+	if root.children[1].multiple {
+		t.Error("a list allows several entries without being asked")
+	}
+	if _, unused := optionFault("comboBox", "multiple"); !unused {
+		t.Error("comboBox.multiple has no effect and is not reported")
+	}
+}
+
 func TestGUIChange(t *testing.T) {
 	vm := goja.New()
 	list := &guiSpec{kind: "listBox", items: []string{"a", "b"}, selected: 1}

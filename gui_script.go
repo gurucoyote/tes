@@ -40,6 +40,7 @@ type guiSpec struct {
 	readOnly bool
 	password bool
 	disabled bool
+	multiple bool
 
 	// layout is vbox (default), hbox or grid; gridColumns is used by grid.
 	layout      string
@@ -101,7 +102,7 @@ var elementOptions = map[string]string{
 	"checkBox":    "text name checked disabled onChecked",
 	"radioButton": "text name checked disabled onClick",
 	"comboBox":    "items name selected disabled onSelected",
-	"listBox":     "items name selected disabled onSelected",
+	"listBox":     "items name selected multiple disabled onSelected onActivated",
 	"table":       "columns rows name disabled onSelected",
 	"tree":        "nodes name disabled onSelected",
 	"separator":   "vertical",
@@ -232,6 +233,7 @@ func readSpec(vm *goja.Runtime, kind string, v goja.Value) (*guiSpec, error) {
 	s.readOnly = optBool(obj, "readOnly")
 	s.password = optBool(obj, "password")
 	s.disabled = optBool(obj, "disabled")
+	s.multiple = optBool(obj, "multiple")
 	s.gridColumns = optInt(obj, "gridColumns")
 
 	s.menu = readMenuItems(vm, jsProp(obj, "menu"))
@@ -280,6 +282,7 @@ func readSpec(vm *goja.Runtime, kind string, v goja.Value) (*guiSpec, error) {
 		"onTextChanged": "textChanged",
 		"onChecked":     "checked",
 		"onSelected":    "selected",
+		"onActivated":   "activated",
 	} {
 		if fn := optFunc(vm, obj, key); fn != nil {
 			s.events[event] = fn
