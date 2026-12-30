@@ -247,6 +247,32 @@ Knotens oder null. Ein radioButton behält seinen Text als zugänglichen Namen. 
 nach dem Schließen sind die Steuerelemente weg und antworten leer (gemessen
 12.11.2026 - Text "", checked false, Index 0).
 
+## Offenes Fenster ändern
+
+Mit einem `name` lässt sich ein Element auch ändern, solange das Fenster offen
+ist, zum Beispiel aus einem Takt heraus:
+
+  tick(1000, () => {
+    set("liste", {items: neueEintraege(), selected: 0})
+    set("start", {disabled: true})
+    append("protokoll", "\nnoch eine Zeile")
+    title("Probe: läuft")
+  })
+
+- `set(name, {...})`: label, lineEdit, textEdit, pushButton und radioButton
+  nehmen `text`, checkBox dazu `checked`, comboBox und listBox `items` und
+  `selected`, table `rows`. `disabled` nehmen alle, auch tree. Etwas anderes ist
+  ein Fehler, und dann bleibt das Element, wie es war. Neue `items` heben die
+  Auswahl auf, wenn `selected` nicht dabeisteht.
+- `append(name, text)` hängt an ein textEdit an. Der Cursor bleibt stehen, wer
+  darin liest, wird also nicht weggezogen.
+- `title(text)` ändert den Fenstertitel.
+
+Vor dem Aufbau des Fensters sind alle drei ein Fehler. Ereignisse wie
+`onTextChanged` feuern auch, wenn das Skript selbst ändert. Ein Element, das
+gerade den Fokus hat, sollte man nicht sperren: die Tastatur hängt dann an einem
+toten Element.
+
 Drei Dinge, die man wissen muss:
 
 - Blockierend: das Fenster hält den Prozess, bis es geschlossen wird. Also im

@@ -235,6 +235,17 @@ func runGUIScript(path string, state *guiState) error {
 		return vm.ToValue(state.valueMap())
 	})
 
+	// set, append and title change the open window; without them a tick could
+	// watch something but not show it.
+	vm.Set("set", state.change)
+	vm.Set("append", state.appendText)
+	vm.Set("title", func(text string) error {
+		if state.mw == nil {
+			return fmt.Errorf("title: the window is not built yet")
+		}
+		return state.mw.SetTitle(winText(text))
+	})
+
 	vm.Set("setResult", func(call goja.FunctionCall) goja.Value {
 		state.result = call.Argument(0)
 		return goja.Undefined()

@@ -41,6 +41,9 @@ type guiState struct {
 	// while the window is built, because the widget pointers only exist then.
 	getters map[string]func() any
 
+	// elements are the named elements of the open window, for set and append.
+	elements map[string]guiElement
+
 	// result is what the script handed back with setResult(...). undefined
 	// means the script left no answer, which is not an error.
 	result goja.Value
@@ -305,6 +308,95 @@ func (b *guiBinder) registerValue(s *guiSpec, get func() any) {
 	b.state.getters[s.name] = get
 }
 
+// guiElement is a named element of the open window. The spec is the one the
+// value getters read, so it follows every change.
+type guiElement struct {
+	spec   *guiSpec
+	widget walk.Widget
+}
+
+// remember files a named element once walk has created it.
+func (b *guiBinder) remember(s *guiSpec, get func() walk.Widget) {
+	if s.name == "" {
+		return
+	}
+	b.after = append(b.after, func() {
+		if b.state.elements == nil {
+			b.state.elements = map[string]guiElement{}
+		}
+		b.state.elements[s.name] = guiElement{s, get()}
+	})
+}
+
+// element finds a named element of the open window.
+func (s *guiState) element(what, name string) (guiElement, error) {
+	e, ok := s.elements[name]
+	if !ok {
+		return e, fmt.Errorf("%s: no element is named %q, or the window is not built yet", what, name)
+	}
+	return e, nil
+}
+
+// change does what set(name, {...}) asks for. Scripts run on the window
+// thread, so the widgets can be changed right here.
+func (s *guiState) change(name string, options goja.Value) error {
+	e, err := s.element("set", name)
+	if err != nil {
+		return err
+	}
+	next, given, err := readChange(s.vm, e.spec, options)
+	if err != nil {
+		return err
+	}
+	if given["disabled"] {
+		e.widget.SetEnabled(!next.disabled)
+	}
+	e.spec.items, e.spec.rows = next.items, next.rows
+	switch w := e.widget.(type) {
+	case *walk.TextEdit:
+		if given["text"] {
+			err = w.SetText(crlf(next.text))
+		}
+	case *walk.TableView:
+		if given["rows"] {
+			err = w.SetModel(&tableModel{rows: next.rows})
+		}
+	case interface {
+		SetModel(any) error
+		SetCurrentIndex(int) error
+	}:
+		if given["items"] {
+			err = w.SetModel(next.items)
+		}
+		if err == nil && (given["items"] || given["selected"]) {
+			err = w.SetCurrentIndex(next.selected)
+		}
+	case interface{ SetText(string) error }:
+		if given["text"] {
+			err = w.SetText(next.text)
+		}
+	}
+	if box, ok := e.widget.(*walk.CheckBox); ok && given["checked"] {
+		box.SetChecked(next.checked)
+	}
+	return err
+}
+
+// appendText adds text at the end of a textEdit. The cursor and the selection
+// stay, so somebody reading in the field is not moved.
+func (s *guiState) appendText(name, text string) error {
+	e, err := s.element("append", name)
+	if err != nil {
+		return err
+	}
+	te, ok := e.widget.(*walk.TextEdit)
+	if !ok {
+		return fmt.Errorf("append: %q is a %s, only a textEdit takes more text", name, e.spec.kind)
+	}
+	te.AppendText(crlf(winText(text)))
+	return nil
+}
+
 // guiBinder carries the pieces widgets need at build time: the script runtime
 // for callbacks.
 type guiBinder struct {
@@ -361,9 +453,12 @@ func (b *guiBinder) layout(s *guiSpec) Layout {
 func (b *guiBinder) widget(s *guiSpec) Widget {
 	switch s.kind {
 	case "label":
-		return Label{Text: s.text, Enabled: !s.disabled}
+		var l *walk.Label
+		b.remember(s, func() walk.Widget { return l })
+		return Label{AssignTo: &l, Text: s.text, Enabled: !s.disabled}
 	case "lineEdit":
 		var le *walk.LineEdit
+		b.remember(s, func() walk.Widget { return le })
 		b.registerValue(s, func() any {
 			if le == nil {
 				return ""
@@ -387,6 +482,7 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 		}
 	case "textEdit":
 		var te *walk.TextEdit
+		b.remember(s, func() walk.Widget { return te })
 		b.registerValue(s, func() any {
 			if te == nil {
 				return ""
@@ -421,16 +517,21 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 			Text:          crlf(s.text),
 			ReadOnly:      s.readOnly,
 			VScroll:       true,
+			MaxLength:     1 << 30, // Windows stops at 30000 characters otherwise, without a word
 			OnTextChanged: b.handler(s, "textChanged"),
 		}
 	case "pushButton":
+		var pb *walk.PushButton
+		b.remember(s, func() walk.Widget { return pb })
 		return PushButton{
+			AssignTo:  &pb,
 			Text:      s.text,
 			Enabled:   !s.disabled,
 			OnClicked: b.handler(s, "click"),
 		}
 	case "checkBox":
 		var cb *walk.CheckBox
+		b.remember(s, func() walk.Widget { return cb })
 		b.registerValue(s, func() any {
 			if cb == nil {
 				return false
@@ -453,6 +554,7 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 		}
 	case "radioButton":
 		var rb *walk.RadioButton
+		b.remember(s, func() walk.Widget { return rb })
 		b.registerValue(s, func() any { return rb != nil && rb.Checked() })
 		b.after = append(b.after, func() {
 			if s.text == "" {
@@ -476,6 +578,7 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 		}
 	case "comboBox":
 		var cb *walk.ComboBox
+		b.remember(s, func() walk.Widget { return cb })
 		b.registerValue(s, func() any {
 			if cb == nil {
 				return nil
@@ -498,6 +601,7 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 		}
 	case "listBox":
 		var lb *walk.ListBox
+		b.remember(s, func() walk.Widget { return lb })
 		b.registerValue(s, func() any {
 			if lb == nil {
 				return nil
@@ -527,6 +631,7 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 		}
 	case "table":
 		var tv *walk.TableView
+		b.remember(s, func() walk.Widget { return tv })
 		b.registerValue(s, func() any {
 			if tv == nil {
 				return nil
@@ -557,6 +662,7 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 		}
 	case "tree":
 		var tv *walk.TreeView
+		b.remember(s, func() walk.Widget { return tv })
 		b.registerValue(s, func() any {
 			if tv == nil || tv.CurrentItem() == nil {
 				return nil

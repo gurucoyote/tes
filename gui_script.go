@@ -94,10 +94,10 @@ type treeSpec struct {
 // Both used to be dropped without a word.
 var elementOptions = map[string]string{
 	"window":      "title width height layout gridColumns menu toolbar statusBar tray children",
-	"label":       "text disabled",
+	"label":       "text name disabled",
 	"lineEdit":    "text name readOnly password disabled onTextChanged",
 	"textEdit":    "text name readOnly disabled onTextChanged",
-	"pushButton":  "text disabled onClick",
+	"pushButton":  "text name disabled onClick",
 	"checkBox":    "text name checked disabled onChecked",
 	"radioButton": "text name checked disabled onClick",
 	"comboBox":    "items name selected disabled onSelected",
@@ -113,6 +113,20 @@ var elementOptions = map[string]string{
 	"groupBox":    "title layout gridColumns disabled children",
 	"tabWidget":   "disabled children",
 	"tabPage":     "title layout gridColumns disabled children",
+}
+
+// changeOptions names what set(name, {...}) can change once the window is open.
+var changeOptions = map[string]string{
+	"label":       "text disabled",
+	"lineEdit":    "text disabled",
+	"textEdit":    "text disabled",
+	"pushButton":  "text disabled",
+	"checkBox":    "text checked disabled",
+	"radioButton": "text disabled",
+	"comboBox":    "items selected disabled",
+	"listBox":     "items selected disabled",
+	"table":       "rows disabled",
+	"tree":        "disabled",
 }
 
 func takesOption(kind, key string) bool {
@@ -228,22 +242,14 @@ func readSpec(vm *goja.Runtime, kind string, v goja.Value) (*guiSpec, error) {
 	s.items = optStrings(vm, obj, "items")
 	s.columns = optStrings(vm, obj, "columns")
 	if kind == "comboBox" || kind == "listBox" {
-		// Selecting entry 0 of an empty list fails in Windows and would keep
-		// the whole window from opening.
-		if len(s.items) == 0 && s.selected == 0 {
-			s.selected = -1
-		}
-		if s.selected < -1 || s.selected >= len(s.items) {
-			return nil, fmt.Errorf("%s: selected is %d, but there are %d items (-1 selects none)", kind, s.selected, len(s.items))
+		if err := s.checkSelected(); err != nil {
+			return nil, err
 		}
 	}
 
-	for i, raw := range optList(vm, obj, "rows") {
-		row, ok := raw.([]any)
-		if !ok {
-			return nil, fmt.Errorf("%s: row %d is not a list of cells", kind, i)
-		}
-		s.rows = append(s.rows, cellTexts(vm, row))
+	var err error
+	if s.rows, err = readRows(vm, kind, obj); err != nil {
+		return nil, err
 	}
 
 	for _, raw := range optList(vm, obj, "nodes") {
@@ -281,6 +287,59 @@ func readSpec(vm *goja.Runtime, kind string, v goja.Value) (*guiSpec, error) {
 	}
 
 	return s, nil
+}
+
+// checkSelected refuses a selection outside the items.
+func (s *guiSpec) checkSelected() error {
+	// Selecting entry 0 of an empty list fails in Windows and would keep the
+	// whole window from opening.
+	if len(s.items) == 0 && s.selected == 0 {
+		s.selected = -1
+	}
+	if s.selected < -1 || s.selected >= len(s.items) {
+		return fmt.Errorf("%s: selected is %d, but there are %d items (-1 selects none)", s.kind, s.selected, len(s.items))
+	}
+	return nil
+}
+
+func readRows(vm *goja.Runtime, kind string, obj *goja.Object) ([][]string, error) {
+	var rows [][]string
+	for i, raw := range optList(vm, obj, "rows") {
+		row, ok := raw.([]any)
+		if !ok {
+			return nil, fmt.Errorf("%s: row %d is not a list of cells", kind, i)
+		}
+		rows = append(rows, cellTexts(vm, row))
+	}
+	return rows, nil
+}
+
+// readChange reads what set(name, {...}) asks for: a copy of the element's
+// spec with the new values, and which options were given. Nothing is changed
+// before everything has been read, so a refused call leaves the window alone.
+func readChange(vm *goja.Runtime, s *guiSpec, v goja.Value) (next guiSpec, given map[string]bool, err error) {
+	obj := optionsObject(vm, "set", v)
+	next, given = *s, map[string]bool{}
+	for _, key := range obj.Keys() {
+		if !slices.Contains(strings.Fields(changeOptions[s.kind]), key) {
+			return next, nil, fmt.Errorf("set: a %s cannot change %q (it can: %s)", s.kind, key, changeOptions[s.kind])
+		}
+		given[key] = true
+	}
+	next.text = optString(obj, "text")
+	next.checked = optBool(obj, "checked")
+	next.disabled = optBool(obj, "disabled")
+	if given["items"] {
+		next.items, next.selected = optStrings(vm, obj, "items"), -1
+	}
+	if given["selected"] {
+		next.selected = optInt(obj, "selected")
+		err = next.checkSelected()
+	}
+	if given["rows"] && err == nil {
+		next.rows, err = readRows(vm, s.kind, obj)
+	}
+	return next, given, err
 }
 
 func readTreeNode(vm *goja.Runtime, v any) *treeSpec {

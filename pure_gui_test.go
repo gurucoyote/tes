@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"math"
 	"strings"
 	"sync/atomic"
@@ -62,6 +63,61 @@ func TestGUIScriptMistakesAreRefused(t *testing.T) {
 	for _, c := range cases {
 		if _, msg := buildSpec(t, c.src); !strings.Contains(msg, c.want) {
 			t.Errorf("%s: got %q, want it to contain %q", c.name, msg, c.want)
+		}
+	}
+}
+
+func TestGUIChange(t *testing.T) {
+	vm := goja.New()
+	list := &guiSpec{kind: "listBox", items: []string{"a", "b"}, selected: 1}
+	table := &guiSpec{kind: "table", rows: [][]string{{"alt"}}}
+	change := func(s *guiSpec, src string) (next guiSpec, msg string) {
+		defer func() {
+			if r := recover(); r != nil {
+				msg = fmt.Sprint(r)
+			}
+		}()
+		v, err := vm.RunString("(" + src + ")")
+		if err != nil {
+			t.Fatal(err)
+		}
+		next, _, err = readChange(vm, s, v)
+		if err != nil {
+			msg = err.Error()
+		}
+		return next, msg
+	}
+	if next, msg := change(list, `{items: ["x", 2]}`); msg != "" || strings.Join(next.items, ",") != "x,2" || next.selected != -1 {
+		t.Errorf("new items: %+v %s", next, msg)
+	}
+	if next, msg := change(list, `{selected: 0}`); msg != "" || next.selected != 0 || len(next.items) != 2 {
+		t.Errorf("new selection: %+v %s", next, msg)
+	}
+	if next, msg := change(table, `{rows: [[1, null]]}`); msg != "" || strings.Join(next.rows[0], "|") != "1|" {
+		t.Errorf("new rows: %+v %s", next, msg)
+	}
+	for _, c := range []struct {
+		spec      *guiSpec
+		src, want string
+	}{
+		{list, `{selected: 2}`, "selected is 2"},
+		{list, `{items: ["x"], selected: 1}`, "there are 1 items"},
+		{list, `{text: "x"}`, `cannot change "text"`},
+		{table, `{rows: ["x"]}`, "row 0 is not a list"},
+		{table, `"x"`, "expected an object"},
+	} {
+		if _, msg := change(c.spec, c.src); !strings.Contains(msg, c.want) {
+			t.Errorf("%s: got %q, want it to contain %q", c.src, msg, c.want)
+		}
+	}
+	if strings.Join(list.items, "") != "ab" || list.selected != 1 {
+		t.Errorf("the spec of the open window changed: %+v", list)
+	}
+	for kind, options := range changeOptions {
+		for _, key := range strings.Fields(options) {
+			if !takesOption(kind, key) || !takesOption(kind, "name") {
+				t.Errorf("%s.%s can be changed but not given", kind, key)
+			}
 		}
 	}
 }
