@@ -44,6 +44,9 @@ type guiState struct {
 	// elements are the named elements of the open window, for set and append.
 	elements map[string]guiElement
 
+	// focusNext gets the focus when the user comes back to the window.
+	focusNext walk.Widget
+
 	// result is what the script handed back with setResult(...). undefined
 	// means the script left no answer, which is not an error.
 	result goja.Value
@@ -230,6 +233,13 @@ func buildAndRun(state *guiState) error {
 		}
 	})
 
+	mw.Activating().Attach(func() {
+		if next := state.focusNext; next != nil {
+			state.focusNext = nil
+			next.SetFocus()
+		}
+	})
+
 	// Enter presses the focused button (tes-84u). The hook must live on the
 	// thread that runs the message loop, and that is this one.
 	if err := installEnterKey(mw); err != nil {
@@ -395,6 +405,26 @@ func (s *guiState) appendText(name, text string) error {
 	}
 	te.AppendText(crlf(winText(text)))
 	return nil
+}
+
+// focus moves the focus to a named element. SetFocus activates the window
+// around the element, so while the user is in another program it only sounds
+// the notification, and the element gets the focus on their return.
+func (s *guiState) focus(name string) error {
+	e, err := s.element("focus", name)
+	if err != nil {
+		return err
+	}
+	if e.spec.kind == "label" {
+		return fmt.Errorf("focus: %q is a label, it takes no focus", name)
+	}
+	if win.GetActiveWindow() != s.mw.Handle() {
+		s.focusNext = e.widget
+		win.MessageBeep(win.MB_ICONASTERISK)
+		return nil
+	}
+	s.focusNext = nil
+	return e.widget.SetFocus()
 }
 
 // guiBinder carries the pieces widgets need at build time: the script runtime

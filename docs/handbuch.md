@@ -267,11 +267,14 @@ ist, zum Beispiel aus einem Takt heraus:
 - `append(name, text)` hängt an ein textEdit an. Der Cursor bleibt stehen, wer
   darin liest, wird also nicht weggezogen.
 - `title(text)` ändert den Fenstertitel.
+- `focus(name)` setzt den Fokus auf ein Element. Ist gerade ein anderes Programm
+  vorn, bleibt es vorn: es kommt nur der Hinweiston, und das Element bekommt den
+  Fokus bei der Rückkehr ins Fenster.
 
-Vor dem Aufbau des Fensters sind alle drei ein Fehler. Ereignisse wie
+Vor dem Aufbau des Fensters sind alle ein Fehler. Ereignisse wie
 `onTextChanged` feuern auch, wenn das Skript selbst ändert. Ein Element, das
 gerade den Fokus hat, sollte man nicht sperren: die Tastatur hängt dann an einem
-toten Element.
+toten Element. Also erst `focus` auf ein anderes, dann sperren.
 
 Drei Dinge, die man wissen muss:
 

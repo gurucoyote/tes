@@ -239,6 +239,7 @@ func runGUIScript(path string, state *guiState) error {
 	// watch something but not show it.
 	vm.Set("set", state.change)
 	vm.Set("append", state.appendText)
+	vm.Set("focus", state.focus)
 	vm.Set("title", func(text string) error {
 		if state.mw == nil {
 			return fmt.Errorf("title: the window is not built yet")
