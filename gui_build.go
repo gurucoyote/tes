@@ -510,6 +510,13 @@ func (b *guiBinder) widget(s *guiSpec) Widget {
 				}
 			})
 		}
+		// Selecting scrolls while the list has no height yet, and the selected
+		// entry ends up above the visible part.
+		b.after = append(b.after, func() {
+			if s.selected >= 0 {
+				lb.EnsureItemVisible(s.selected)
+			}
+		})
 		return ListBox{
 			Enabled:               !s.disabled,
 			AssignTo:              &lb,
