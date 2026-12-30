@@ -29,10 +29,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: tes
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
@@ -76,7 +76,7 @@ jobs:
           echo "built $(cat VERSION)"
 
       - name: upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tes32
           path: tes32.exe
