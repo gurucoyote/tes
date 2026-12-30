@@ -1013,7 +1013,7 @@ tes ist ein Prototyp, und die Nummer sagt das: sie zählt wie bei akmesh in
 Fassung aus, die beim Bauen aus der Datei `VERSION` gelesen wurde:
 
     $ ./tes32.exe version
-    tes 0.0.10
+    tes 0.0.11
 
 Ein Bau ohne `VERSION` sagt `dev` und kann nicht als Auslieferung durchgehen.
 Die Nummer steigt bei jedem Stand, der das Haus verlässt, und verspricht keine

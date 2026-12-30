@@ -5,7 +5,7 @@
 #
 #	./scripts/package-release.sh VERSION TARGET [OUTDIR]
 #
-#	VERSION  the tag, v0.0.10; must equal the content of ./VERSION
+#	VERSION  the tag, v0.0.11; must equal the content of ./VERSION
 #	TARGET   windows/386 - the only target tes is built for
 #	OUTDIR   where the archive and SHA256SUMS land, default dist
 #

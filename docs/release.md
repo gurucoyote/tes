@@ -4,7 +4,7 @@ tes ist vor 1.0 und sagt das auch. Die Nummer, die ein Binary meldet, ist die
 Nummer des Baums, aus dem es stammt:
 
     $ tes32.exe version
-    tes 0.0.10
+    tes 0.0.11
 
 Ein Bau ohne Nummer meldet `dev`; ein Binary aus einer Arbeitskopie ist damit
 nicht mit einem Release zu verwechseln.
@@ -13,8 +13,8 @@ nicht mit einem Release zu verwechseln.
 
 `0.0.N` wie in akmesh: solange das Werkzeug ein Prototyp ist, zaehlt jede
 Aenderung eine Nummer hoch, und niemand liest eine Kompatibilitaetszusage
-hinein, die es nicht gibt. Jedes Release ist in git getaggt, `v0.0.10` fuer
-0.0.10; die fuehrende `v` gehoert zum Tag, nicht zur gemeldeten Nummer.
+hinein, die es nicht gibt. Jedes Release ist in git getaggt, `v0.0.11` fuer
+0.0.11; die fuehrende `v` gehoert zum Tag, nicht zur gemeldeten Nummer.
 
 Sobald tes einen Befehlsumfang hat, der eine Zusage traegt, beginnt daneben ein
 Schema mit Bedeutung (MINOR fuer sichtbare Aenderungen, PATCH fuer Fehler).
@@ -25,11 +25,11 @@ Bis dahin bleibt es bei 0.0.N.
 Zweimal, und beide muessen uebereinstimmen:
 
 - `VERSION` im Wurzelverzeichnis, gelesen von `scripts/build-tes.sh`;
-- der Tag, `v0.0.10`.
+- der Tag, `v0.0.11`.
 
 Der Bau stempelt die Nummer per Linker-Flag:
 
-    go build -ldflags "-s -w -X main.buildVersion=0.0.10" -o tes32.exe .
+    go build -ldflags "-s -w -X main.buildVersion=0.0.11" -o tes32.exe .
 
 `scripts/package-release.sh` bricht ab, wenn Tag und `VERSION` auseinander
 laufen, und prueft danach das gebaute Binary: Modulpfad, `GOOS=windows`,
@@ -42,7 +42,7 @@ Ein Tag, der den Workflow `release` ausloest. Der Workflow prueft (gofmt, vet
 mit den zwei benannten Ausnahmen, `go test`), baut, verpackt und veroeffentlicht
 erst danach:
 
-    tes-v0.0.10-windows-386.zip
+    tes-v0.0.11-windows-386.zip
     SHA256SUMS
 
 Im Zip liegt ein Verzeichnis gleichen Namens mit `tes32.exe`, `LICENSE`,

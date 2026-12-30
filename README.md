@@ -16,7 +16,7 @@ mouse". A sense that works without light, which is what this tool is for: seeing
 what the screen says while nobody is looking at it. The tool grew up as `chen`
 inside a larger workspace and moved to its own repository in December 2026.
 
-Status: 0.0.10, a working prototype. The interfaces may still change.
+Status: 0.0.11, a working prototype. The interfaces may still change.
 
 ## What it is
 
@@ -74,13 +74,13 @@ tool and can build small windows of its own from a JavaScript file.
 ## Download
 
 A release is one zip: [releases](https://github.com/gurucoyote/tes/releases)
-carries `tes-v0.0.10-windows-386.zip` and a `SHA256SUMS` file beside it. The zip
+carries `tes-v0.0.11-windows-386.zip` and a `SHA256SUMS` file beside it. The zip
 holds a directory of the same name with `tes32.exe`, `LICENSE`, `README.md` and
 `NOTICE`; unpack it anywhere and run the exe, there is nothing to install.
 
 Only windows/386 is published. 32-bit is not a fallback here: some windows are
 only readable from a 32-bit process. Every release is tagged, and the binary
-reports the number of its tag (`tes 0.0.10`); a build from a working copy says
+reports the number of its tag (`tes 0.0.11`); a build from a working copy says
 `dev`. How the number is set, why there is no 64-bit cut, and how a release is
 cut are in `docs/release.md`.
 
@@ -98,7 +98,7 @@ cut are in `docs/release.md`.
 ```
 ./scripts/build-tes.sh            # reads VERSION, writes tes32.exe
 ./scripts/build-tes.sh --debug    # with symbols for stack traces
-./tes32.exe version               # tes 0.0.10
+./tes32.exe version               # tes 0.0.11
 ./tes32.exe                       # list the open windows
 ```
 
@@ -277,7 +277,7 @@ comparable, `3` capture failed or picture blank. A plain `shot` also ends with
 
 ## Status
 
-Version 0.0.10. 146 tickets so far, 138 closed, 8 open: two P1 bugs around
+Version 0.0.11. 146 tickets so far, 138 closed, 8 open: two P1 bugs around
 focus when a browser is embedded (walk takes the focus on every layout;
 Playwright's Chromium raises its window for two seconds before embedding), the
 WebKit engine command and an x/text bump as P2, and four smaller ones (Firefox
